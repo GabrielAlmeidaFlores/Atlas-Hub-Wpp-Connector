@@ -101,12 +101,12 @@ export function createWorkerHandler(
 
       const authState = await dependencies.provider.loadAuthState(dependencies.state);
       socket = dependencies.provider.connect(authState);
-      await socket.waitForOpen();
 
       const onUpsert = (messages: readonly WhatsAppIncomingMessage[]): void => {
         dependencies.unread.addMessages(messages);
       };
       socket.onMessagesUpsert(onUpsert);
+      await socket.waitForOpen();
 
       const failures: SQSBatchItemFailure[] = [];
       for (const record of event.Records) {

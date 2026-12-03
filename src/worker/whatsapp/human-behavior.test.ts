@@ -48,7 +48,7 @@ describe('executeHumanSend', () => {
     expect(result).toBe(resultPayload);
     expect(read).toHaveBeenCalledWith([KEY]);
     expect(presence.mock.calls).toEqual([
-      ['available', JID],
+      ['available'],
       ['composing', JID],
       ['composing', JID],
       ['composing', JID],

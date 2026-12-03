@@ -182,6 +182,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - teste cobrindo `close` após `open`;
   - envio real validado com as credenciais salvas;
   - documentação em `docs/implementation-plan/29-pairing-status-and-send-readiness-fix.md`.
+- Alinhamento com as recomendações do Baileys:
+  - logger dedicado e `getMessage` no socket;
+  - `available` como presença de socket e `composing`/`paused` por chat;
+  - listener de `messages.upsert` registrado antes de `waitForOpen`;
+  - revisão de QR, reconexão, leitura e envio;
+  - documentação em `docs/implementation-plan/30-baileys-compliance-audit.md`.
 
 ## [0.1.0] - 2026-12-02
 

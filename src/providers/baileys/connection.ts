@@ -5,18 +5,29 @@ import makeWASocket, {
   type WAPresence,
   type WASocket,
 } from '@whiskeysockets/baileys';
+import pino from 'pino';
 import {
   BAILEYS_CONNECT_TIMEOUT_MS,
   BAILEYS_KEEPALIVE_MS,
+  BAILEYS_LOG_LEVEL,
   BAILEYS_QR_TIMEOUT_MS,
   BAILEYS_QUERY_TIMEOUT_MS,
 } from '@/shared/core/constants';
 
 const BROWSER: [string, string, string] = ['Atlas Hub Connector', 'Chrome', '1.0.0'];
 
+const baileysLogger = pino({
+  level: BAILEYS_LOG_LEVEL,
+  base: null,
+});
+
+const getStoredMessage = (): Promise<undefined> => Promise.resolve(undefined);
+
 export function connectWhatsApp(auth: AuthenticationState): WASocket {
   return makeWASocket({
     auth,
+    logger: baileysLogger,
+    getMessage: getStoredMessage,
     markOnlineOnConnect: false,
     syncFullHistory: false,
     browser: BROWSER,

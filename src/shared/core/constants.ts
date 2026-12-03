@@ -287,6 +287,7 @@ export const PAIRING_STALE_MS = 120_000;
 export const PAIRING_LOCK_TTL_SECONDS = 900;
 export const SOCKET_LOCK_TTL_SECONDS = 900;
 export const PAIRING_LOCK_OWNER = 'pairing-worker';
+export const BAILEYS_LOG_LEVEL = 'warn';
 export const BAILEYS_QUERY_TIMEOUT_MS = 60_000;
 export const BAILEYS_CONNECT_TIMEOUT_MS = 60_000;
 export const BAILEYS_KEEPALIVE_MS = 30_000;

@@ -42,10 +42,15 @@ const DEFAULT_SLEEP = sleep;
 async function safePresence(
   port: HumanBehaviorPort,
   presence: WhatsAppPresence,
-  jid: string,
+  jid?: string,
 ): Promise<void> {
   try {
-    await port.sendPresence(presence, jid);
+    const hasJid = jid !== undefined;
+    if (hasJid) {
+      await port.sendPresence(presence, jid);
+      return;
+    }
+    await port.sendPresence(presence);
   } catch {
     return;
   }
@@ -83,7 +88,7 @@ export async function executeHumanSend(
   const readDelayMaxMs = options.readDelayMaxMs ?? READ_DELAY_MAX_MS;
   const presenceRefreshMs = options.presenceRefreshMs ?? PRESENCE_REFRESH_MS;
 
-  await safePresence(port, PRESENCE_AVAILABLE, options.jid);
+  await safePresence(port, PRESENCE_AVAILABLE);
   await safeRead(port, options.unreadKeys);
 
   const readDelay = randomInt(readDelayMinMs, readDelayMaxMs);
