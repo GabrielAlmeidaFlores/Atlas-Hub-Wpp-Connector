@@ -1,0 +1,184 @@
+import type { SQSBatchItemFailure, SQSEvent, SQSRecord } from 'aws-lambda';
+import { randomInt as cryptoRandomInt } from 'node:crypto';
+import { createLogger } from '@/shared/core/logger';
+import { sleep } from '@/shared/core/sleep';
+import { ConnectionService } from '@/shared/connection/connection-service';
+import { queuePayloadSchema } from '@/shared/messages/schemas';
+import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
+import type { JobRepository } from '@/shared/messages/job-repository';
+import { OutboundQueue } from '@/shared/queue/outbound-queue';
+import { DynamoStateRepository } from '@/shared/state/dynamo-state-repository';
+import type { StateRepository } from '@/shared/state/state-repository';
+import { whatsAppProvider } from '@/providers/whatsapp';
+import type {
+  WhatsAppIncomingMessage,
+  WhatsAppProvider,
+  WhatsAppSocket,
+} from '@/providers/whatsapp/types';
+import { UnreadTracker } from '@/worker/whatsapp/unread-tracker';
+import { workerConfig, type WorkerConfig } from '@/worker/config';
+import { isTerminalJob, processJob } from '@/worker/queue/processor';
+import { recordHeartbeat } from '@/worker/state/heartbeat';
+import { readNextAllowedAt, saveNextAllowedAt } from '@/worker/state/pacing';
+import { acquireWorkerLock, releaseWorkerLock } from '@/worker/state/worker-lock';
+
+const WORKER_NAME = 'worker';
+const LOCK_UNAVAILABLE = 'Worker lock indisponível';
+const NOT_READY = 'WhatsApp não pareado para processar fila';
+const INVALID_PAYLOAD = 'Payload de fila inválido';
+const JOB_NOT_FOUND = 'Job não encontrado para mensagem da fila';
+const WORKER_CLOSE_FAILED = 'Falha ao fechar socket do worker';
+const OUTCOME_RETRY = 'RETRY';
+const OUTCOME_SENT = 'SENT';
+
+function errorMessage(error: unknown): string {
+  const isError = error instanceof Error;
+  return isError ? error.message : String(error);
+}
+const WORKER_FAILED = 'Falha inesperada no worker';
+
+const log = createLogger(WORKER_NAME);
+const DEFAULT_NOW = (): number => Date.now();
+const DEFAULT_RANDOM_INT = (min: number, max: number): number => cryptoRandomInt(min, max + 1);
+const DEFAULT_SLEEP = sleep;
+
+export interface WorkerDependencies {
+  readonly state: StateRepository;
+  readonly jobs: JobRepository;
+  readonly queue: OutboundQueue;
+  readonly connections: ConnectionService;
+  readonly unread: UnreadTracker;
+  readonly config: WorkerConfig;
+  readonly provider: WhatsAppProvider;
+  readonly now?: () => number;
+  readonly randomInt?: (min: number, max: number) => number;
+  readonly sleep?: (ms: number) => Promise<void>;
+}
+
+function parseRecord(record: SQSRecord): string | null {
+  try {
+    const parsed = JSON.parse(record.body) as unknown;
+    const result = queuePayloadSchema.safeParse(parsed);
+    return result.success ? result.data.messageId : null;
+  } catch {
+    return null;
+  }
+}
+
+function failure(record: SQSRecord): SQSBatchItemFailure {
+  return { itemIdentifier: record.messageId };
+}
+
+function allFailures(event: SQSEvent): SQSBatchItemFailure[] {
+  return event.Records.map(failure);
+}
+
+export function createWorkerHandler(
+  dependencies: WorkerDependencies,
+): (event: SQSEvent) => Promise<{ readonly batchItemFailures: readonly SQSBatchItemFailure[] }> {
+  return async (
+    event: SQSEvent,
+  ): Promise<{ readonly batchItemFailures: readonly SQSBatchItemFailure[] }> => {
+    const now = dependencies.now ?? DEFAULT_NOW;
+    const randomInt = dependencies.randomInt ?? DEFAULT_RANDOM_INT;
+    const sleep = dependencies.sleep ?? DEFAULT_SLEEP;
+    const lock = await acquireWorkerLock(dependencies.state, now());
+    const isLockUnavailable = !lock;
+    if (isLockUnavailable) {
+      log.warn(LOCK_UNAVAILABLE);
+      return { batchItemFailures: allFailures(event) };
+    }
+
+    let socket: WhatsAppSocket | undefined;
+    try {
+      await recordHeartbeat(dependencies.state, now());
+      const isReady = await dependencies.connections.isReady();
+      const isNotReady = !isReady;
+      if (isNotReady) {
+        log.warn(NOT_READY);
+        return { batchItemFailures: allFailures(event) };
+      }
+
+      const authState = await dependencies.provider.loadAuthState(dependencies.state);
+      socket = dependencies.provider.connect(authState);
+      await socket.waitForOpen();
+
+      const onUpsert = (messages: readonly WhatsAppIncomingMessage[]): void => {
+        dependencies.unread.addMessages(messages);
+      };
+      socket.onMessagesUpsert(onUpsert);
+
+      const failures: SQSBatchItemFailure[] = [];
+      for (const record of event.Records) {
+        const messageId = parseRecord(record);
+        const isPayloadInvalid = messageId === null;
+        if (isPayloadInvalid) {
+          log.warn(INVALID_PAYLOAD, { sqsMessageId: record.messageId });
+          await dependencies.queue.delete(record.receiptHandle);
+          continue;
+        }
+
+        const job = await dependencies.jobs.findById(messageId);
+        const isJobMissing = job === null;
+        if (isJobMissing) {
+          log.warn(JOB_NOT_FOUND, { messageId });
+          await dependencies.queue.delete(record.receiptHandle);
+          continue;
+        }
+
+        const isTerminal = isTerminalJob(job);
+        if (isTerminal) {
+          await dependencies.queue.delete(record.receiptHandle);
+          continue;
+        }
+
+        const nextAllowedAt = await readNextAllowedAt(dependencies.state);
+        const waitMs = nextAllowedAt - now();
+        const mustWait = waitMs > 0;
+        if (mustWait) {
+          await sleep(waitMs);
+        }
+
+        const outcome = await processJob(dependencies, job, socket);
+        const shouldRetry = outcome === OUTCOME_RETRY;
+        if (shouldRetry) {
+          failures.push(failure(record));
+          continue;
+        }
+
+        await dependencies.queue.delete(record.receiptHandle);
+        const isSent = outcome === OUTCOME_SENT;
+        if (isSent) {
+          const cooldown = randomInt(
+            dependencies.config.cooldownMinMs,
+            dependencies.config.cooldownMaxMs,
+          );
+          await saveNextAllowedAt(dependencies.state, now() + cooldown);
+          await recordHeartbeat(dependencies.state, now());
+        }
+      }
+
+      return { batchItemFailures: failures };
+    } catch (error) {
+      log.error(WORKER_FAILED, error);
+      return { batchItemFailures: allFailures(event) };
+    } finally {
+      try {
+        await socket?.close();
+      } catch (error) {
+        log.warn(WORKER_CLOSE_FAILED, { error: errorMessage(error) });
+      }
+      await releaseWorkerLock(dependencies.state);
+    }
+  };
+}
+
+export const handler = createWorkerHandler({
+  state: new DynamoStateRepository(),
+  jobs: new DynamoJobRepository(),
+  queue: OutboundQueue.create(),
+  connections: new ConnectionService(new DynamoStateRepository()),
+  unread: new UnreadTracker(),
+  config: workerConfig,
+  provider: whatsAppProvider,
+});

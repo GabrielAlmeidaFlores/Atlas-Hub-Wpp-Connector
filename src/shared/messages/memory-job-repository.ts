@@ -1,0 +1,231 @@
+import {
+  EMPTY_STRING,
+  KEY_SEPARATOR,
+  MESSAGE_ATTEMPTS_INCREMENT,
+  MESSAGE_INITIAL_ATTEMPTS,
+  MESSAGE_STATUS_FAILED,
+  MESSAGE_STATUS_PROCESSING,
+  MESSAGE_STATUS_QUEUED,
+  MESSAGE_STATUS_RETRYING,
+  MESSAGE_STATUS_SENDING,
+  MESSAGE_STATUS_SENT,
+  MESSAGE_STATUS_UNKNOWN,
+} from '@/shared/core/constants';
+import type { JobRepository } from '@/shared/messages/job-repository';
+import type {
+  CreateQueuedJobInput,
+  JobError,
+  JobListQuery,
+  JobListResult,
+  MessageJob,
+} from '@/shared/messages/types';
+
+const JOB_ALREADY_EXISTS = 'Job já existe';
+
+function idempotencyMapKey(apiKeyId: string, idempotencyKey: string): string {
+  return `${apiKeyId}${KEY_SEPARATOR}${idempotencyKey}`;
+}
+
+function byCreatedAtDescending(first: MessageJob, second: MessageJob): number {
+  return second.createdAt.localeCompare(first.createdAt);
+}
+
+export class MemoryJobRepository implements JobRepository {
+  private readonly jobs = new Map<string, MessageJob>();
+  private readonly idempotency = new Map<string, string>();
+
+  async createQueued(input: CreateQueuedJobInput): Promise<MessageJob> {
+    const idempotencyKey = input.idempotencyKey ?? EMPTY_STRING;
+    const hasIdempotencyKey = idempotencyKey.length > 0;
+    if (hasIdempotencyKey) {
+      const existingMessageId = this.idempotency.get(
+        idempotencyMapKey(input.apiKeyId, idempotencyKey),
+      );
+      const hasExistingMessageId = existingMessageId !== undefined;
+      if (hasExistingMessageId) {
+        const existing = await this.findById(existingMessageId);
+        const hasExistingJob = existing !== null;
+        if (hasExistingJob) {
+          return existing;
+        }
+      }
+    }
+
+    const exists = this.jobs.has(input.messageId);
+    if (exists) {
+      throw new Error(JOB_ALREADY_EXISTS);
+    }
+
+    const job: MessageJob = {
+      messageId: input.messageId,
+      status: MESSAGE_STATUS_QUEUED,
+      to: input.to,
+      apiKeyId: input.apiKeyId,
+      text: input.text,
+      attempts: MESSAGE_INITIAL_ATTEMPTS,
+      createdAt: input.createdAt,
+      updatedAt: input.createdAt,
+      ttl: input.ttl,
+      ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+    };
+    this.jobs.set(job.messageId, job);
+    if (hasIdempotencyKey) {
+      this.idempotency.set(idempotencyMapKey(input.apiKeyId, idempotencyKey), job.messageId);
+    }
+    return job;
+  }
+
+  findById(messageId: string): Promise<MessageJob | null> {
+    return Promise.resolve(this.jobs.get(messageId) ?? null);
+  }
+
+  deleteIdempotency(apiKeyId: string, idempotencyKey: string): Promise<void> {
+    this.idempotency.delete(idempotencyMapKey(apiKeyId, idempotencyKey));
+    return Promise.resolve();
+  }
+
+  findByIdempotencyKey(apiKeyId: string, idempotencyKey: string): Promise<MessageJob | null> {
+    const messageId = this.idempotency.get(idempotencyMapKey(apiKeyId, idempotencyKey));
+    const resolvedMessageId = messageId ?? EMPTY_STRING;
+    const hasMessageId = resolvedMessageId.length > 0;
+    const isMessageIdMissing = !hasMessageId;
+    if (isMessageIdMissing) {
+      return Promise.resolve(null);
+    }
+    return this.findById(resolvedMessageId);
+  }
+
+  markProcessing(messageId: string, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    this.jobs.set(messageId, {
+      ...job,
+      status: MESSAGE_STATUS_PROCESSING,
+      updatedAt,
+      attempts: job.attempts + MESSAGE_ATTEMPTS_INCREMENT,
+    });
+    return Promise.resolve();
+  }
+
+  markSending(messageId: string, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    this.jobs.set(messageId, {
+      ...job,
+      status: MESSAGE_STATUS_SENDING,
+      updatedAt,
+      sendStartedAt: updatedAt,
+    });
+    return Promise.resolve();
+  }
+
+  markSent(messageId: string, providerMessageId: string, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    const idempotencyKey = job.idempotencyKey;
+    const hasIdempotencyKey = idempotencyKey !== undefined;
+    const ttl = job.ttl;
+    const hasTtl = ttl !== undefined;
+    this.jobs.set(messageId, {
+      messageId: job.messageId,
+      status: MESSAGE_STATUS_SENT,
+      to: job.to,
+      apiKeyId: job.apiKeyId,
+      attempts: job.attempts,
+      createdAt: job.createdAt,
+      updatedAt,
+      providerMessageId,
+      ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+      ...(hasTtl ? { ttl } : {}),
+    });
+    return Promise.resolve();
+  }
+
+  markRetrying(messageId: string, error: JobError, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    this.jobs.set(messageId, {
+      ...job,
+      status: MESSAGE_STATUS_RETRYING,
+      updatedAt,
+      errorCode: error.code,
+      errorMessage: error.message,
+    });
+    return Promise.resolve();
+  }
+
+  markFailed(messageId: string, error: JobError, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    this.jobs.set(messageId, {
+      ...job,
+      status: MESSAGE_STATUS_FAILED,
+      updatedAt,
+      errorCode: error.code,
+      errorMessage: error.message,
+    });
+    return Promise.resolve();
+  }
+
+  markUnknown(messageId: string, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    this.jobs.set(messageId, {
+      ...job,
+      status: MESSAGE_STATUS_UNKNOWN,
+      updatedAt,
+    });
+    return Promise.resolve();
+  }
+
+  markQueued(messageId: string, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    const idempotencyKey = job.idempotencyKey;
+    const hasIdempotencyKey = idempotencyKey !== undefined;
+    const ttl = job.ttl;
+    const hasTtl = ttl !== undefined;
+    this.jobs.set(messageId, {
+      messageId: job.messageId,
+      status: MESSAGE_STATUS_QUEUED,
+      to: job.to,
+      apiKeyId: job.apiKeyId,
+      text: job.text,
+      attempts: job.attempts,
+      createdAt: job.createdAt,
+      updatedAt,
+      ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+      ...(hasTtl ? { ttl } : {}),
+    });
+    return Promise.resolve();
+  }
+
+  listByStatus(query: JobListQuery): Promise<JobListResult> {
+    const matchesStatus = (candidate: MessageJob): boolean => {
+      const isMatch = candidate.status === query.status;
+      return isMatch;
+    };
+    const filtered = [...this.jobs.values()].filter(matchesStatus).sort(byCreatedAtDescending);
+    const cursor = query.cursor;
+    const hasCursor = cursor !== undefined && cursor.length > 0;
+    const matchesCursor = (candidate: MessageJob): boolean => {
+      const isMatch = candidate.messageId === cursor;
+      return isMatch;
+    };
+    const cursorIndex = hasCursor ? filtered.findIndex(matchesCursor) : -1;
+    const startIndex = cursorIndex + 1;
+    const items = filtered.slice(startIndex, startIndex + query.limit);
+    const lastItem = items[items.length - 1];
+    const hasMore = startIndex + query.limit < filtered.length;
+    const nextCursor = hasMore ? lastItem?.messageId : undefined;
+    const resolvedNextCursor = nextCursor ?? EMPTY_STRING;
+    const hasNextCursor = resolvedNextCursor.length > 0;
+    return Promise.resolve({
+      items,
+      ...(hasNextCursor ? { nextCursor: resolvedNextCursor } : {}),
+    });
+  }
+
+  private requireJob(messageId: string): MessageJob {
+    const job = this.jobs.get(messageId);
+    const hasJob = job !== undefined;
+    const isJobMissing = !hasJob;
+    if (isJobMissing) {
+      throw new Error(`Job não encontrado: ${messageId}`);
+    }
+    return job;
+  }
+}

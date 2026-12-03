@@ -1,0 +1,133 @@
+import { createLogger } from '@/shared/core/logger';
+import {
+  MESSAGE_STATUS_FAILED,
+  MESSAGE_STATUS_SENDING,
+  MESSAGE_STATUS_SENT,
+  MESSAGE_STATUS_UNKNOWN,
+} from '@/shared/core/constants';
+import type { ConnectionService } from '@/shared/connection/connection-service';
+import type { JobRepository } from '@/shared/messages/job-repository';
+import type { MessageJob } from '@/shared/messages/types';
+import type { HumanBehaviorPort } from '@/worker/whatsapp/human-behavior';
+import { executeHumanSend } from '@/worker/whatsapp/human-behavior';
+import { toWhatsAppJid } from '@/worker/whatsapp/jid';
+import type { UnreadTracker } from '@/worker/whatsapp/unread-tracker';
+import type { WorkerConfig } from '@/worker/config';
+
+const WORKER_NAME = 'workerProcessor';
+const MESSAGE_TEXT_MISSING = 'Mensagem sem texto';
+const PROVIDER_MESSAGE_MISSING = 'Provider não retornou messageId';
+const SEND_ERROR = 'Erro ao enviar mensagem';
+const MESSAGE_TEXT_MISSING_CODE = 'MESSAGE_TEXT_MISSING';
+const OUTCOME_SENT = 'SENT';
+const OUTCOME_FAILED = 'FAILED';
+const OUTCOME_RETRY = 'RETRY';
+const OUTCOME_SKIPPED = 'SKIPPED';
+
+const log = createLogger(WORKER_NAME);
+
+const DEFAULT_NOW = (): number => Date.now();
+const DEFAULT_RANDOM_INT = (min: number): number => min;
+const DEFAULT_SLEEP = (): Promise<void> => Promise.resolve();
+
+export type ProcessOutcome =
+  typeof OUTCOME_SENT | typeof OUTCOME_FAILED | typeof OUTCOME_RETRY | typeof OUTCOME_SKIPPED;
+
+export interface ProcessorDependencies {
+  readonly jobs: JobRepository;
+  readonly connections: ConnectionService;
+  readonly unread: UnreadTracker;
+  readonly config: WorkerConfig;
+  readonly now?: () => number;
+  readonly randomInt?: (min: number, max: number) => number;
+  readonly sleep?: (ms: number) => Promise<void>;
+}
+
+export async function processJob(
+  dependencies: ProcessorDependencies,
+  job: MessageJob,
+  port: HumanBehaviorPort,
+): Promise<ProcessOutcome> {
+  const isSent = job.status === MESSAGE_STATUS_SENT;
+  const isSending = job.status === MESSAGE_STATUS_SENDING;
+  const isUnknown = job.status === MESSAGE_STATUS_UNKNOWN;
+  const isTerminal = isSent || isSending || isUnknown;
+  if (isTerminal) {
+    if (isSending) {
+      await dependencies.jobs.markUnknown(job.messageId, new Date().toISOString());
+    }
+    return OUTCOME_SKIPPED;
+  }
+
+  const isReady = await dependencies.connections.isReady();
+  const isNotReady = !isReady;
+  if (isNotReady) {
+    return OUTCOME_RETRY;
+  }
+
+  const text = job.text ?? '';
+  const hasText = text.length > 0;
+  const isTextMissing = !hasText;
+  if (isTextMissing) {
+    await dependencies.jobs.markFailed(
+      job.messageId,
+      { code: MESSAGE_TEXT_MISSING_CODE, message: MESSAGE_TEXT_MISSING },
+      new Date().toISOString(),
+    );
+    return OUTCOME_FAILED;
+  }
+
+  const now = dependencies.now ?? DEFAULT_NOW;
+  const randomInt = dependencies.randomInt ?? DEFAULT_RANDOM_INT;
+  const sleep = dependencies.sleep ?? DEFAULT_SLEEP;
+  await dependencies.jobs.markProcessing(job.messageId, new Date(now()).toISOString());
+  await dependencies.jobs.markSending(job.messageId, new Date(now()).toISOString());
+
+  const jid = toWhatsAppJid(job.to);
+  const unreadKeys = dependencies.unread.takeForJid(jid, dependencies.config.maxUnreadKeysPerChat);
+
+  try {
+    const result = await executeHumanSend(port, {
+      jid,
+      text,
+      unreadKeys,
+      typingMinMs: dependencies.config.typingMinMs,
+      typingMaxMs: dependencies.config.typingMaxMs,
+      readDelayMinMs: dependencies.config.readDelayMinMs,
+      readDelayMaxMs: dependencies.config.readDelayMaxMs,
+      presenceRefreshMs: dependencies.config.presenceRefreshMs,
+      randomInt,
+      sleep,
+    });
+    const providerMessageId = result.messageId;
+    const hasProviderMessageId = providerMessageId.length > 0;
+    const isProviderMessageIdMissing = !hasProviderMessageId;
+    if (isProviderMessageIdMissing) {
+      throw new Error(PROVIDER_MESSAGE_MISSING);
+    }
+    await dependencies.jobs.markSent(
+      job.messageId,
+      providerMessageId,
+      new Date(now()).toISOString(),
+    );
+    return OUTCOME_SENT;
+  } catch (error) {
+    const isError = error instanceof Error;
+    const message = isError ? error.message : String(error);
+    log.warn(SEND_ERROR, { messageId: job.messageId, error: message });
+    await dependencies.jobs.markRetrying(
+      job.messageId,
+      { code: SEND_ERROR, message },
+      new Date(now()).toISOString(),
+    );
+    return OUTCOME_RETRY;
+  }
+}
+
+export function isTerminalJob(job: MessageJob): boolean {
+  const isSent = job.status === MESSAGE_STATUS_SENT;
+  const isFailed = job.status === MESSAGE_STATUS_FAILED;
+  const isUnknown = job.status === MESSAGE_STATUS_UNKNOWN;
+  const isTerminal = isSent || isFailed || isUnknown;
+  return isTerminal;
+}

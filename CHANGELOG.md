@@ -1,0 +1,197 @@
+# Changelog
+
+Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
+
+O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa versionamento semântico.
+
+## [Unreleased]
+
+### Added
+
+- Planejamento completo do conector e do painel administrativo em [`docs/implementation-plan`](./docs/implementation-plan/README.md).
+- Decisão de arquitetura 100% AWS Lambda + API Gateway + DynamoDB + SQS.
+- Planejamento do worker Baileys com fila FIFO, cooldown aleatório e comportamento humano.
+- Planejamento do fluxo de pareamento por QR Code com persistência de sessão no DynamoDB.
+- Planejamento do painel admin em AWS Amplify com autenticação Cognito.
+- Planejamento de API keys gerenciadas pelo painel admin.
+- Planejamento do ambiente de desenvolvimento 100% local com DynamoDB Local e ElasticMQ.
+- Revisão adversarial do plano em `docs/implementation-plan/09-plan-review.md`.
+- Tarefas executáveis por arquivo e símbolo em `docs/implementation-plan/10-detailed-tasks.md`.
+- Segunda revisão com fechamento de lacunas em `docs/implementation-plan/11-re-review.md`.
+- Runbooks de pareamento, DLQ, queda do worker e rotação de API key.
+- Contrato de requeue manual de jobs com falha.
+- Correção do fluxo local de pareamento antes do worker.
+- Definição de memória, MFA, KMS e WAF para a primeira fase.
+- Detalhamento das condições de aprovação em `docs/implementation-plan/12-approval-conditions.md`.
+- Fase 1 — fundação local:
+  - dependências AWS SDK, Baileys 7.0.0, QR Code, ULID, JWT e ferramentas locais;
+  - `local/docker-compose.yml` com DynamoDB Local e ElasticMQ;
+  - `local/elasticmq.conf` com filas FIFO e DLQ;
+  - scripts `local:infra`, `local:down`, `local:tables`, `local:seed` e `local:reset`;
+  - `local/create-infra.ts`, `local/reset.ts` e `local/seed.ts`;
+  - `.env.local.example`;
+  - clients DynamoDB e SQS com suporte a endpoint local;
+  - módulo de hash/geração de API key;
+  - testes de helpers de ambiente;
+  - `serverless.yml` mantido em `nodejs20.x` (compatível com Serverless Framework 3); Node 22+ no ambiente local;
+  - validação completa da Fase 1 em `docs/implementation-plan/13-phase1-validation.md`.
+- Fase 2 — contratos e persistência:
+  - schemas Zod de mensagem, fila e job;
+  - tipos de status e paginação;
+  - `DynamoJobRepository` e `MemoryJobRepository`;
+  - `DynamoStateRepository` e `MemoryStateRepository`;
+  - `OutboundQueue` com publish, receive, delete e peek de DLQ;
+  - testes unitários e de integração;
+  - validação em `docs/implementation-plan/14-phase2-validation.md`.
+- Fase 3 — autenticação e API keys:
+  - tipos, erros, validação e serviço de API keys;
+  - repositórios DynamoDB e memória;
+  - Lambda authorizer Cognito + API key;
+  - modo local protegido por `LOCAL_MODE`;
+  - helpers de auth e respostas 201/403/409/500;
+  - endpoints admin de criação, listagem e revogação;
+  - testes unitários e de integração;
+  - validação em `docs/implementation-plan/15-phase3-validation.md`.
+- Fase 4 — API pública e admin:
+  - `POST /messages` e `GET /messages/{id}`;
+  - handlers admin de jobs, fila, DLQ, conexão e QR;
+  - auditoria de ações administrativas;
+  - `ConnectionService`, trigger de pareamento e QR SVG/HTML;
+  - `deleteByPk` no state repository;
+  - mascaramento de telefone e `textPreview`;
+  - respostas `accepted` e `gone`;
+  - testes unitários e de integração;
+  - validação em `docs/implementation-plan/16-phase4-validation.md`.
+- Fase 5 — Baileys e pareamento:
+  - `DynamoDbAuthState` com credenciais e Signal keys;
+  - connection manager Baileys;
+  - pairing worker com QR, open, loggedOut e timeout;
+  - locks de pareamento/socket e liberação no finally;
+  - pareamento local em `pairing:dev`;
+  - testes com socket fake;
+  - validação em `docs/implementation-plan/17-phase5-validation.md`.
+- Fase 6 — Worker e fila:
+  - unread tracker;
+  - human behavior com presença, leitura e digitação;
+  - conversão E.164 para JID;
+  - processor de jobs com transições de status;
+  - worker SQS com lock, heartbeat e partial batch response;
+  - pacing/cooldown persistido;
+  - testes unitários;
+  - validação em `docs/implementation-plan/18-phase6-validation.md`.
+- Fase 7 — Admin frontend:
+  - scaffold Vite/React/TypeScript com Tailwind;
+  - auth Cognito/local;
+  - cliente HTTP autenticado;
+  - dashboard, conexão/QR, fila/DLQ, jobs e API keys;
+  - `amplify.yml`;
+  - testes do cliente HTTP;
+  - validação em `docs/implementation-plan/19-phase7-validation.md`.
+- Fase 8 — Infraestrutura AWS:
+  - `serverless.yml` com 13 funções, authorizer, Cognito, DynamoDB, SQS/DLQ, IAM e alarmes;
+  - authorizer nativo `REQUEST` com TTL 0;
+  - variáveis `AUTH_MODE` e `LOCAL_MODE` configuráveis;
+  - leitura de `Authorization` sem diferenciar maiúsculas/minúsculas;
+  - suporte local a `routeArn`;
+  - plugin `plugins/local-env.cjs` para refs CloudFormation no offline;
+  - validação local de health, admin, fila, DLQ, jobs e API keys;
+  - validação em `docs/implementation-plan/20-phase8-validation.md`.
+- Token público de QR em SSM:
+  - leitura em runtime com `@aws-sdk/client-ssm`;
+  - precedência `QR_ACCESS_TOKEN` > `QR_SSM_PARAMETER_NAME`;
+  - cache por cold start e deduplicação de chamadas;
+  - IAM `ssm:GetParameter` nas funções públicas;
+  - documentação de criação e rotação.
+- Validação E2E local do admin:
+  - login, dashboard, conexão/QR, fila, DLQ, jobs e API keys em navegador real;
+  - correção da rota `DELETE /admin/api-keys/{keyId}` no `serverless.yml`;
+  - validação em `docs/implementation-plan/22-qr-ssm-and-admin-e2e-validation.md`.
+- Deploy `dev` na AWS:
+  - stack `atlas-hub-wpp-connector-dev` em `UPDATE_COMPLETE`;
+  - endpoint `https://kdabqy5c7a.execute-api.sa-east-1.amazonaws.com/dev`;
+  - 13 funções Lambda, 4 tabelas DynamoDB, 2 filas SQS, Cognito, API Gateway com logs, SNS e 3 alarmes;
+  - validação de health, autenticação, status público e SSM;
+  - concorrência reservada removida por limite da conta; SQS com `maximumConcurrency: 2` e locks do DynamoDB preservando a serialização;
+  - validação em `docs/implementation-plan/26-deploy-dev-validation.md`.
+- Alinhamento de IaC ao padrão Atlas Hub V2:
+  - tag `STAGE` adicionada em tags, stack tags e recursos;
+  - `Repository` alinhado para `Atlas-Hub-V2`;
+  - nomes explícitos para tabelas DynamoDB e roles IAM;
+  - API Gateway com access logging e execution logging;
+  - assinatura SNS opcional via `OPS_ALERT_EMAIL`;
+  - validação em `docs/implementation-plan/25-iac-validation.md`.
+- Admin publicado no Amplify:
+  - app `atlas-hub-wpp-connector-admin-dev` (`d20o4ue1800qgn`);
+  - branch `dev`;
+  - URL `https://dev.d20o4ue1800qgn.amplifyapp.com`;
+  - build com variáveis Cognito/API de produção;
+  - rewrite SPA e `Cache-Control` configurados;
+  - deploy via `create-deployment`/`start-deployment`, seguindo o padrão Atlas Hub V2.
+- Login Cognito com primeiro acesso:
+  - tratamento do desafio `NEW_PASSWORD_REQUIRED`;
+  - tela para definir senha permanente;
+  - associação do usuário inicial ao grupo `ADMIN_MASTER`.
+- Admin com design system do Atlas:
+  - tokens navy/gold, radius 0 e fontes Roboto/Montserrat;
+  - componentes `PageHeader`, `StatCard`, `DataTable`, `Modal`, `Select`, `EmptyState`, `ConfirmDialog`, `ToastProvider`, `Tooltip`, `Skeleton` e `Spinner`;
+  - shell com sidebar, logo, header e menu mobile;
+  - login com `AuthShell`;
+  - assets oficiais copiados para `admin/public`;
+  - validação visual local em desktop e mobile;
+  - registro em `docs/implementation-plan/23-atlas-design-system-admin.md`.
+- Correção do pareamento local:
+  - `pairing:dev` compila o worker com esbuild para compatibilidade com Baileys ESM;
+  - admin atualiza o QR automaticamente enquanto o status for `PAIRING`;
+  - mensagem de geração de QR no lugar do estado vazio durante o pareamento;
+  - timeout de 90s no admin com mensagem acionável quando nenhum QR é gerado;
+  - status `PAIRING` antigo sem QR é reportado como `UNPAIRED` sem escrita em leitura;
+  - QR expirado deixa de ser retornado, mas o registro permanece para o cálculo de status;
+  - worker atualiza o status ao receber QR e registra locks ocupados;
+  - `pairing:reset` remove apenas locks, QR e status do pareamento, com proteção contra worker ativo e exit code de recusa;
+  - decisão de TTL do QR registrada e aplicada em `docs/implementation-plan/24-pairing-qr-ttl-decision.md`;
+  - timeout do admin reiniciado a cada QR novo;
+  - `GET /admin/connection/qr` não inicia mais pareamento; apenas `POST /admin/connection/pair` dispara;
+  - teste cobrindo leitura do QR sem mutação de estado;
+  - status público deixa de reportar `PAIRING` após o QR expirar e a janela de graça;
+  - TTL do QR alinhado ao timeout de QR do Baileys;
+  - documentação de timeout, locks e reset no runbook de pareamento.
+- Correções de robustez no admin:
+  - tratamento de erro na carga inicial de API keys;
+  - erro de atualização da lista separado do erro de criação/revogação;
+  - imports absolutos nos componentes copiados;
+  - datas formatadas nas telas de conexão e fila.
+- Desacoplamento do provider de WhatsApp:
+  - contrato neutro em `src/providers/whatsapp/types.ts`;
+  - adaptador Baileys isolado em `src/providers/baileys/`;
+  - `whatsAppProvider` como único ponto de seleção do provider;
+  - worker e pareamento dependem apenas de `WhatsAppProvider`;
+  - nenhum import de `@whiskeysockets/baileys` fora de `src/providers/baileys`;
+  - worker e utilitários renomeados para `src/worker/whatsapp/`;
+  - `delay`/`sleep` próprios em `src/shared/core/`;
+  - documentação em `docs/implementation-plan/27-whatsapp-provider-abstraction.md`.
+- Correção do pareamento após `515 — restart required`:
+  - o worker salva as credenciais e reconecta com um novo socket;
+  - o status `PAIRED` só é gravado quando a conexão abre de fato;
+  - eventos de sockets antigos são ignorados;
+  - falha ao fechar socket não impede a liberação dos locks;
+  - teste cobrindo reconexão e `PAIRED` apenas no `open`;
+  - documentação em `docs/implementation-plan/28-pairing-515-reconnect-fix.md`.
+
+## [0.1.0] - 2026-12-02
+
+### Added
+
+- Scaffold inicial do `atlas-hub-wpp-connector`.
+- Estrutura Serverless Framework 3 com TypeScript, esbuild e Node.js 22.
+- Health check público em `GET /health`.
+- Logger estruturado, respostas HTTP padronizadas e validação com Zod.
+- Configuração estrita de TypeScript, ESLint e Prettier.
+- Regras ESLint customizadas:
+  - `atlas/no-magic-numbers`;
+  - `atlas/no-magic-strings`;
+  - `atlas/require-named-conditions`;
+  - `atlas/no-inline-function-arguments`;
+  - `atlas/no-relative-imports`.
+- Alias de importação `@/` integrado ao TypeScript, Vitest e esbuild.
+- Pipeline de qualidade com lint, typecheck, testes e package.
+- Documentação inicial em `README.md`, `AGENTS.md` e `docs/eslint-rules.md`.

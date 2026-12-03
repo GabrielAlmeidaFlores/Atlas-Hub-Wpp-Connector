@@ -1,0 +1,962 @@
+service: atlas-hub-wpp-connector
+
+frameworkVersion: '3'
+
+plugins:
+  - serverless-esbuild
+  - ./plugins/tag-resources.cjs
+  - ./plugins/local-env.cjs
+  - serverless-offline
+
+custom:
+  criticality:
+    dev: low
+    prod: high
+  alarmEmail: ${env:OPS_ALERT_EMAIL, ''}
+  qrSsmParameterName:
+    dev: ${env:QR_SSM_PARAMETER_NAME, '/atlas-hub/wpp-connector/dev/qr-token'}
+    prod: ${env:QR_SSM_PARAMETER_NAME, '/atlas-hub/wpp-connector/prod/qr-token'}
+  tagging:
+    Project: atlas-hub
+    Owner: team-atlas
+    ManagedBy: serverless
+    CostCenter: atlas
+    Repository: Atlas-Hub-V2
+    DataClassification: confidential
+    defaultComponent: wpp-connector
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node20
+    platform: node
+    format: cjs
+    external:
+      - '@aws-sdk/*'
+    packager: npm
+    plugins: ./esbuild-plugins/source-alias.cjs
+  serverless-offline:
+    httpPort: 3200
+    lambdaPort: 3202
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: sa-east-1
+  stage: ${opt:stage, 'dev'}
+  versionFunctions: false
+  architecture: arm64
+  logRetentionInDays: 14
+  logs:
+    restApi:
+      accessLogging: true
+      executionLogging: true
+      level: ERROR
+      fullExecutionData: false
+      format: '{"requestId":"$context.requestId","time":"$context.requestTime","method":"$context.httpMethod","path":"$context.path","resourcePath":"$context.resourcePath","status":"$context.status","latency":"$context.responseLatency","ip":"$context.identity.sourceIp","authType":"$context.authorizer.authType","userId":"$context.authorizer.userId","userAgent":"$context.identity.userAgent","error":"$context.error.messageString"}'
+  tags:
+    Project: atlas-hub
+    Environment: ${self:provider.stage}
+    STAGE: ${self:provider.stage}
+    Owner: team-atlas
+    ManagedBy: serverless
+    CostCenter: atlas
+    Repository: Atlas-Hub-V2
+    DataClassification: confidential
+    Component: wpp-connector
+    Criticality: ${self:custom.criticality.${self:provider.stage}}
+  stackTags:
+    Project: atlas-hub
+    Environment: ${self:provider.stage}
+    STAGE: ${self:provider.stage}
+    Owner: team-atlas
+    ManagedBy: serverless
+    CostCenter: atlas
+    Repository: Atlas-Hub-V2
+    DataClassification: confidential
+    Component: wpp-connector
+    Criticality: ${self:custom.criticality.${self:provider.stage}}
+  environment:
+    STAGE: ${self:provider.stage}
+    LOG_LEVEL: ${env:LOG_LEVEL, 'INFO'}
+    CORS_ORIGINS: ${env:CORS_ORIGINS, '*'}
+    ATLAS_WEBHOOK_SECRET: ${env:ATLAS_WEBHOOK_SECRET, ''}
+    AUTH_MODE: ${env:AUTH_MODE, 'cognito'}
+    LOCAL_MODE: ${env:LOCAL_MODE, 'false'}
+    QR_ACCESS_TOKEN: ${env:QR_ACCESS_TOKEN, ''}
+    QR_SSM_PARAMETER_NAME: ${self:custom.qrSsmParameterName.${self:provider.stage}}
+    PAIRING_FUNCTION_NAME: ${self:service}-${self:provider.stage}-pairingWorker
+    JOBS_TABLE_NAME: !Ref JobsTable
+    STATE_TABLE_NAME: !Ref StateTable
+    API_KEYS_TABLE_NAME: !Ref ApiKeysTable
+    AUDIT_TABLE_NAME: !Ref AuditTable
+    OUTBOUND_QUEUE_URL: !Ref OutboundQueue
+    DLQ_URL: !Ref OutboundDlq
+    COGNITO_USER_POOL_ID: !Ref CognitoUserPool
+    COGNITO_CLIENT_ID: !Ref CognitoUserPoolClient
+
+functions:
+  health:
+    handler: src/functions/health.handler
+    role: !GetAtt HealthLambdaRole.Arn
+    timeout: 5
+    description: Public health check
+    events:
+      - http:
+          path: health
+          method: get
+          cors: true
+
+  apiAuthorizer:
+    handler: src/functions/api-authorizer.handler
+    role: !GetAtt ApiAuthorizerLambdaRole.Arn
+    timeout: 10
+    description: API Gateway authorizer for Cognito and API keys
+
+  messagesCreate:
+    handler: src/functions/messages-create.handler
+    role: !GetAtt MessagesCreateLambdaRole.Arn
+    timeout: 15
+    description: Enqueue outbound WhatsApp message
+    events:
+      - http:
+          path: messages
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
+  messagesGet:
+    handler: src/functions/messages-get.handler
+    role: !GetAtt MessagesGetLambdaRole.Arn
+    timeout: 10
+    description: Get outbound message status
+    events:
+      - http:
+          path: messages/{id}
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
+  connectionQr:
+    handler: src/functions/connection-qr.handler
+    role: !GetAtt ConnectionQrLambdaRole.Arn
+    timeout: 10
+    description: Public QR page
+    events:
+      - http:
+          path: connection/qr
+          method: get
+          cors: true
+
+  connectionStatus:
+    handler: src/functions/connection-status.handler
+    role: !GetAtt ConnectionStatusLambdaRole.Arn
+    timeout: 10
+    description: Public connection status
+    events:
+      - http:
+          path: connection/status
+          method: get
+          cors: true
+
+  adminApiKeys:
+    handler: src/functions/admin-api-keys.handler
+    role: !GetAtt AdminApiKeysLambdaRole.Arn
+    timeout: 10
+    description: Manage API keys
+    events:
+      - http:
+          path: admin/api-keys
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/api-keys
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/api-keys/{keyId}
+          method: delete
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
+  adminJobs:
+    handler: src/functions/admin-jobs.handler
+    role: !GetAtt AdminJobsLambdaRole.Arn
+    timeout: 15
+    description: List and operate message jobs
+    events:
+      - http:
+          path: admin/jobs
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/jobs/{id}/resolve
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/jobs/{id}/requeue
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/jobs/{id}/reveal
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
+  adminQueue:
+    handler: src/functions/admin-queue.handler
+    role: !GetAtt AdminQueueLambdaRole.Arn
+    timeout: 15
+    description: Inspect outbound queue and DLQ
+    events:
+      - http:
+          path: admin/queue
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/dlq
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
+  adminConnection:
+    handler: src/functions/admin-connection.handler
+    role: !GetAtt AdminConnectionLambdaRole.Arn
+    timeout: 15
+    description: Manage WhatsApp connection
+    events:
+      - http:
+          path: admin/connection
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/connection/pair
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/connection
+          method: delete
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
+  adminConnectionQr:
+    handler: src/functions/admin-connection-qr.handler
+    role: !GetAtt AdminConnectionQrLambdaRole.Arn
+    timeout: 15
+    description: Authenticated QR endpoint
+    events:
+      - http:
+          path: admin/connection/qr
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
+  pairingWorker:
+    handler: src/functions/pairing-worker.handler
+    name: ${self:service}-${self:provider.stage}-pairingWorker
+    role: !GetAtt PairingWorkerLambdaRole.Arn
+    timeout: 900
+    memorySize: 1024
+    description: Pair WhatsApp via QR and persist auth state
+
+  outboundWorker:
+    handler: src/worker/index.handler
+    name: ${self:service}-${self:provider.stage}-outboundWorker
+    role: !GetAtt OutboundWorkerLambdaRole.Arn
+    timeout: 900
+    memorySize: 1024
+    description: Process outbound WhatsApp messages
+    events:
+      - sqs:
+          arn: !GetAtt OutboundQueue.Arn
+          batchSize: 3
+          maximumConcurrency: 2
+          functionResponseType: ReportBatchItemFailures
+
+resources:
+  Conditions:
+    HasAlarmEmail: !Not [!Equals ['${self:custom.alarmEmail}', '']]
+  Resources:
+    JobsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-jobs-${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: messageId
+            AttributeType: S
+          - AttributeName: status
+            AttributeType: S
+          - AttributeName: createdAt
+            AttributeType: S
+        KeySchema:
+          - AttributeName: messageId
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: status-createdAt-index
+            KeySchema:
+              - AttributeName: status
+                KeyType: HASH
+              - AttributeName: createdAt
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+        TimeToLiveSpecification:
+          Enabled: true
+          AttributeName: ttl
+
+    StateTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-state-${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: pk
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+        KeySchema:
+          - AttributeName: pk
+            KeyType: HASH
+          - AttributeName: sk
+            KeyType: RANGE
+        TimeToLiveSpecification:
+          Enabled: true
+          AttributeName: ttl
+
+    ApiKeysTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-api-keys-${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: tokenHash
+            AttributeType: S
+          - AttributeName: ownerId
+            AttributeType: S
+          - AttributeName: createdAt
+            AttributeType: S
+        KeySchema:
+          - AttributeName: tokenHash
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: ownerId-createdAt-index
+            KeySchema:
+              - AttributeName: ownerId
+                KeyType: HASH
+              - AttributeName: createdAt
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+
+    AuditTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-audit-${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: auditId
+            AttributeType: S
+          - AttributeName: actorId
+            AttributeType: S
+          - AttributeName: createdAt
+            AttributeType: S
+        KeySchema:
+          - AttributeName: auditId
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: actorId-createdAt-index
+            KeySchema:
+              - AttributeName: actorId
+                KeyType: HASH
+              - AttributeName: createdAt
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+        TimeToLiveSpecification:
+          Enabled: true
+          AttributeName: ttl
+
+    OutboundDlq:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-outbound-dlq-${self:provider.stage}.fifo
+        FifoQueue: true
+        ContentBasedDeduplication: false
+        MessageRetentionPeriod: 345600
+        VisibilityTimeout: 960
+
+    OutboundQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-outbound-${self:provider.stage}.fifo
+        FifoQueue: true
+        ContentBasedDeduplication: false
+        MessageRetentionPeriod: 345600
+        VisibilityTimeout: 960
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt OutboundDlq.Arn
+          maxReceiveCount: 20
+
+    CognitoUserPool:
+      Type: AWS::Cognito::UserPool
+      Properties:
+        UserPoolName: ${self:service}-admin-${self:provider.stage}
+        UsernameAttributes:
+          - email
+        AutoVerifiedAttributes:
+          - email
+        AdminCreateUserConfig:
+          AllowAdminCreateUserOnly: true
+        Policies:
+          PasswordPolicy:
+            MinimumLength: 12
+            RequireLowercase: true
+            RequireNumbers: true
+            RequireSymbols: true
+            RequireUppercase: true
+        Schema:
+          - Name: email
+            AttributeDataType: String
+            Required: true
+            Mutable: true
+        UserPoolTags:
+          Project: atlas-hub
+          Environment: ${self:provider.stage}
+          ManagedBy: serverless
+
+    CognitoUserPoolClient:
+      Type: AWS::Cognito::UserPoolClient
+      Properties:
+        UserPoolId: !Ref CognitoUserPool
+        ClientName: ${self:service}-admin-${self:provider.stage}
+        GenerateSecret: false
+        PreventUserExistenceErrors: ENABLED
+        ExplicitAuthFlows:
+          - ALLOW_USER_SRP_AUTH
+          - ALLOW_REFRESH_TOKEN_AUTH
+
+    CognitoAdminMasterGroup:
+      Type: AWS::Cognito::UserPoolGroup
+      Properties:
+        UserPoolId: !Ref CognitoUserPool
+        GroupName: ADMIN_MASTER
+        Description: Administradores do WPP Connector
+
+    OpsAlarmTopic:
+      Type: AWS::SNS::Topic
+      Properties:
+        TopicName: ${self:service}-ops-${self:provider.stage}
+        DisplayName: Atlas Hub WPP Connector Ops
+
+    OpsAlarmSubscription:
+      Type: AWS::SNS::Subscription
+      Condition: HasAlarmEmail
+      Properties:
+        TopicArn: !Ref OpsAlarmTopic
+        Protocol: email
+        Endpoint: ${self:custom.alarmEmail}
+
+    DlqVisibleAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-dlq-visible-${self:provider.stage}
+        AlarmDescription: Messages in the outbound DLQ
+        Namespace: AWS/SQS
+        MetricName: ApproximateNumberOfMessagesVisible
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt OutboundDlq.QueueName
+        Statistic: Maximum
+        Period: 60
+        EvaluationPeriods: 1
+        Threshold: 1
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+        AlarmActions:
+          - !Ref OpsAlarmTopic
+
+    OutboundAgeAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-queue-age-${self:provider.stage}
+        AlarmDescription: Oldest outbound message age
+        Namespace: AWS/SQS
+        MetricName: ApproximateAgeOfOldestMessage
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt OutboundQueue.QueueName
+        Statistic: Maximum
+        Period: 60
+        EvaluationPeriods: 1
+        Threshold: 900
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+        AlarmActions:
+          - !Ref OpsAlarmTopic
+
+    OutboundWorkerErrorsAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-worker-errors-${self:provider.stage}
+        AlarmDescription: Outbound worker errors
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref OutboundWorkerLambdaFunction
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 1
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+        AlarmActions:
+          - !Ref OpsAlarmTopic
+
+    HealthLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-health-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+    ApiAuthorizerLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-apiAuthorizer-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: ApiKeys
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:UpdateItem
+                  Resource: !GetAtt ApiKeysTable.Arn
+
+    MessagesCreateLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-messagesCreate-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Messages
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:UpdateItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                    - dynamodb:TransactWriteItems
+                  Resource:
+                    - !GetAtt JobsTable.Arn
+                    - !Join ['', [!GetAtt JobsTable.Arn, '/index/*']]
+                    - !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - sqs:SendMessage
+                  Resource: !GetAtt OutboundQueue.Arn
+
+    MessagesGetLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-messagesGet-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: JobsRead
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                  Resource: !GetAtt JobsTable.Arn
+
+    AdminApiKeysLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-adminApiKeys-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: ApiKeys
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:Query
+                    - dynamodb:UpdateItem
+                  Resource:
+                    - !GetAtt ApiKeysTable.Arn
+                    - !Join ['', [!GetAtt ApiKeysTable.Arn, '/index/*']]
+
+    AdminJobsLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-adminJobs-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Jobs
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:Query
+                    - dynamodb:UpdateItem
+                  Resource:
+                    - !GetAtt JobsTable.Arn
+                    - !Join ['', [!GetAtt JobsTable.Arn, '/index/*']]
+                - Effect: Allow
+                  Action:
+                    - sqs:SendMessage
+                  Resource: !GetAtt OutboundQueue.Arn
+                - Effect: Allow
+                  Action:
+                    - dynamodb:PutItem
+                  Resource: !GetAtt AuditTable.Arn
+
+    AdminQueueLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-adminQueue-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Queue
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:Query
+                  Resource:
+                    - !GetAtt JobsTable.Arn
+                    - !Join ['', [!GetAtt JobsTable.Arn, '/index/*']]
+                - Effect: Allow
+                  Action:
+                    - sqs:GetQueueAttributes
+                    - sqs:ReceiveMessage
+                  Resource:
+                    - !GetAtt OutboundQueue.Arn
+                    - !GetAtt OutboundDlq.Arn
+
+    AdminConnectionLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-adminConnection-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Connection
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - lambda:InvokeFunction
+                  Resource: !GetAtt PairingWorkerLambdaFunction.Arn
+                - Effect: Allow
+                  Action:
+                    - dynamodb:PutItem
+                  Resource: !GetAtt AuditTable.Arn
+
+    AdminConnectionQrLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-adminConnectionQr-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: ConnectionQr
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - lambda:InvokeFunction
+                  Resource: !GetAtt PairingWorkerLambdaFunction.Arn
+
+    ConnectionQrLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-connectionQr-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: PublicQr
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - lambda:InvokeFunction
+                  Resource: !GetAtt PairingWorkerLambdaFunction.Arn
+                - Effect: Allow
+                  Action:
+                    - ssm:GetParameter
+                  Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${self:custom.qrSsmParameterName.${self:provider.stage}}'
+
+    ConnectionStatusLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-connectionStatus-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Status
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - ssm:GetParameter
+                  Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${self:custom.qrSsmParameterName.${self:provider.stage}}'
+
+    PairingWorkerLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-pairingWorker-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Pairing
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                  Resource: !GetAtt StateTable.Arn
+
+    OutboundWorkerLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-outboundWorker-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Worker
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:UpdateItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                  Resource:
+                    - !GetAtt JobsTable.Arn
+                    - !Join ['', [!GetAtt JobsTable.Arn, '/index/*']]
+                    - !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - sqs:ReceiveMessage
+                    - sqs:DeleteMessage
+                    - sqs:ChangeMessageVisibility
+                    - sqs:GetQueueAttributes
+                  Resource: !GetAtt OutboundQueue.Arn
+
+outputs:
+  UserPoolId:
+    Value: !Ref CognitoUserPool
+  UserPoolClientId:
+    Value: !Ref CognitoUserPoolClient
+  OutboundQueueUrl:
+    Value: !Ref OutboundQueue
+  DlqUrl:
+    Value: !Ref OutboundDlq
+  OpsAlarmTopicArn:
+    Value: !Ref OpsAlarmTopic

@@ -1,0 +1,92 @@
+import { DeleteCommand } from '@aws-sdk/lib-dynamodb';
+import { ulid } from 'ulid';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  IDEMPOTENCY_STATE_PK,
+  KEY_SEPARATOR,
+  STATE_ATTRIBUTE_PK,
+  STATE_ATTRIBUTE_SK,
+} from '@/shared/core/constants';
+import { JOBS_TABLE_NAME, STATE_TABLE_NAME } from '@/shared/core/env';
+import { getDocumentClient } from '@/shared/db/client';
+import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
+
+const MESSAGE_TTL_SECONDS = 2_592_000;
+const API_KEY_ID = 'integration-test-key';
+const repository = new DynamoJobRepository();
+const createdMessageIds: string[] = [];
+const createdIdempotencyKeys: string[] = [];
+
+afterAll(async () => {
+  const client = getDocumentClient();
+  for (const messageId of createdMessageIds) {
+    await client.send(new DeleteCommand({ TableName: JOBS_TABLE_NAME, Key: { messageId } }));
+  }
+  for (const idempotencyKey of createdIdempotencyKeys) {
+    await client.send(
+      new DeleteCommand({
+        TableName: STATE_TABLE_NAME,
+        Key: {
+          [STATE_ATTRIBUTE_PK]: IDEMPOTENCY_STATE_PK,
+          [STATE_ATTRIBUTE_SK]: `${API_KEY_ID}${KEY_SEPARATOR}${idempotencyKey}`,
+        },
+      }),
+    );
+  }
+});
+
+describe('DynamoJobRepository integration', () => {
+  it('creates, transitions, lists and deduplicates jobs', async () => {
+    const messageId = ulid();
+    const idempotencyKey = `integration-${messageId}`;
+    createdMessageIds.push(messageId);
+    createdIdempotencyKeys.push(idempotencyKey);
+
+    const createdAt = new Date().toISOString();
+    const created = await repository.createQueued({
+      messageId,
+      apiKeyId: API_KEY_ID,
+      to: '+5511999999999',
+      text: 'Mensagem de integração',
+      createdAt,
+      ttl: Math.floor(Date.now() / 1_000) + MESSAGE_TTL_SECONDS,
+      idempotencyKey,
+    });
+
+    expect(created.status).toBe('QUEUED');
+    expect(created.attempts).toBe(0);
+
+    await expect(repository.findById(messageId)).resolves.toMatchObject({
+      messageId,
+      status: 'QUEUED',
+    });
+
+    const duplicate = await repository.createQueued({
+      messageId: ulid(),
+      apiKeyId: API_KEY_ID,
+      to: '+5511999999999',
+      text: 'Mensagem duplicada',
+      createdAt,
+      ttl: Math.floor(Date.now() / 1_000) + MESSAGE_TTL_SECONDS,
+      idempotencyKey,
+    });
+    expect(duplicate.messageId).toBe(messageId);
+
+    await repository.markProcessing(messageId, new Date().toISOString());
+    await expect(repository.findById(messageId)).resolves.toMatchObject({
+      status: 'PROCESSING',
+      attempts: 1,
+    });
+
+    await repository.markSending(messageId, new Date().toISOString());
+    await repository.markSent(messageId, 'provider-integration', new Date().toISOString());
+
+    const sent = await repository.findById(messageId);
+    expect(sent?.status).toBe('SENT');
+    expect(sent?.text).toBeUndefined();
+    expect(sent?.providerMessageId).toBe('provider-integration');
+
+    const listed = await repository.listByStatus({ status: 'SENT', limit: 50 });
+    expect(listed.items.some((item) => item.messageId === messageId)).toBe(true);
+  });
+});

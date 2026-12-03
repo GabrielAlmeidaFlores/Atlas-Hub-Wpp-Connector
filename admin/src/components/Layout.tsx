@@ -1,0 +1,168 @@
+import { useState, type ReactNode } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ClipboardList,
+  KeyRound,
+  LayoutDashboard,
+  ListOrdered,
+  LogOut,
+  Menu,
+  QrCode,
+  X,
+} from 'lucide-react';
+import { Logo } from '@/components/shared/logo';
+import { Tooltip } from '@/components/ui/tooltip';
+import { useAuth } from '@/lib/auth/AuthContext';
+import { cn } from '@/lib/utils';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/connection', label: 'Conexão', icon: QrCode, end: false },
+  { to: '/queue', label: 'Fila', icon: ListOrdered, end: false },
+  { to: '/dlq', label: 'DLQ', icon: AlertTriangle, end: false },
+  { to: '/jobs', label: 'Jobs', icon: ClipboardList, end: false },
+  { to: '/api-keys', label: 'API keys', icon: KeyRound, end: false },
+] as const;
+
+const PAGE_LABELS: Record<string, string> = {
+  '/': 'Dashboard',
+  '/connection': 'Conexão',
+  '/queue': 'Fila',
+  '/dlq': 'DLQ',
+  '/jobs': 'Jobs',
+  '/api-keys': 'API keys',
+};
+
+function Sidebar({ onClose }: { readonly onClose?: () => void }): ReactNode {
+  const { session, signOut } = useAuth();
+  const navigate = useNavigate();
+  const email = session?.email ?? '';
+
+  const handleLogout = async (): Promise<void> => {
+    await signOut();
+    navigate('/login');
+  };
+
+  return (
+    <div className="flex h-full flex-col bg-sidebar">
+      <div className="flex h-[4.25rem] items-center justify-between border-b border-sidebar-border px-5">
+        <Logo size="lg" />
+        {onClose !== undefined ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-[8px] border border-border p-1.5 text-muted-foreground hover:bg-muted lg:hidden"
+            aria-label="Fechar menu"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        ) : null}
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-5">
+        <p className="mb-3 px-3 text-[11px] font-medium text-muted-foreground">MENU</p>
+        <ul className="space-y-1">
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                end={end}
+                onClick={onClose}
+                className={({ isActive }) => cn('nav-item', isActive && 'nav-item-active')}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="border-t border-sidebar-border p-4">
+        <div className="mb-3 flex items-center gap-3 px-1 py-1">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9999px] border border-navy-200 bg-navy-50 text-[11px] font-bold text-navy">
+            {email.length > 0 ? email.charAt(0).toUpperCase() : 'A'}
+          </div>
+          <div className="min-w-0">
+            <Tooltip content={email} side="top">
+              <span className="block cursor-default truncate text-xs font-semibold text-foreground">
+                {email}
+              </span>
+            </Tooltip>
+            <p className="text-[10px] font-medium text-muted-foreground">Administrador</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            void handleLogout();
+          }}
+          className="nav-item w-full text-destructive hover:bg-status-danger-subtle hover:text-destructive"
+        >
+          <LogOut className="h-4 w-4" />
+          Sair
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function Layout(): ReactNode {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
+  const currentLabel = PAGE_LABELS[location.pathname] ?? 'Administração';
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background">
+      <aside className="hidden w-64 shrink-0 border-r border-sidebar-border min-[1000px]:block">
+        <Sidebar />
+      </aside>
+
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-40 min-[1000px]:hidden">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={() => {
+              setMobileOpen(false);
+            }}
+          />
+          <aside className="absolute inset-y-0 left-0 w-64 border-r border-sidebar-border bg-sidebar shadow-xl">
+            <Sidebar
+              onClose={() => {
+                setMobileOpen(false);
+              }}
+            />
+          </aside>
+        </div>
+      ) : null}
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="shrink-0 border-b border-border bg-card/95 backdrop-blur-sm">
+          <div className="page-rail flex h-14 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(true);
+              }}
+              className="rounded-[8px] border border-border p-1.5 text-muted-foreground hover:bg-muted min-[1000px]:hidden"
+              aria-label="Abrir menu"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-medium uppercase tracking-widest text-muted-foreground">
+                Admin
+              </span>
+              <span className="text-border">/</span>
+              <span className="font-semibold text-foreground">{currentLabel}</span>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 overflow-y-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

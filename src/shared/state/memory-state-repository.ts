@@ -1,0 +1,68 @@
+import { KEY_SEPARATOR } from '@/shared/core/constants';
+import type { StateRepository } from '@/shared/state/state-repository';
+import type { AcquireLockInput, StateRecord } from '@/shared/state/types';
+
+function mapKey(pk: string, sk: string): string {
+  return `${pk}${KEY_SEPARATOR}${sk}`;
+}
+
+export class MemoryStateRepository implements StateRepository {
+  private readonly records = new Map<string, StateRecord>();
+
+  get(pk: string, sk: string): Promise<StateRecord | null> {
+    return Promise.resolve(this.records.get(mapKey(pk, sk)) ?? null);
+  }
+
+  put(record: StateRecord): Promise<void> {
+    this.records.set(mapKey(record.pk, record.sk), record);
+    return Promise.resolve();
+  }
+
+  delete(pk: string, sk: string): Promise<void> {
+    this.records.delete(mapKey(pk, sk));
+    return Promise.resolve();
+  }
+
+  deleteByPk(pk: string): Promise<number> {
+    const prefix = `${pk}${KEY_SEPARATOR}`;
+    let deleted = 0;
+    for (const key of [...this.records.keys()]) {
+      const isMatch = key.startsWith(prefix);
+      if (isMatch) {
+        this.records.delete(key);
+        deleted += 1;
+      }
+    }
+    return Promise.resolve(deleted);
+  }
+
+  acquireLock(input: AcquireLockInput): Promise<boolean> {
+    const current = this.records.get(mapKey(input.pk, input.sk));
+    const expiresAt = current?.value['expiresAt'];
+    const isLocked = typeof expiresAt === 'number' && expiresAt > input.now;
+    if (isLocked) {
+      return Promise.resolve(false);
+    }
+    const record: StateRecord = {
+      pk: input.pk,
+      sk: input.sk,
+      value: {
+        ownerId: input.ownerId,
+        createdAt: input.now,
+        expiresAt: input.expiresAt,
+      },
+    };
+    this.records.set(mapKey(input.pk, input.sk), record);
+    return Promise.resolve(true);
+  }
+
+  releaseLock(pk: string, sk: string, ownerId: string): Promise<void> {
+    const key = mapKey(pk, sk);
+    const current = this.records.get(key);
+    const isOwner = current?.value['ownerId'] === ownerId;
+    if (isOwner) {
+      this.records.delete(key);
+    }
+    return Promise.resolve();
+  }
+}

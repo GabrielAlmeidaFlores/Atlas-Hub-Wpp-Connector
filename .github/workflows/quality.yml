@@ -1,0 +1,59 @@
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+      - develop
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            admin/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Package dev
+        run: npm run package:dev
+
+      - name: Install admin dependencies
+        working-directory: admin
+        run: npm ci
+
+      - name: Admin lint
+        working-directory: admin
+        run: npm run lint
+
+      - name: Admin build
+        working-directory: admin
+        run: npm run build
+
+      - name: Admin test
+        working-directory: admin
+        run: npm test

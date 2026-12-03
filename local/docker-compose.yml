@@ -1,0 +1,24 @@
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    user: root
+    command:
+      - '-jar'
+      - 'DynamoDBLocal.jar'
+      - '-sharedDb'
+      - '-dbPath'
+      - '/home/dynamodblocal/data'
+    ports:
+      - '8000:8000'
+    volumes:
+      - 'dynamodb-data:/home/dynamodblocal/data'
+
+  elasticmq:
+    image: softwaremill/elasticmq-native:1.7.1
+    ports:
+      - '9324:9324'
+    volumes:
+      - './elasticmq.conf:/opt/elasticmq.conf:ro'
+
+volumes:
+  dynamodb-data:

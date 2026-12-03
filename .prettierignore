@@ -1,0 +1,8 @@
+.esbuild
+.serverless
+coverage
+dist
+node_modules
+admin/dist
+admin/node_modules
+package-lock.json

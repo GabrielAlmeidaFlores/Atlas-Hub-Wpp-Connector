@@ -1,0 +1,318 @@
+export const SERVICE_NAME = 'atlas-hub-wpp-connector';
+export const HEALTH_STATUS = 'ok';
+
+export const ENV_STAGE = 'STAGE';
+export const ENV_LOG_LEVEL = 'LOG_LEVEL';
+export const ENV_CORS_ORIGINS = 'CORS_ORIGINS';
+export const ENV_ATLAS_WEBHOOK_SECRET = 'ATLAS_WEBHOOK_SECRET';
+
+export const DEFAULT_STAGE = 'dev';
+export const STAGE_PROD = 'prod';
+export const DEFAULT_LOG_LEVEL = 'INFO';
+export const DEFAULT_CORS_ORIGINS = '*';
+export const EMPTY_STRING = '';
+export const CSV_SEPARATOR = ',';
+export const PATH_SEPARATOR = '.';
+export const TYPEOF_STRING = 'string';
+export const TYPEOF_NUMBER = 'number';
+export const TYPEOF_BOOLEAN = 'boolean';
+
+export const LOG_LEVEL_DEBUG = 'DEBUG';
+export const LOG_LEVEL_INFO = 'INFO';
+export const LOG_LEVEL_WARN = 'WARN';
+export const LOG_LEVEL_ERROR = 'ERROR';
+export const LOG_LEVEL_PRIORITY = {
+  DEBUG: 10,
+  INFO: 20,
+  WARN: 30,
+  ERROR: 40,
+} as const;
+export const LOG_UNKNOWN = 'unknown';
+export const LOG_LOCAL = 'local';
+export const NEW_LINE = '\n';
+
+export const CONTENT_TYPE_HEADER = 'Content-Type';
+export const CONTENT_TYPE_JSON = 'application/json';
+export const CORS_ORIGIN_ANY = '*';
+export const CORS_ALLOW_HEADERS = 'Content-Type,Authorization,X-Atlas-Signature';
+export const CORS_ALLOW_METHODS = 'GET,POST,OPTIONS';
+export const CORS_ALLOW_CREDENTIALS = 'true';
+export const CORS_ORIGIN_HEADER = 'origin';
+export const CORS_ORIGIN_HEADER_CAPITALIZED = 'Origin';
+
+export const HTTP_OK = 200;
+export const HTTP_CREATED = 201;
+export const HTTP_ACCEPTED = 202;
+export const HTTP_BAD_REQUEST = 400;
+export const HTTP_UNAUTHORIZED = 401;
+export const HTTP_FORBIDDEN = 403;
+export const HTTP_NOT_FOUND = 404;
+export const HTTP_CONFLICT = 409;
+export const HTTP_GONE = 410;
+export const HTTP_INTERNAL_SERVER_ERROR = 500;
+export const HTTP_SERVICE_UNAVAILABLE = 503;
+
+export const CODE_UNAUTHENTICATED = 'UNAUTHENTICATED';
+export const CODE_FORBIDDEN = 'FORBIDDEN';
+export const CODE_VALIDATION_ERROR = 'VALIDATION_ERROR';
+export const CODE_NOT_FOUND = 'NOT_FOUND';
+export const CODE_CONFLICT = 'CONFLICT';
+export const CODE_GONE = 'GONE';
+export const CODE_INTERNAL_ERROR = 'INTERNAL_ERROR';
+
+export const ERROR_BAD_REQUEST = 'Bad Request';
+export const ERROR_UNAUTHORIZED = 'Unauthorized';
+export const ERROR_FORBIDDEN = 'Forbidden';
+export const ERROR_NOT_FOUND = 'Not Found';
+export const ERROR_CONFLICT = 'Conflict';
+export const ERROR_GONE = 'Gone';
+export const ERROR_INTERNAL_SERVER = 'Internal Server Error';
+export const MESSAGE_TEXT_EXPIRED = 'Texto da mensagem não está mais disponível';
+export const ERROR_SERVICE_UNAVAILABLE = 'Service Unavailable';
+export const MESSAGE_INTERNAL_ERROR = 'Erro interno';
+export const MESSAGE_INVALID_SIGNATURE = 'Assinatura inválida';
+export const MESSAGE_JSON_INVALID = 'JSON inválido';
+export const MESSAGE_BODY_FIELD = 'body';
+export const MESSAGE_DEFAULT_VALIDATION = 'Dados inválidos';
+export const VALIDATION_ERROR_NAME = 'ValidationError';
+
+export const ENV_AUTH_MODE = 'AUTH_MODE';
+export const ENV_AWS_REGION = 'AWS_REGION';
+export const ENV_AWS_ACCESS_KEY_ID = 'AWS_ACCESS_KEY_ID';
+export const ENV_AWS_SECRET_ACCESS_KEY = 'AWS_SECRET_ACCESS_KEY';
+export const ENV_DYNAMODB_ENDPOINT = 'DYNAMODB_ENDPOINT';
+export const ENV_SQS_ENDPOINT = 'SQS_ENDPOINT';
+export const ENV_JOBS_TABLE_NAME = 'JOBS_TABLE_NAME';
+export const ENV_STATE_TABLE_NAME = 'STATE_TABLE_NAME';
+export const ENV_API_KEYS_TABLE_NAME = 'API_KEYS_TABLE_NAME';
+export const ENV_AUDIT_TABLE_NAME = 'AUDIT_TABLE_NAME';
+export const ENV_OUTBOUND_QUEUE_URL = 'OUTBOUND_QUEUE_URL';
+export const ENV_DLQ_URL = 'DLQ_URL';
+export const ENV_PAIRING_FUNCTION_NAME = 'PAIRING_FUNCTION_NAME';
+export const ENV_QR_ACCESS_TOKEN = 'QR_ACCESS_TOKEN';
+export const ENV_QR_SSM_PARAMETER_NAME = 'QR_SSM_PARAMETER_NAME';
+export const ENV_LOCAL_ADMIN_TOKEN = 'LOCAL_ADMIN_TOKEN';
+export const ENV_LOCAL_API_KEY = 'LOCAL_API_KEY';
+export const ENV_LOCAL_MODE = 'LOCAL_MODE';
+export const ENV_COGNITO_USER_POOL_ID = 'COGNITO_USER_POOL_ID';
+export const ENV_COGNITO_CLIENT_ID = 'COGNITO_CLIENT_ID';
+export const ENV_COGNITO_REGION = 'COGNITO_REGION';
+
+export const AUTH_MODE_LOCAL = 'local';
+export const AUTH_MODE_COGNITO = 'cognito';
+export const DEFAULT_AUTH_MODE = AUTH_MODE_COGNITO;
+export const DEFAULT_AWS_REGION = 'sa-east-1';
+export const DEFAULT_COGNITO_REGION = DEFAULT_AWS_REGION;
+export const DEFAULT_LOCAL_DYNAMODB_ENDPOINT = 'http://localhost:8000';
+export const DEFAULT_LOCAL_SQS_ENDPOINT = 'http://localhost:9324';
+export const LOCAL_AWS_ACCOUNT_ID = '000000000000';
+export const LOCAL_AWS_ACCESS_KEY_ID = 'local';
+export const LOCAL_AWS_SECRET_ACCESS_KEY = 'local';
+export const DEFAULT_LOCAL_ADMIN_TOKEN = 'local-admin-token';
+export const DEFAULT_LOCAL_API_KEY = 'wpp_local_dev_key';
+export const LOCAL_ADMIN_USER_ID = 'local-admin';
+export const LOCAL_ADMIN_EMAIL = 'local-admin@atlas.local';
+export const LOCAL_API_KEY_NAME = 'Local development';
+export const API_KEY_PERMISSION_READ = 'read';
+export const API_KEY_PERMISSION_WRITE = 'write';
+export const API_KEY_PERMISSIONS = [API_KEY_PERMISSION_READ, API_KEY_PERMISSION_WRITE] as const;
+export const API_KEY_PREFIX_LENGTH = 12;
+export const MAX_ACTIVE_API_KEYS = 20;
+export const LAST_USED_THROTTLE_MS = 60_000;
+export const API_KEY_NAME_MIN_LENGTH = 1;
+export const API_KEY_NAME_MAX_LENGTH = 80;
+export const API_KEY_EXPIRATION_MIN_DAYS = 1;
+export const API_KEY_EXPIRATION_MAX_DAYS = 3650;
+export const API_KEY_DEFAULT_EXPIRATION_DAYS = 90;
+export const MILLISECONDS_PER_DAY = 86_400_000;
+export const VALIDATION_MESSAGE_API_KEY_NAME = 'Nome da API key inválido';
+export const VALIDATION_MESSAGE_API_KEY_PERMISSION = 'Permissão da API key inválida';
+export const VALIDATION_MESSAGE_API_KEY_EXPIRATION = 'Expiração da API key inválida';
+export const API_KEY_TOKEN_PREFIX = 'wpp_';
+export const API_KEY_RANDOM_BYTES = 32;
+export const API_KEY_ENCODING = 'base64url';
+export const HASH_ALGORITHM = 'sha256';
+export const HEX_ENCODING = 'hex';
+
+export const JOBS_TABLE_PREFIX = 'atlas-hub-wpp-connector-jobs';
+export const STATE_TABLE_PREFIX = 'atlas-hub-wpp-connector-state';
+export const API_KEYS_TABLE_PREFIX = 'atlas-hub-wpp-connector-api-keys';
+export const AUDIT_TABLE_PREFIX = 'atlas-hub-wpp-connector-audit';
+export const OUTBOUND_QUEUE_PREFIX = 'atlas-hub-wpp-connector-outbound';
+export const DLQ_QUEUE_PREFIX = 'atlas-hub-wpp-connector-outbound-dlq';
+export const QUEUE_FIFO_SUFFIX = '.fifo';
+export const JOBS_STATUS_CREATED_AT_INDEX = 'status-createdAt-index';
+export const API_KEYS_OWNER_CREATED_AT_INDEX = 'ownerId-createdAt-index';
+export const AUDIT_ACTOR_CREATED_AT_INDEX = 'actorId-createdAt-index';
+
+export const DYNAMODB_BILLING_MODE = 'PAY_PER_REQUEST';
+export const DYNAMODB_TTL_ATTRIBUTE = 'ttl';
+export const DYNAMODB_MAX_ATTEMPTS = 3;
+export const SQS_MAX_ATTEMPTS = 3;
+export const DYNAMODB_WAIT_MAX_SECONDS = 60;
+export const SQS_VISIBILITY_TIMEOUT_SECONDS = 960;
+export const SQS_MESSAGE_RETENTION_SECONDS = 345600;
+export const SQS_MAX_RECEIVE_COUNT = 20;
+export const SQS_FIFO_ATTRIBUTE = 'FifoQueue';
+export const SQS_CONTENT_DEDUP_ATTRIBUTE = 'ContentBasedDeduplication';
+export const SQS_VISIBILITY_ATTRIBUTE = 'VisibilityTimeout';
+export const SQS_RETENTION_ATTRIBUTE = 'MessageRetentionPeriod';
+export const SQS_REDRIVE_ATTRIBUTE = 'RedrivePolicy';
+export const SQS_QUEUE_ARN_ATTRIBUTE = 'QueueArn';
+export const SQS_TRUE = 'true';
+export const SQS_FALSE = 'false';
+
+export const MESSAGE_STATUS_QUEUED = 'QUEUED';
+export const MESSAGE_STATUS_PROCESSING = 'PROCESSING';
+export const MESSAGE_STATUS_SENDING = 'SENDING';
+export const MESSAGE_STATUS_SENT = 'SENT';
+export const MESSAGE_STATUS_RETRYING = 'RETRYING';
+export const MESSAGE_STATUS_FAILED = 'FAILED';
+export const MESSAGE_STATUS_UNKNOWN = 'UNKNOWN';
+export const MESSAGE_STATUSES = [
+  MESSAGE_STATUS_QUEUED,
+  MESSAGE_STATUS_PROCESSING,
+  MESSAGE_STATUS_SENDING,
+  MESSAGE_STATUS_SENT,
+  MESSAGE_STATUS_RETRYING,
+  MESSAGE_STATUS_FAILED,
+  MESSAGE_STATUS_UNKNOWN,
+] as const;
+
+export const MESSAGE_TEXT_MIN_LENGTH = 1;
+export const MESSAGE_TEXT_MAX_LENGTH = 4096;
+export const MESSAGE_ID_MIN_LENGTH = 1;
+export const IDEMPOTENCY_KEY_MIN_LENGTH = 8;
+export const IDEMPOTENCY_KEY_MAX_LENGTH = 128;
+export const MESSAGE_INITIAL_ATTEMPTS = 0;
+export const MESSAGE_ATTEMPTS_INCREMENT = 1;
+export const MESSAGE_TTL_SECONDS = 2_592_000;
+export const MILLISECONDS_PER_SECOND = 1_000;
+export const BASE64_ENCODING = 'base64';
+export const UTF8_ENCODING = 'utf8';
+export const IDEMPOTENCY_STATE_PK = 'IDEMPOTENCY';
+export const KEY_SEPARATOR = '#';
+export const MESSAGE_DEDUPE_SEPARATOR = '#';
+export const OUTBOUND_MESSAGE_GROUP_ID = 'outbound';
+export const SQS_WAIT_TIME_SECONDS = 20;
+export const SQS_DLQ_PEEK_MAX_MESSAGES = 10;
+export const SQS_RECEIVE_MAX_MESSAGES = 1;
+
+export const STATE_ATTRIBUTE_PK = 'pk';
+export const STATE_ATTRIBUTE_SK = 'sk';
+export const STATE_ATTRIBUTE_TTL = 'ttl';
+export const STATE_ATTRIBUTE_OWNER_ID = 'ownerId';
+export const STATE_ATTRIBUTE_EXPIRES_AT = 'expiresAt';
+export const STATE_ATTRIBUTE_CREATED_AT = 'createdAt';
+
+export const VALIDATION_MESSAGE_TO = 'Telefone inválido';
+export const VALIDATION_MESSAGE_TEXT = 'Texto inválido';
+export const VALIDATION_MESSAGE_IDEMPOTENCY_KEY = 'Chave de idempotência inválida';
+export const VALIDATION_MESSAGE_MESSAGE_ID = 'messageId inválido';
+
+export const ADMIN_MASTER_GROUP = 'ADMIN_MASTER';
+export const AUTH_TYPE_COGNITO = 'cognito';
+export const AUTH_TYPE_TOKEN = 'token';
+export const COGNITO_GROUPS_CLAIM = 'cognito:groups';
+export const COGNITO_TOKEN_USE = 'id';
+export const BEARER_PREFIX = 'bearer ';
+export const AUTHORIZATION_HEADER = 'authorization';
+export const ADMIN_PATH_PREFIX = 'admin/';
+export const HTTP_METHOD_GET = 'GET';
+export const HTTP_METHOD_HEAD = 'HEAD';
+export const TRUE_VALUE = 'true';
+export const FALSE_VALUE = 'false';
+export const EMPTY_OBJECT = {};
+
+export const STATE_PK_CONNECTION = 'CONNECTION';
+export const STATE_SK_STATUS = 'status';
+export const STATE_PK_PAIRING = 'PAIRING';
+export const STATE_SK_QR = 'qr';
+export const STATE_PK_LOCK = 'LOCK';
+export const STATE_SK_SOCKET = 'socket';
+export const STATE_PK_AUTH = 'AUTH';
+export const STATE_SK_CREDS = 'creds';
+export const STATE_SK_PAIRING = 'pairing';
+export const STATE_SK_WORKER = 'worker';
+export const AUTH_KEY_PREFIX = 'key';
+export const AUTH_DATA_FIELD = 'data';
+export const STATE_ATTRIBUTE_STATUS = 'status';
+export const STATE_ATTRIBUTE_LAST_CONNECTED_AT = 'lastConnectedAt';
+export const STATE_ATTRIBUTE_PHONE = 'phone';
+export const STATE_ATTRIBUTE_QR = 'qr';
+export const STATE_ATTRIBUTE_UPDATED_AT = 'updatedAt';
+
+export const CONNECTION_STATUS_UNPAIRED = 'UNPAIRED';
+export const CONNECTION_STATUS_PAIRING = 'PAIRING';
+export const CONNECTION_STATUS_PAIRED = 'PAIRED';
+export const CONNECTION_STATUS_CONNECTED = 'CONNECTED';
+export const CONNECTION_STATUS_LOGGED_OUT = 'LOGGED_OUT';
+export const CONNECTION_STATUSES = [
+  CONNECTION_STATUS_UNPAIRED,
+  CONNECTION_STATUS_PAIRING,
+  CONNECTION_STATUS_PAIRED,
+  CONNECTION_STATUS_CONNECTED,
+  CONNECTION_STATUS_LOGGED_OUT,
+] as const;
+
+export const AUDIT_TTL_SECONDS = 15_552_000;
+export const AUDIT_ACTION_CONNECTION_DELETE = 'CONNECTION_DELETE';
+export const AUDIT_ACTION_CONNECTION_PAIR = 'CONNECTION_PAIR';
+export const AUDIT_ACTION_API_KEY_CREATE = 'API_KEY_CREATE';
+export const AUDIT_ACTION_API_KEY_REVOKE = 'API_KEY_REVOKE';
+export const AUDIT_ACTION_JOB_RESOLVE = 'JOB_RESOLVE';
+export const AUDIT_ACTION_JOB_REQUEUE = 'JOB_REQUEUE';
+export const AUDIT_ACTION_MESSAGE_REVEAL = 'MESSAGE_REVEAL';
+
+export const DEFAULT_LIST_LIMIT = 25;
+export const MAX_LIST_LIMIT = 100;
+export const TEXT_PREVIEW_LENGTH = 80;
+export const RESOLUTION_SENT = 'SENT';
+export const RESOLUTION_FAILED = 'FAILED';
+export const JOB_RESOLUTIONS = [RESOLUTION_SENT, RESOLUTION_FAILED] as const;
+export const PROVIDER_MESSAGE_ID_MAX_LENGTH = 128;
+export const ERROR_CODE_MAX_LENGTH = 80;
+export const ERROR_MESSAGE_MAX_LENGTH = 240;
+export const MANUAL_PROVIDER_ID = 'manual';
+export const MANUAL_ERROR_CODE = 'MANUAL_RESOLUTION';
+export const MANUAL_ERROR_MESSAGE = 'Resolvido manualmente';
+
+export const SQS_ATTRIBUTE_VISIBLE = 'ApproximateNumberOfMessages';
+export const SQS_ATTRIBUTE_IN_FLIGHT = 'ApproximateNumberOfMessagesNotVisible';
+export const SQS_ATTRIBUTE_DELAYED = 'ApproximateNumberOfMessagesDelayed';
+export const QR_REFRESH_SECONDS = 3;
+export const QR_SVG_TYPE = 'svg';
+export const PAIRING_TIMEOUT_MS = 840_000;
+export const PAIRING_STALE_MS = 120_000;
+export const PAIRING_LOCK_TTL_SECONDS = 900;
+export const SOCKET_LOCK_TTL_SECONDS = 900;
+export const PAIRING_LOCK_OWNER = 'pairing-worker';
+export const BAILEYS_QUERY_TIMEOUT_MS = 60_000;
+export const BAILEYS_CONNECT_TIMEOUT_MS = 60_000;
+export const BAILEYS_KEEPALIVE_MS = 30_000;
+export const BAILEYS_QR_TIMEOUT_MS = 60_000;
+export const QR_TTL_MS = BAILEYS_QR_TIMEOUT_MS;
+export const PAIRING_QR_GRACE_MS = 15_000;
+
+export const HUMAN_TYPING_MIN_MS = 10_000;
+export const HUMAN_TYPING_MAX_MS = 20_000;
+export const HUMAN_COOLDOWN_MIN_MS = 90_000;
+export const HUMAN_COOLDOWN_MAX_MS = 110_000;
+export const PRESENCE_REFRESH_MS = 8_000;
+export const READ_DELAY_MIN_MS = 1_500;
+export const READ_DELAY_MAX_MS = 4_000;
+export const MESSAGE_SYNC_WINDOW_MS = 3_000;
+export const MAX_UNREAD_KEYS_PER_CHAT = 50;
+
+export const STATE_PK_HEARTBEAT = 'HEARTBEAT';
+export const STATE_PK_PACING = 'PACING';
+export const STATE_SK_OUTBOUND = 'outbound';
+export const STATE_ATTRIBUTE_NEXT_ALLOWED_AT = 'nextAllowedAt';
+export const STATE_ATTRIBUTE_HEARTBEAT_AT = 'heartbeatAt';
+export const HEARTBEAT_TTL_SECONDS = 300;
+export const WORKER_LOCK_OWNER = 'wpp-worker';
+export const WORKER_LOCK_TTL_SECONDS = 960;
+
+export const WHATSAPP_JID_SUFFIX = '@s.whatsapp.net';
+export const DIGITS_PATTERN = /\D/g;
+export const EMPTY_MESSAGE_ID = 'provider-message-id-empty';
