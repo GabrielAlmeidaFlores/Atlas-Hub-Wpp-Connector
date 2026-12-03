@@ -53,7 +53,7 @@ provider:
       executionLogging: true
       level: ERROR
       fullExecutionData: false
-      format: '{"requestId":"$context.requestId","time":"$context.requestTime","method":"$context.httpMethod","path":"$context.path","resourcePath":"$context.resourcePath","status":"$context.status","latency":"$context.responseLatency","ip":"$context.identity.sourceIp","authType":"$context.authorizer.authType","userId":"$context.authorizer.userId","userAgent":"$context.identity.userAgent","error":"$context.error.messageString"}'
+      format: '{"requestId":"$context.requestId","time":"$context.requestTime","method":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","latency":"$context.responseLatency","ip":"$context.identity.sourceIp","authType":"$context.authorizer.authType","userId":"$context.authorizer.userId","userAgent":"$context.identity.userAgent","error":"$context.error.messageString"}'
   tags:
     Project: atlas-hub
     Environment: ${self:provider.stage}
@@ -156,6 +156,21 @@ functions:
       - http:
           path: connection/qr
           method: get
+          cors: true
+
+  connectLink:
+    handler: src/functions/connect-link.handler
+    role: !GetAtt ConnectLinkLambdaRole.Arn
+    timeout: 15
+    description: Public signed connection links
+    events:
+      - http:
+          path: connect/{token}
+          method: get
+          cors: true
+      - http:
+          path: connect/{token}/start
+          method: post
           cors: true
 
   connectionStatus:
@@ -297,6 +312,33 @@ functions:
             resultTtlInSeconds: 0
       - http:
           path: admin/connection
+          method: delete
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/connection/links
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/connection/links
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/connection/links/{linkId}
           method: delete
           cors: true
           authorizer:
@@ -987,6 +1029,36 @@ resources:
                   Action:
                     - ssm:GetParameter
                   Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${self:custom.qrSsmParameterName.${self:provider.stage}}'
+
+    ConnectLinkLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-connectLink-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: ConnectLink
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:UpdateItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - lambda:InvokeFunction
+                  Resource: !GetAtt PairingWorkerLambdaFunction.Arn
 
     ConnectionStatusLambdaRole:
       Type: AWS::IAM::Role

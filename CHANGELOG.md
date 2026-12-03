@@ -8,6 +8,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Added
 
+- Links assinados de conexão (`/connect/{token}`) com validade configurável, uso único e revogação automática dos pendentes.
+- Tela **Conexão → Links de conexão** no admin, com geração, cópia, listagem e revogação.
+- Endpoints admin `POST/GET /admin/connection/links` e `DELETE /admin/connection/links/{linkId}`.
+- `StateRepository.listByPk` para listar itens por partição.
+- Constantes, tipos e serviço de links de conexão.
+- Testes unitários e de handler para links de conexão.
+- Runbook `docs/runbooks/connection-links.md`.
+- Access log do API Gateway sem `$context.path` para não expor tokens de link.
 - Planejamento completo do conector e do painel administrativo em [`docs/implementation-plan`](./docs/implementation-plan/README.md).
 - Decisão de arquitetura 100% AWS Lambda + API Gateway + DynamoDB + SQS.
 - Planejamento do worker Baileys com fila FIFO, cooldown aleatório e comportamento humano.

@@ -46,6 +46,13 @@ describe('DynamoStateRepository integration', () => {
       value: { count: 2 },
     });
 
+    await repository.put({ pk: 'CONNECT_LINK', sk: 'a', value: { linkId: 'a' } });
+    await repository.put({ pk: 'CONNECT_LINK', sk: 'b', value: { linkId: 'b' } });
+    const listed = await repository.listByPk('CONNECT_LINK', 1);
+    expect(listed).toHaveLength(1);
+    const allLinks = await repository.listByPk('CONNECT_LINK');
+    expect(allLinks).toHaveLength(2);
+
     const deleted = await repository.deleteByPk(PK);
     expect(deleted).toBeGreaterThanOrEqual(1);
   });

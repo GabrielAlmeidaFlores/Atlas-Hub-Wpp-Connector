@@ -6,11 +6,30 @@ function mapKey(pk: string, sk: string): string {
   return `${pk}${KEY_SEPARATOR}${sk}`;
 }
 
+const DEFAULT_STATE_LIST_LIMIT = 50;
+
 export class MemoryStateRepository implements StateRepository {
   private readonly records = new Map<string, StateRecord>();
 
   get(pk: string, sk: string): Promise<StateRecord | null> {
     return Promise.resolve(this.records.get(mapKey(pk, sk)) ?? null);
+  }
+
+  listByPk(pk: string, maxItems = DEFAULT_STATE_LIST_LIMIT): Promise<readonly StateRecord[]> {
+    const records: StateRecord[] = [];
+    for (const record of this.records.values()) {
+      const isMatch = record.pk === pk;
+      const isNotMatch = !isMatch;
+      const isFull = records.length >= maxItems;
+      if (isNotMatch) {
+        continue;
+      }
+      if (isFull) {
+        break;
+      }
+      records.push(record);
+    }
+    return Promise.resolve(records);
   }
 
   put(record: StateRecord): Promise<void> {

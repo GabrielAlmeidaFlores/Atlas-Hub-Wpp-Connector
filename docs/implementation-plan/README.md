@@ -66,6 +66,11 @@ Construir uma API e um painel administrativo para:
 30. [`29-pairing-status-and-send-readiness-fix.md`](./29-pairing-status-and-send-readiness-fix.md) — status `PAIRED` e prontidão de envio.
 31. [`30-baileys-compliance-audit.md`](./30-baileys-compliance-audit.md) — auditoria de conformidade com Baileys.
 32. [`31-dynamic-endpoints-plan.md`](./31-dynamic-endpoints-plan.md) — plano de endpoints dinâmicos de entrada.
+33. [`32-connection-links-plan.md`](./32-connection-links-plan.md) — plano de links assinados de conexão WhatsApp.
+34. [`33-connection-links-plan-review.md`](./33-connection-links-plan-review.md) — revisão do plano de links de conexão.
+35. [`34-connection-links-rereview.md`](./34-connection-links-rereview.md) — re-revisão do plano de links de conexão.
+36. [`35-connection-links-impact-analysis.md`](./35-connection-links-impact-analysis.md) — análise de impacto dos links de conexão.
+37. [`36-connection-links-standards.md`](./36-connection-links-standards.md) — contrato de padrões para implementação.
 
 ## Princípios
 

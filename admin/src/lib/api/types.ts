@@ -14,6 +14,29 @@ export interface ConnectionQrResponse {
   readonly qr?: string;
 }
 
+export type ConnectLinkStatus = 'PENDING' | 'USED' | 'EXPIRED' | 'REVOKED';
+
+export interface ConnectLinkSummary {
+  readonly linkId: string;
+  readonly status: ConnectLinkStatus;
+  readonly createdBy: string;
+  readonly createdByEmail: string;
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly usedAt?: string;
+  readonly revokedAt?: string;
+}
+
+export interface ConnectLinkListResponse {
+  readonly items: readonly ConnectLinkSummary[];
+}
+
+export interface ConnectLinkCreateResponse {
+  readonly linkId: string;
+  readonly linkPath: string;
+  readonly expiresAt: string;
+}
+
 export interface QueueCounts {
   readonly visible: number;
   readonly inFlight: number;

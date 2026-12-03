@@ -79,27 +79,29 @@ Não é possível garantir funcionamento contínuo nem comportamento “100% hum
 
 ## 4. Riscos
 
-| Risco                           | Severidade | Mitigação                                                         |
-| ------------------------------- | ---------- | ----------------------------------------------------------------- |
-| Banimento do número             | Crítico    | número dedicado, opt-in, baixo volume, ritmo humano               |
-| Baileys quebrar                 | Alto       | versão fixa, testes de upgrade, provider isolado                  |
-| Auth state corrompido           | Alto       | backup, criptografia, runbook de re-pareamento                    |
-| QR exposto                      | Alto       | token, TTL, no-store, sem logs                                    |
-| API key vazada                  | Alto       | hash, revogação, escopos, último uso                              |
-| Envio duplicado                 | Médio      | FIFO, idempotência, `SENDING`/`UNKNOWN`                           |
-| Timeout do worker               | Médio      | batch 3, timeout 900s, partial batch response                     |
-| Dois workers                    | Médio      | reserved concurrency 1 + lock                                     |
-| Fila crescendo                  | Baixo      | alarme de idade e volume                                          |
-| PII em logs                     | Alto       | logger sanitizado e revisão de código                             |
-| Fila presa sem pareamento       | Médio      | `maxReceiveCount: 20`, alarme e bloqueio no POST                  |
-| Admin action sem auditoria      | Alto       | tabela `audit` + logs obrigatórios                                |
-| Token local vazando em prod     | Alto       | `AUTH_MODE=local` proibido fora do ambiente local                 |
-| Drift local/prod                | Médio      | mesmas interfaces, testes de contrato e env matrix                |
-| Amplify mal configurado         | Médio      | rewrite SPA, env por branch e smoke test                          |
-| Cognito mal configurado         | Alto       | grupo `ADMIN_MASTER`, sem auto-registro, teste 403                |
-| DLQ peek interferindo no worker | Baixo      | `VisibilityTimeout: 0`, limite 10, somente leitura                |
-| Hot partition DynamoDB          | Baixo      | chaves distribuídas por `messageId`/`tokenHash`                   |
-| CVEs em devDependencies         | Médio      | `npm audit --omit=dev` = 0; upgrades exigem Serverless 4/Vitest 4 |
+| Risco                                 | Severidade | Mitigação                                                                            |
+| ------------------------------------- | ---------- | ------------------------------------------------------------------------------------ |
+| Banimento do número                   | Crítico    | número dedicado, opt-in, baixo volume, ritmo humano                                  |
+| Baileys quebrar                       | Alto       | versão fixa, testes de upgrade, provider isolado                                     |
+| Auth state corrompido                 | Alto       | backup, criptografia, runbook de re-pareamento                                       |
+| QR exposto                            | Alto       | token, TTL, no-store, sem logs                                                       |
+| Link de conexão sem vínculo de número | Alto       | validade curta (1–168h), uso único, revogação dos anteriores, admin-only, rate limit |
+| Token de link em access log           | Alto       | formato sem `$context.path`; `resourcePath` mantém o template                        |
+| API key vazada                        | Alto       | hash, revogação, escopos, último uso                                                 |
+| Envio duplicado                       | Médio      | FIFO, idempotência, `SENDING`/`UNKNOWN`                                              |
+| Timeout do worker                     | Médio      | batch 3, timeout 900s, partial batch response                                        |
+| Dois workers                          | Médio      | reserved concurrency 1 + lock                                                        |
+| Fila crescendo                        | Baixo      | alarme de idade e volume                                                             |
+| PII em logs                           | Alto       | logger sanitizado e revisão de código                                                |
+| Fila presa sem pareamento             | Médio      | `maxReceiveCount: 20`, alarme e bloqueio no POST                                     |
+| Admin action sem auditoria            | Alto       | tabela `audit` + logs obrigatórios                                                   |
+| Token local vazando em prod           | Alto       | `AUTH_MODE=local` proibido fora do ambiente local                                    |
+| Drift local/prod                      | Médio      | mesmas interfaces, testes de contrato e env matrix                                   |
+| Amplify mal configurado               | Médio      | rewrite SPA, env por branch e smoke test                                             |
+| Cognito mal configurado               | Alto       | grupo `ADMIN_MASTER`, sem auto-registro, teste 403                                   |
+| DLQ peek interferindo no worker       | Baixo      | `VisibilityTimeout: 0`, limite 10, somente leitura                                   |
+| Hot partition DynamoDB                | Baixo      | chaves distribuídas por `messageId`/`tokenHash`                                      |
+| CVEs em devDependencies               | Médio      | `npm audit --omit=dev` = 0; upgrades exigem Serverless 4/Vitest 4                    |
 
 ## 5. Política de logs
 
@@ -122,6 +124,12 @@ Permitido:
 - código de erro;
 - contadores;
 - telefone mascarado.
+
+Access logs do API Gateway:
+
+- não incluir `$context.path` no formato, pois ele contém tokens de `/connect/{token}`;
+- manter `$context.resourcePath`, que expõe apenas o template `/connect/{token}`;
+- nunca logar o token do link em logs de aplicação ou auditoria.
 
 ## 6. Resposta a incidentes
 

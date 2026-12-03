@@ -111,25 +111,46 @@ Retorna HTML com QR Code e auto-refresh.
 }
 ```
 
+### `GET /connect/{token}`
+
+Página pública de onboarding de conexão.
+
+- Valida o token de link (`cl_...`) por hash SHA-256.
+- Não dispara pareamento; exibe o botão “Conectar WhatsApp”.
+- Retorna `410` para link inválido, expirado, revogado ou usado.
+- Retorna `200` com QR quando a conexão está `PAIRING`.
+- Retorna `200` com sucesso quando a conexão está `PAIRED`/`CONNECTED`.
+- Headers: `no-store`, `no-referrer`, `nosniff`, `X-Frame-Options: DENY` e CSP com `connect-src 'self'`.
+
+### `POST /connect/{token}/start`
+
+- Dispara o `pairingWorker` somente se o link estiver `PENDING` e a conexão não estiver `PAIRING`.
+- Em falha de invocação, limpa o estado e retorna `503`.
+- Retorna `410` para link inválido/expirado/revogado/usado.
+- Rate limit: 10 req/min por IP.
+
 ## 3. API admin
 
 Autenticação: Cognito ID token com grupo `ADMIN_MASTER`.
 
-| Método | Rota                       | Função                                    |
-| ------ | -------------------------- | ----------------------------------------- |
-| GET    | `/admin/connection`        | status da conexão                         |
-| GET    | `/admin/connection/qr`     | QR autenticado por Cognito                |
-| POST   | `/admin/connection/pair`   | dispara pairingWorker                     |
-| DELETE | `/admin/connection`        | apaga credenciais e volta para `UNPAIRED` |
-| GET    | `/admin/queue`             | contagem e jobs da fila                   |
-| GET    | `/admin/dlq`               | contagem e peek da DLQ                    |
-| GET    | `/admin/jobs`              | lista jobs por status                     |
-| POST   | `/admin/jobs/{id}/resolve` | resolve job `UNKNOWN`                     |
-| POST   | `/admin/jobs/{id}/requeue` | reprocessa job `FAILED`/`RETRYING`        |
-| POST   | `/admin/jobs/{id}/reveal`  | revela texto completo com auditoria       |
-| GET    | `/admin/api-keys`          | lista API keys                            |
-| POST   | `/admin/api-keys`          | cria API key                              |
-| DELETE | `/admin/api-keys/{keyId}`  | revoga API key                            |
+| Método | Rota                               | Função                                    |
+| ------ | ---------------------------------- | ----------------------------------------- |
+| GET    | `/admin/connection`                | status da conexão                         |
+| GET    | `/admin/connection/qr`             | QR autenticado por Cognito                |
+| POST   | `/admin/connection/pair`           | dispara pairingWorker                     |
+| DELETE | `/admin/connection`                | apaga credenciais e volta para `UNPAIRED` |
+| POST   | `/admin/connection/links`          | cria link de conexão                      |
+| GET    | `/admin/connection/links`          | lista links de conexão                    |
+| DELETE | `/admin/connection/links/{linkId}` | revoga link de conexão                    |
+| GET    | `/admin/queue`                     | contagem e jobs da fila                   |
+| GET    | `/admin/dlq`                       | contagem e peek da DLQ                    |
+| GET    | `/admin/jobs`                      | lista jobs por status                     |
+| POST   | `/admin/jobs/{id}/resolve`         | resolve job `UNKNOWN`                     |
+| POST   | `/admin/jobs/{id}/requeue`         | reprocessa job `FAILED`/`RETRYING`        |
+| POST   | `/admin/jobs/{id}/reveal`          | revela texto completo com auditoria       |
+| GET    | `/admin/api-keys`                  | lista API keys                            |
+| POST   | `/admin/api-keys`                  | cria API key                              |
+| DELETE | `/admin/api-keys/{keyId}`          | revoga API key                            |
 
 ### `GET /admin/connection`
 
@@ -167,6 +188,48 @@ Autenticação: Cognito ID token com grupo `ADMIN_MASTER`.
 - Worker e pairing releem o status antes de cada envio/etapa crítica e encerram se o status não for `PAIRED`/`CONNECTED`.
 - Não apaga jobs nem API keys.
 - Retorna `200 { "status": "UNPAIRED" }`.
+
+### `POST /admin/connection/links`
+
+```json
+{ "expiresInHours": 24 }
+```
+
+- Requer Cognito + `ADMIN_MASTER`.
+- Validade entre 1 e 168 horas; padrão 24.
+- Retorna `409` se a conexão estiver `PAIRED`/`CONNECTED`.
+- Revoga links `PENDING` anteriores.
+- Retorna `201 { "linkId": "<sha256>", "linkPath": "/connect/cl_...", "expiresAt": "..." }`.
+- O token só é conhecido nesta resposta; não é persistido em claro.
+- Auditoria: `CONNECTION_LINK_CREATE`.
+
+### `GET /admin/connection/links`
+
+```json
+{
+  "items": [
+    {
+      "linkId": "<sha256>",
+      "status": "PENDING",
+      "createdBy": "<userId>",
+      "createdByEmail": "<email>",
+      "createdAt": "2026-12-03T19:00:00.000Z",
+      "expiresAt": "2026-12-04T19:00:00.000Z"
+    }
+  ]
+}
+```
+
+- Requer Cognito + `ADMIN_MASTER`.
+- Status efetivo: `PENDING` vencido vira `EXPIRED`; `PENDING` com conexão ativa vira `USED`.
+- Limite de 50 itens.
+
+### `DELETE /admin/connection/links/{linkId}`
+
+- Requer Cognito + `ADMIN_MASTER`.
+- Valida `linkId` como SHA-256 hex (64 caracteres).
+- Revoga e audita (`CONNECTION_LINK_REVOKE`).
+- Retorna `404` se não existir.
 
 ### `GET /admin/queue` e `GET /admin/dlq`
 
@@ -331,26 +394,28 @@ Se a transação falhar por condição de idempotência, o handler busca o `mess
 
 ### Tabela `state`
 
-| PK            | SK                            | Uso                       |
-| ------------- | ----------------------------- | ------------------------- |
-| `CONNECTION`  | `status`                      | estado da conexão         |
-| `PAIRING`     | `qr`                          | QR atual + TTL            |
-| `AUTH`        | `creds`                       | credenciais Baileys       |
-| `AUTH`        | `key#<type>#<id>`             | chaves Signal             |
-| `LOCK`        | `worker`                      | lock do worker            |
-| `LOCK`        | `pairing`                     | lock do pareamento        |
-| `LOCK`        | `socket`                      | socket único              |
-| `PACING`      | `outbound`                    | próximo envio permitido   |
-| `UNREAD`      | `<jid>`                       | chaves não lidas recentes |
-| `IDEMPOTENCY` | `<apiKeyId>#<idempotencyKey>` | unicidade atômica         |
+| PK             | SK                            | Uso                       |
+| -------------- | ----------------------------- | ------------------------- |
+| `CONNECTION`   | `status`                      | estado da conexão         |
+| `PAIRING`      | `qr`                          | QR atual + TTL            |
+| `AUTH`         | `creds`                       | credenciais Baileys       |
+| `AUTH`         | `key#<type>#<id>`             | chaves Signal             |
+| `LOCK`         | `worker`                      | lock do worker            |
+| `LOCK`         | `pairing`                     | lock do pareamento        |
+| `LOCK`         | `socket`                      | socket único              |
+| `PACING`       | `outbound`                    | próximo envio permitido   |
+| `UNREAD`       | `<jid>`                       | chaves não lidas recentes |
+| `IDEMPOTENCY`  | `<apiKeyId>#<idempotencyKey>` | unicidade atômica         |
+| `CONNECT_LINK` | `<sha256 do token>`           | links de conexão          |
 
 TTL:
 
-| Item         | TTL                |
-| ------------ | ------------------ |
-| `PAIRING#qr` | 60s                |
-| `LOCK#*`     | conforme heartbeat |
-| `UNREAD#*`   | 7 dias             |
+| Item           | TTL                          |
+| -------------- | ---------------------------- |
+| `PAIRING#qr`   | 60s                          |
+| `LOCK#*`       | conforme heartbeat           |
+| `UNREAD#*`     | 7 dias                       |
+| `CONNECT_LINK` | expiração + 7 dias (limpeza) |
 
 ### Tabela `api_keys`
 

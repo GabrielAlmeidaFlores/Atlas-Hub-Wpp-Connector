@@ -75,4 +75,19 @@ describe('MemoryStateRepository', () => {
     await repository.releaseLock(PK, SK, OWNER);
     await expect(repository.get(PK, SK)).resolves.toBeNull();
   });
+
+  it('lists records by partition with a limit', async () => {
+    const repository = new MemoryStateRepository();
+    await repository.put({ pk: 'CONNECT_LINK', sk: 'a', value: { index: 1 } });
+    await repository.put({ pk: 'CONNECT_LINK', sk: 'b', value: { index: 2 } });
+    await repository.put({ pk: 'CONNECT_LINK', sk: 'c', value: { index: 3 } });
+    await repository.put({ pk: 'OTHER', sk: 'd', value: { index: 4 } });
+
+    const listed = await repository.listByPk('CONNECT_LINK', 2);
+    expect(listed).toHaveLength(2);
+
+    const all = await repository.listByPk('CONNECT_LINK');
+    expect(all).toHaveLength(3);
+    expect(all.every((record) => record.pk === 'CONNECT_LINK')).toBe(true);
+  });
 });

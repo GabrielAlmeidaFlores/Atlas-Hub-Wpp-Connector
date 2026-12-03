@@ -34,6 +34,7 @@ const TTL_NAME = '#ttl';
 const COUNTER_VALUE = ':one';
 const TTL_VALUE = ':ttl';
 const INCREMENT_EXPRESSION = `SET ${TTL_NAME} = ${TTL_VALUE} ADD ${COUNTER_NAME} ${COUNTER_VALUE}`;
+const STATE_LIST_DEFAULT_LIMIT = 50;
 
 function toStateRecord(item: Record<string, unknown>): StateRecord {
   const {
@@ -75,6 +76,37 @@ export class DynamoStateRepository implements StateRepository {
       return null;
     }
     return toStateRecord(item as Record<string, unknown>);
+  }
+
+  async listByPk(pk: string, maxItems = STATE_LIST_DEFAULT_LIMIT): Promise<readonly StateRecord[]> {
+    const records: StateRecord[] = [];
+    let startKey: Record<string, unknown> | undefined;
+    let shouldContinue = true;
+    while (shouldContinue) {
+      const result = await this.documentClient.send(
+        new QueryCommand({
+          TableName: STATE_TABLE_NAME,
+          KeyConditionExpression: PK_CONDITION,
+          ExpressionAttributeNames: { [PK_NAME]: STATE_ATTRIBUTE_PK },
+          ExpressionAttributeValues: { [PK_VALUE]: pk },
+          ...(startKey === undefined ? {} : { ExclusiveStartKey: startKey }),
+        }),
+      );
+      const items = result.Items ?? [];
+      for (const item of items) {
+        const isFull = records.length >= maxItems;
+        if (isFull) {
+          break;
+        }
+        records.push(toStateRecord(item));
+      }
+      const isFull = records.length >= maxItems;
+      const lastKey = result.LastEvaluatedKey;
+      const hasMorePages = lastKey !== undefined;
+      shouldContinue = !isFull && hasMorePages;
+      startKey = lastKey;
+    }
+    return records;
   }
 
   async put(record: StateRecord): Promise<void> {

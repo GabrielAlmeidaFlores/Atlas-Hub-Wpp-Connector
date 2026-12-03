@@ -2,6 +2,7 @@ import type { AcquireLockInput, StateRecord } from '@/shared/state/types';
 
 export interface StateRepository {
   get(pk: string, sk: string): Promise<StateRecord | null>;
+  listByPk(pk: string, maxItems?: number): Promise<readonly StateRecord[]>;
   put(record: StateRecord): Promise<void>;
   delete(pk: string, sk: string): Promise<void>;
   deleteByPk(pk: string): Promise<number>;

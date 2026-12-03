@@ -4,17 +4,28 @@ import { createAdminConnectionHandler } from '@/functions/admin-connection';
 import { AuditService } from '@/shared/audit/service';
 import { MemoryAuditRepository } from '@/shared/audit/memory-repository';
 import { CONNECTION_STATUS_PAIRED, CONNECTION_STATUS_UNPAIRED } from '@/shared/core/constants';
+import { CONNECT_LINK_STATUS_PENDING, CONNECT_LINK_STATUS_REVOKED } from '@/shared/core/constants';
 import { ConnectionService } from '@/shared/connection/connection-service';
+import { ConnectLinkService } from '@/shared/connection/link-service';
 import { MemoryStateRepository } from '@/shared/state/memory-state-repository';
 
-function buildEvent(resource: string, httpMethod: string): APIGatewayProxyEvent {
+interface EventOptions {
+  readonly body?: string | null;
+  readonly pathParameters?: Record<string, string> | null;
+}
+
+function buildEvent(
+  resource: string,
+  httpMethod: string,
+  options: EventOptions = {},
+): APIGatewayProxyEvent {
   return {
     resource,
     path: resource,
     httpMethod,
     headers: {},
-    body: null,
-    pathParameters: null,
+    body: options.body ?? null,
+    pathParameters: options.pathParameters ?? null,
     queryStringParameters: null,
     requestContext: {
       authorizer: {
@@ -38,6 +49,7 @@ describe('adminConnection handler', () => {
       connections,
       pairing: { trigger },
       audit: new AuditService(new MemoryAuditRepository()),
+      links: new ConnectLinkService(new MemoryStateRepository()),
     });
 
     const result = await handler(buildEvent('/admin/connection', 'GET'));
@@ -56,6 +68,7 @@ describe('adminConnection handler', () => {
       connections,
       pairing: { trigger },
       audit: new AuditService(auditRepository),
+      links: new ConnectLinkService(new MemoryStateRepository()),
     });
 
     const pairResult = await handler(buildEvent('/admin/connection/pair', 'POST'));
@@ -67,5 +80,123 @@ describe('adminConnection handler', () => {
     const body = JSON.parse(deleteResult.body) as Record<string, unknown>;
     expect(body['status']).toBe(CONNECTION_STATUS_UNPAIRED);
     await expect(auditRepository.list()).resolves.toHaveLength(2);
+  });
+});
+
+describe('adminConnection link routes', () => {
+  it('creates, lists and revokes a link', async () => {
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    const links = new ConnectLinkService(state);
+    const auditRepository = new MemoryAuditRepository();
+    const trigger = vi.fn().mockResolvedValue(undefined);
+    const handler = createAdminConnectionHandler({
+      connections,
+      pairing: { trigger },
+      audit: new AuditService(auditRepository),
+      links,
+    });
+
+    const created = await handler(
+      buildEvent('/admin/connection/links', 'POST', {
+        body: JSON.stringify({ expiresInHours: 24 }),
+      }),
+    );
+    expect(created.statusCode).toBe(201);
+    const createdBody = JSON.parse(created.body) as Record<string, unknown>;
+    const linkId = String(createdBody['linkId']);
+    expect(linkId).toHaveLength(64);
+    expect(String(createdBody['linkPath'])).toContain('/connect/cl_');
+
+    const listed = await handler(buildEvent('/admin/connection/links', 'GET'));
+    expect(listed.statusCode).toBe(200);
+    const listBody = JSON.parse(listed.body) as { items: Record<string, unknown>[] };
+    expect(listBody.items).toHaveLength(1);
+    expect(listBody.items[0]?.['status']).toBe(CONNECT_LINK_STATUS_PENDING);
+
+    const revoked = await handler(
+      buildEvent('/admin/connection/links/{linkId}', 'DELETE', {
+        pathParameters: { linkId },
+      }),
+    );
+    expect(revoked.statusCode).toBe(200);
+
+    const afterRevoke = await handler(buildEvent('/admin/connection/links', 'GET'));
+    const afterBody = JSON.parse(afterRevoke.body) as { items: Record<string, unknown>[] };
+    expect(afterBody.items[0]?.['status']).toBe(CONNECT_LINK_STATUS_REVOKED);
+
+    const audit = await auditRepository.list();
+    expect(audit).toHaveLength(2);
+  });
+
+  it('rejects link creation when the connection is active', async () => {
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    await connections.setStatus(CONNECTION_STATUS_PAIRED, { phone: '+5511999999999' });
+    const links = new ConnectLinkService(state);
+    const handler = createAdminConnectionHandler({
+      connections,
+      pairing: { trigger: vi.fn().mockResolvedValue(undefined) },
+      audit: new AuditService(new MemoryAuditRepository()),
+      links,
+    });
+
+    const result = await handler(
+      buildEvent('/admin/connection/links', 'POST', {
+        body: JSON.stringify({ expiresInHours: 24 }),
+      }),
+    );
+
+    expect(result.statusCode).toBe(409);
+    const list = await links.list({
+      now: Date.now(),
+      connection: { status: CONNECTION_STATUS_PAIRED },
+    });
+    expect(list).toHaveLength(0);
+  });
+
+  it('rejects invalid hours and invalid link ids', async () => {
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    const links = new ConnectLinkService(state);
+    const handler = createAdminConnectionHandler({
+      connections,
+      pairing: { trigger: vi.fn().mockResolvedValue(undefined) },
+      audit: new AuditService(new MemoryAuditRepository()),
+      links,
+    });
+
+    const invalidHours = await handler(
+      buildEvent('/admin/connection/links', 'POST', {
+        body: JSON.stringify({ expiresInHours: 0 }),
+      }),
+    );
+    expect(invalidHours.statusCode).toBe(400);
+
+    const invalidId = await handler(
+      buildEvent('/admin/connection/links/{linkId}', 'DELETE', {
+        pathParameters: { linkId: 'not-a-hash' },
+      }),
+    );
+    expect(invalidId.statusCode).toBe(400);
+  });
+
+  it('returns 404 for an unknown link id', async () => {
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    const links = new ConnectLinkService(state);
+    const handler = createAdminConnectionHandler({
+      connections,
+      pairing: { trigger: vi.fn().mockResolvedValue(undefined) },
+      audit: new AuditService(new MemoryAuditRepository()),
+      links,
+    });
+
+    const result = await handler(
+      buildEvent('/admin/connection/links/{linkId}', 'DELETE', {
+        pathParameters: { linkId: '0'.repeat(64) },
+      }),
+    );
+    expect(result.statusCode).toBe(404);
   });
 });
