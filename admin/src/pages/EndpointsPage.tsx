@@ -388,7 +388,7 @@ export function EndpointsPage(): ReactNode {
           <label className="form-group">
             <span className="form-label">Caminhos obrigatórios, um por linha</span>
             <textarea
-              className="field min-h-20"
+              className="field min-h-20 max-h-40 resize-y"
               value={form.requiredPaths}
               onChange={(event) => setForm({ ...form, requiredPaths: event.target.value })}
             />
@@ -405,7 +405,7 @@ export function EndpointsPage(): ReactNode {
           <label className="form-group">
             <span className="form-label">Template</span>
             <textarea
-              className="field min-h-40"
+              className="field min-h-40 max-h-72 resize-y"
               value={form.text}
               onChange={(event) => setForm({ ...form, text: event.target.value })}
               placeholder="Olá, {{body.nome}}!"
@@ -414,7 +414,7 @@ export function EndpointsPage(): ReactNode {
           <label className="form-group">
             <span className="form-label">Condições em JSON</span>
             <textarea
-              className="field min-h-28 font-mono text-xs"
+              className="field min-h-28 max-h-56 resize-y font-mono text-xs"
               value={form.conditions}
               onChange={(event) => setForm({ ...form, conditions: event.target.value })}
             />

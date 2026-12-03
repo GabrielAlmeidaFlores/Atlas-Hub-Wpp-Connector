@@ -27,13 +27,13 @@ export function Modal({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
           <Dialog.Content
             className={cn(
-              'pointer-events-auto w-full max-w-lg',
+              'pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col',
               'rounded-[8px] border border-border bg-card p-6 shadow-[0_8px_30px_rgb(15_23_42/0.16)]',
               'origin-top focus:outline-none data-[state=open]:animate-modal-in data-[state=closed]:animate-modal-out',
               className,
             )}
           >
-            <div className="mb-5 flex items-start justify-between gap-4">
+            <div className="mb-5 flex shrink-0 items-start justify-between gap-4">
               <div className="min-w-0 space-y-1">
                 <Dialog.Title className="text-base font-semibold text-foreground">
                   {title}
@@ -52,7 +52,7 @@ export function Modal({
                 <X className="h-4 w-4" />
               </Dialog.Close>
             </div>
-            {children}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">{children}</div>
           </Dialog.Content>
         </div>
       </Dialog.Portal>
