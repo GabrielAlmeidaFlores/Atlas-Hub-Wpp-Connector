@@ -1,5 +1,6 @@
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import {
+  BatchGetCommand,
   DeleteCommand,
   GetCommand,
   PutCommand,
@@ -41,6 +42,7 @@ import type {
 } from '@/shared/messages/types';
 
 const JOB_CREATE_CONDITION = 'attribute_not_exists(messageId)';
+const MAX_BATCH_GET_ATTEMPTS = 3;
 const JOB_EXISTS_CONDITION = 'attribute_exists(messageId)';
 const IDEMPOTENCY_CREATE_CONDITION = 'attribute_not_exists(pk) AND attribute_not_exists(sk)';
 const STATUS_INDEX_CONDITION = '#status = :status';
@@ -93,6 +95,19 @@ function encodeCursor(key: Record<string, unknown> | undefined): string | undefi
     return undefined;
   }
   return Buffer.from(JSON.stringify(key), UTF8_ENCODING).toString(BASE64_ENCODING);
+}
+
+function toJobKey(messageId: string): { readonly messageId: string } {
+  return { messageId };
+}
+
+function toJobKeyFromUnknown(item: Record<string, unknown>): { readonly messageId: string } {
+  const messageId = item['messageId'];
+  return { messageId: String(messageId) };
+}
+
+function toJob(item: Record<string, unknown>): MessageJob {
+  return toMessageJob(item);
 }
 
 function decodeCursor(cursor: string | undefined): Record<string, unknown> | undefined {
@@ -181,6 +196,39 @@ export class DynamoJobRepository implements JobRepository {
         },
       }),
     );
+  }
+
+  async findMany(messageIds: readonly string[]): Promise<readonly MessageJob[]> {
+    const isMissing = messageIds.length === 0;
+    if (isMissing) return [];
+    const items = new Map<string, MessageJob>();
+    let pendingKeys = messageIds.map(toJobKey);
+    let attempts = 0;
+    const hasInitialKeys = pendingKeys.length > 0;
+    let shouldFetch = hasInitialKeys;
+    while (shouldFetch) {
+      const result = await this.documentClient.send(
+        new BatchGetCommand({
+          RequestItems: {
+            [JOBS_TABLE_NAME]: {
+              Keys: pendingKeys,
+            },
+          },
+        }),
+      );
+      const batchItems = result.Responses?.[JOBS_TABLE_NAME] ?? [];
+      for (const item of batchItems) {
+        const job = toJob(item as Record<string, unknown>);
+        items.set(job.messageId, job);
+      }
+      const unprocessed = result.UnprocessedKeys?.[JOBS_TABLE_NAME]?.Keys ?? [];
+      pendingKeys = unprocessed.map(toJobKeyFromUnknown);
+      attempts += 1;
+      const hasPendingKeys = pendingKeys.length > 0;
+      const hasAttemptsRemaining = attempts < MAX_BATCH_GET_ATTEMPTS;
+      shouldFetch = hasPendingKeys && hasAttemptsRemaining;
+    }
+    return [...items.values()];
   }
 
   async findById(messageId: string): Promise<MessageJob | null> {

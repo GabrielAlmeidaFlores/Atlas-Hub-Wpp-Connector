@@ -1,0 +1,63 @@
+import {
+  ENDPOINT_PATH_ROOT_BODY,
+  ENDPOINT_PATH_ROOT_ENDPOINT,
+  ENDPOINT_PATH_ROOT_HEADERS,
+  ENDPOINT_PATH_ROOT_NOW,
+  ENDPOINT_PATH_ROOT_QUERY,
+  ENDPOINT_PATH_SEPARATOR,
+} from '@/shared/core/constants';
+import type { EndpointSource } from '@/shared/endpoints/types';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  const isObject = typeof value === 'object';
+  const isNotNull = value !== null;
+  const isArray = Array.isArray(value);
+  const isRecordValue = isObject && isNotNull && !isArray;
+  return isRecordValue;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  const isRecordValue = isRecord(value);
+  return isRecordValue ? value : undefined;
+}
+
+function rootValue(source: EndpointSource, root: string): unknown {
+  switch (root) {
+    case ENDPOINT_PATH_ROOT_BODY:
+      return source.body;
+    case ENDPOINT_PATH_ROOT_HEADERS:
+      return source.headers;
+    case ENDPOINT_PATH_ROOT_QUERY:
+      return source.query;
+    case ENDPOINT_PATH_ROOT_ENDPOINT:
+      return {
+        endpointId: source.endpoint.endpointId,
+        slug: source.endpoint.slug,
+        name: source.endpoint.name,
+      };
+    case ENDPOINT_PATH_ROOT_NOW:
+      return source.now;
+    default:
+      return undefined;
+  }
+}
+
+export function readPath(source: EndpointSource, path: string): unknown {
+  const [root, ...segments] = path.split(ENDPOINT_PATH_SEPARATOR);
+  const initial = root === undefined ? undefined : rootValue(source, root);
+  let current: unknown = initial;
+  for (const segment of segments) {
+    const currentRecord = asRecord(current);
+    const isCurrentRecordMissing = currentRecord === undefined;
+    if (isCurrentRecordMissing) {
+      return undefined;
+    }
+    const hasSegment = segment in currentRecord;
+    const isSegmentMissing = !hasSegment;
+    if (isSegmentMissing) {
+      return undefined;
+    }
+    current = currentRecord[segment];
+  }
+  return current;
+}

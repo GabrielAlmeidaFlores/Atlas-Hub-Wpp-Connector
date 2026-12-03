@@ -4,7 +4,8 @@ export type ApiErrorCode =
   | 'VALIDATION_ERROR'
   | 'NOT_FOUND'
   | 'CONFLICT'
-  | 'INTERNAL_ERROR';
+  | 'INTERNAL_ERROR'
+  | 'TOO_MANY_REQUESTS';
 
 export interface ApiFieldError {
   readonly field: string;

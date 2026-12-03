@@ -7,6 +7,7 @@ export interface StateRepository {
   deleteByPk(pk: string): Promise<number>;
   acquireLock(input: AcquireLockInput): Promise<boolean>;
   releaseLock(pk: string, sk: string, ownerId: string): Promise<void>;
+  incrementCounter(pk: string, sk: string, ttlSeconds: number): Promise<number>;
 }
 
 export type { AcquireLockInput, StateRecord };

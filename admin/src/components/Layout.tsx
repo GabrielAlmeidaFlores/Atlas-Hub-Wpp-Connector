@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   QrCode,
+  Webhook,
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/shared/logo';
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { to: '/queue', label: 'Fila', icon: ListOrdered, end: false },
   { to: '/dlq', label: 'DLQ', icon: AlertTriangle, end: false },
   { to: '/jobs', label: 'Jobs', icon: ClipboardList, end: false },
+  { to: '/endpoints', label: 'Endpoints', icon: Webhook, end: false },
   { to: '/api-keys', label: 'API keys', icon: KeyRound, end: false },
 ] as const;
 
@@ -31,6 +33,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/queue': 'Fila',
   '/dlq': 'DLQ',
   '/jobs': 'Jobs',
+  '/endpoints': 'Endpoints',
   '/api-keys': 'API keys',
 };
 

@@ -56,6 +56,20 @@ export class MemoryStateRepository implements StateRepository {
     return Promise.resolve(true);
   }
 
+  incrementCounter(pk: string, sk: string, ttlSeconds: number): Promise<number> {
+    const key = mapKey(pk, sk);
+    const current = this.records.get(key);
+    const currentCount = current?.value['count'];
+    const count = (typeof currentCount === 'number' ? currentCount : 0) + 1;
+    this.records.set(key, {
+      pk,
+      sk,
+      value: { count },
+      ttl: ttlSeconds,
+    });
+    return Promise.resolve(count);
+  }
+
   releaseLock(pk: string, sk: string, ownerId: string): Promise<void> {
     const key = mapKey(pk, sk);
     const current = this.records.get(key);

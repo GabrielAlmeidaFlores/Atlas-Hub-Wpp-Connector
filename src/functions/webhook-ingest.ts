@@ -1,0 +1,355 @@
+import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
+import { createHash } from 'node:crypto';
+import { ulid } from 'ulid';
+import {
+  BASE64_ENCODING,
+  EMPTY_STRING,
+  ENDPOINT_BEARER_PREFIX,
+  ENDPOINT_BODY_MAX_BYTES,
+  ENDPOINT_IDEMPOTENCY_API_KEY_PREFIX,
+  ENDPOINT_IDEMPOTENCY_HEADER,
+  ENDPOINT_REQUEST_STATUS_DUPLICATE,
+  ENDPOINT_REQUEST_STATUS_ERROR,
+  ENDPOINT_REQUEST_STATUS_IGNORED,
+  ENDPOINT_REQUEST_STATUS_QUEUED,
+  ENDPOINT_REQUEST_STATUS_REJECTED,
+  ENDPOINT_REQUEST_TTL_SECONDS,
+  ENDPOINT_TOKEN_HEADER,
+  HASH_ALGORITHM,
+  HEX_ENCODING,
+  HTTP_ACCEPTED,
+  HTTP_BAD_REQUEST,
+  HTTP_CONFLICT,
+  HTTP_INTERNAL_SERVER_ERROR,
+  HTTP_OK,
+  HTTP_SERVICE_UNAVAILABLE,
+  MILLISECONDS_PER_SECOND,
+  TYPEOF_STRING,
+  UTF8_ENCODING,
+} from '@/shared/core/constants';
+import { createLogger } from '@/shared/core/logger';
+import { ConnectionService } from '@/shared/connection/connection-service';
+import { DynamoStateRepository } from '@/shared/state/dynamo-state-repository';
+import {
+  accepted,
+  badRequest,
+  conflict,
+  notFound,
+  ok,
+  serverError,
+  serviceUnavailable,
+  tooManyRequests,
+  unauthorized,
+} from '@/shared/http/response';
+import { ValidationError } from '@/shared/http/validators';
+import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
+import type { JobRepository } from '@/shared/messages/job-repository';
+import { enqueueMessage, MessageQueueError } from '@/shared/messages/create-message';
+import { OutboundQueue } from '@/shared/queue/outbound-queue';
+import { DynamoEndpointRepository } from '@/shared/endpoints/dynamo-repository';
+import { EndpointNotFoundError, EndpointRateLimitError } from '@/shared/endpoints/errors';
+import { endpointTokenMatches } from '@/shared/endpoints/token';
+import { EndpointService } from '@/shared/endpoints/service';
+import type { EndpointRecord, EndpointRequestRecord } from '@/shared/endpoints/types';
+
+const HANDLER_NAME = 'webhookIngest';
+const ROUTE_SLUG = 'slug';
+const ENDPOINT_NOT_FOUND = 'Endpoint não encontrado';
+const ENDPOINT_DISABLED = 'Endpoint desativado';
+const INVALID_JSON = 'JSON inválido';
+const INVALID_BODY = 'Payload precisa ser um objeto JSON';
+const RATE_LIMIT = 'Limite de requisições excedido';
+const UNPAIRED = 'WhatsApp não pareado';
+const QUEUE_UNAVAILABLE = 'Fila indisponível';
+const UNEXPECTED_ERROR = 'Unexpected error';
+const PAYLOAD_TOO_LARGE = 'Payload muito grande';
+const REQUEST_FIELD = 'body';
+const REQUEST_LOG_FAILED = 'Falha ao gravar request log';
+const WHATSAPP_UNPAIRED_CODE = 'WHATSAPP_UNPAIRED';
+
+const log = createLogger(HANDLER_NAME);
+
+export interface WebhookIngestDependencies {
+  readonly endpoints: EndpointService;
+  readonly jobs: JobRepository;
+  readonly queue: Pick<OutboundQueue, 'publish'>;
+  readonly connections: ConnectionService;
+  readonly now?: () => number;
+}
+
+function lowerCaseHeaders(headers: APIGatewayProxyEvent['headers'] | null): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(headers ?? {})) {
+    const isString = typeof value === TYPEOF_STRING;
+    if (isString) {
+      result[key.toLowerCase()] = String(value);
+    }
+  }
+  return result;
+}
+
+function bearerToken(headers: Record<string, string>): string {
+  const authorization = headers[ENDPOINT_TOKEN_HEADER] ?? EMPTY_STRING;
+  const lower = authorization.toLowerCase();
+  const hasBearer = lower.startsWith(ENDPOINT_BEARER_PREFIX);
+  const isBearerMissing = !hasBearer;
+  if (isBearerMissing) return EMPTY_STRING;
+  return authorization.slice(ENDPOINT_BEARER_PREFIX.length).trim();
+}
+
+function rawBody(event: APIGatewayProxyEvent): string {
+  const body = event.body ?? EMPTY_STRING;
+  const isBase64 = event.isBase64Encoded;
+  return isBase64 ? Buffer.from(body, BASE64_ENCODING).toString(UTF8_ENCODING) : body;
+}
+
+function parseObject(raw: string): Record<string, unknown> {
+  const bytes = Buffer.byteLength(raw, UTF8_ENCODING);
+  const isTooLarge = bytes > ENDPOINT_BODY_MAX_BYTES;
+  if (isTooLarge) throw new ValidationError([{ field: REQUEST_FIELD, message: PAYLOAD_TOO_LARGE }]);
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const isObject = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+    const isNotObject = !isObject;
+    if (isNotObject) throw new ValidationError([{ field: REQUEST_FIELD, message: INVALID_BODY }]);
+    return parsed as Record<string, unknown>;
+  } catch (error) {
+    const isValidationError = error instanceof ValidationError;
+    if (isValidationError) throw error;
+    throw new ValidationError([{ field: REQUEST_FIELD, message: INVALID_JSON }]);
+  }
+}
+
+function isStringEntry(entry: [string, string | undefined]): entry is [string, string] {
+  const isString = typeof entry[1] === TYPEOF_STRING;
+  return isString;
+}
+
+function toFieldError(message: string): { readonly field: string; readonly message: string } {
+  return { field: REQUEST_FIELD, message };
+}
+
+function requestRecord(input: {
+  readonly endpoint: EndpointRecord;
+  readonly requestId: string;
+  readonly requestStatus: string;
+  readonly httpStatus: number;
+  readonly raw: string;
+  readonly startedAt: number;
+  readonly now: number;
+  readonly messageId?: string | undefined;
+  readonly duplicate?: boolean | undefined;
+  readonly errorCode?: string | undefined;
+  readonly errorMessage?: string | undefined;
+}): EndpointRequestRecord {
+  const hasMessageId = input.messageId !== undefined;
+  const hasDuplicate = input.duplicate !== undefined;
+  const hasErrorCode = input.errorCode !== undefined;
+  const hasErrorMessage = input.errorMessage !== undefined;
+  return {
+    endpointId: input.endpoint.endpointId,
+    endpointSlug: input.endpoint.slug,
+    requestId: input.requestId,
+    requestStatus: input.requestStatus,
+    httpStatus: input.httpStatus,
+    ...(hasMessageId ? { messageId: input.messageId } : {}),
+    ...(hasDuplicate ? { duplicate: input.duplicate } : {}),
+    ...(hasErrorCode ? { errorCode: input.errorCode } : {}),
+    ...(hasErrorMessage ? { errorMessage: input.errorMessage } : {}),
+    receivedAt: new Date(input.startedAt).toISOString(),
+    durationMs: input.now - input.startedAt,
+    payloadHash: createHash(HASH_ALGORITHM).update(input.raw).digest(HEX_ENCODING),
+    payloadBytes: Buffer.byteLength(input.raw, UTF8_ENCODING),
+    ttl: Math.floor(input.now / MILLISECONDS_PER_SECOND) + ENDPOINT_REQUEST_TTL_SECONDS,
+  };
+}
+
+async function recordSafely(
+  dependencies: WebhookIngestDependencies,
+  record: EndpointRequestRecord,
+): Promise<void> {
+  try {
+    await dependencies.endpoints.recordRequest(record);
+  } catch (error) {
+    const isError = error instanceof Error;
+    log.warn(REQUEST_LOG_FAILED, { error: isError ? error.message : String(error) });
+  }
+}
+
+function errorMessage(error: unknown): string {
+  const isError = error instanceof Error;
+  return isError ? error.message : String(error);
+}
+
+export function createWebhookIngestHandler(
+  dependencies: WebhookIngestDependencies,
+): (event: APIGatewayProxyEvent) => Promise<APIGatewayProxyResult> {
+  return async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {
+    const now = dependencies.now ?? Date.now;
+    const startedAt = now();
+    const slug = event.pathParameters?.[ROUTE_SLUG] ?? EMPTY_STRING;
+    const requestId = ulid(startedAt);
+    const raw = rawBody(event);
+    let endpoint: EndpointRecord | undefined;
+    try {
+      endpoint = await dependencies.endpoints.getBySlug(slug);
+      const currentEndpoint = endpoint;
+      const isDisabled = !currentEndpoint.enabled;
+      if (isDisabled) return notFound(event, ENDPOINT_DISABLED);
+      const headers = lowerCaseHeaders(event.headers);
+      const token = bearerToken(headers);
+      const isValidToken = endpointTokenMatches(token, currentEndpoint.authTokenHash);
+      const isInvalidToken = !isValidToken;
+      if (isInvalidToken) return unauthorized(event);
+
+      await dependencies.endpoints.consumeRateLimit(currentEndpoint, now());
+      const body = parseObject(raw);
+      const query = Object.fromEntries(
+        Object.entries(event.queryStringParameters ?? {}).filter(isStringEntry),
+      );
+      const source = {
+        body,
+        headers,
+        query,
+        endpoint: currentEndpoint,
+        now: new Date(now()).toISOString(),
+      };
+      const mapping = dependencies.endpoints.map(currentEndpoint, source);
+      const isNotMatched = !mapping.matched;
+      if (isNotMatched) {
+        await recordSafely(
+          dependencies,
+          requestRecord({
+            endpoint: currentEndpoint,
+            requestId,
+            requestStatus: ENDPOINT_REQUEST_STATUS_IGNORED,
+            httpStatus: HTTP_OK,
+            raw,
+            startedAt,
+            now: now(),
+          }),
+        );
+        return ok(event, { requestId, status: ENDPOINT_REQUEST_STATUS_IGNORED });
+      }
+      const hasMappingErrors = mapping.errors.length > 0;
+      if (hasMappingErrors) {
+        throw new ValidationError(mapping.errors.map(toFieldError));
+      }
+      const isReady = await dependencies.connections.isReady();
+      const isNotReady = !isReady;
+      if (isNotReady) {
+        await recordSafely(
+          dependencies,
+          requestRecord({
+            endpoint: currentEndpoint,
+            requestId,
+            requestStatus: ENDPOINT_REQUEST_STATUS_REJECTED,
+            httpStatus: HTTP_CONFLICT,
+            raw,
+            startedAt,
+            now: now(),
+            errorCode: WHATSAPP_UNPAIRED_CODE,
+            errorMessage: UNPAIRED,
+          }),
+        );
+        return conflict(event, UNPAIRED);
+      }
+      const headerIdempotency = headers[ENDPOINT_IDEMPOTENCY_HEADER];
+      const rawIdempotencyKey = mapping.idempotencyKey ?? headerIdempotency;
+      const hasIdempotencyKey =
+        rawIdempotencyKey !== undefined && rawIdempotencyKey.trim().length > 0;
+      const idempotencyKey = hasIdempotencyKey ? rawIdempotencyKey.trim() : undefined;
+      const enqueued = await enqueueMessage({
+        jobs: dependencies.jobs,
+        queue: dependencies.queue,
+        apiKeyId: `${ENDPOINT_IDEMPOTENCY_API_KEY_PREFIX}${currentEndpoint.endpointId}`,
+        to: mapping.to ?? EMPTY_STRING,
+        text: mapping.text ?? EMPTY_STRING,
+        ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+        now: now(),
+      });
+      const isDuplicate = enqueued.duplicate;
+      const status = isDuplicate
+        ? ENDPOINT_REQUEST_STATUS_DUPLICATE
+        : ENDPOINT_REQUEST_STATUS_QUEUED;
+      await recordSafely(
+        dependencies,
+        requestRecord({
+          endpoint: currentEndpoint,
+          requestId,
+          requestStatus: status,
+          httpStatus: HTTP_ACCEPTED,
+          raw,
+          startedAt,
+          now: now(),
+          messageId: enqueued.job.messageId,
+          duplicate: isDuplicate,
+        }),
+      );
+      return accepted(event, {
+        requestId,
+        messageId: enqueued.job.messageId,
+        status: enqueued.job.status,
+        ...(isDuplicate ? { duplicate: true } : {}),
+      });
+    } catch (error) {
+      const message = errorMessage(error);
+      const isValidation = error instanceof ValidationError;
+      if (isValidation) {
+        const failedEndpoint = endpoint;
+        const hasEndpoint = failedEndpoint !== undefined;
+        if (hasEndpoint) {
+          await recordSafely(
+            dependencies,
+            requestRecord({
+              endpoint: failedEndpoint,
+              requestId,
+              requestStatus: ENDPOINT_REQUEST_STATUS_REJECTED,
+              httpStatus: HTTP_BAD_REQUEST,
+              raw,
+              startedAt,
+              now: now(),
+              errorCode: ENDPOINT_REQUEST_STATUS_REJECTED,
+              errorMessage: message,
+            }),
+          );
+        }
+        return badRequest(event, error.message, error.fields);
+      }
+      const isRateLimit = error instanceof EndpointRateLimitError;
+      if (isRateLimit) return tooManyRequests(event, RATE_LIMIT);
+      const isNotFound = error instanceof EndpointNotFoundError;
+      if (isNotFound) return notFound(event, ENDPOINT_NOT_FOUND);
+      const isQueue = error instanceof MessageQueueError;
+      const failedEndpoint = endpoint;
+      const hasEndpoint = failedEndpoint !== undefined;
+      if (hasEndpoint) {
+        const httpStatus = isQueue ? HTTP_SERVICE_UNAVAILABLE : HTTP_INTERNAL_SERVER_ERROR;
+        await recordSafely(
+          dependencies,
+          requestRecord({
+            endpoint: failedEndpoint,
+            requestId,
+            requestStatus: ENDPOINT_REQUEST_STATUS_ERROR,
+            httpStatus,
+            raw,
+            startedAt,
+            now: now(),
+            errorCode: ENDPOINT_REQUEST_STATUS_ERROR,
+            errorMessage: message,
+          }),
+        );
+      }
+      if (isQueue) return serviceUnavailable(event, QUEUE_UNAVAILABLE);
+      log.error(UNEXPECTED_ERROR, error);
+      return serverError(event);
+    }
+  };
+}
+
+export const handler = createWebhookIngestHandler({
+  endpoints: new EndpointService(new DynamoEndpointRepository(), new DynamoStateRepository()),
+  jobs: new DynamoJobRepository(),
+  queue: OutboundQueue.create(),
+  connections: new ConnectionService(new DynamoStateRepository()),
+});

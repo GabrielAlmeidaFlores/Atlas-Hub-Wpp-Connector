@@ -1,5 +1,11 @@
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
-import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  DeleteCommand,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
 import {
   STATE_ATTRIBUTE_CREATED_AT,
   STATE_ATTRIBUTE_EXPIRES_AT,
@@ -22,6 +28,12 @@ const PK_VALUE = ':pk';
 const PK_NAME = '#pk';
 const PK_CONDITION = '#pk = :pk';
 const INVALID_STATE_ITEM = 'Item de state inválido';
+const COUNTER_ATTRIBUTE = 'count';
+const COUNTER_NAME = '#count';
+const TTL_NAME = '#ttl';
+const COUNTER_VALUE = ':one';
+const TTL_VALUE = ':ttl';
+const INCREMENT_EXPRESSION = `SET ${TTL_NAME} = ${TTL_VALUE} ADD ${COUNTER_NAME} ${COUNTER_VALUE}`;
 
 function toStateRecord(item: Record<string, unknown>): StateRecord {
   const {
@@ -149,6 +161,29 @@ export class DynamoStateRepository implements StateRepository {
       }
       throw error;
     }
+  }
+
+  async incrementCounter(pk: string, sk: string, ttlSeconds: number): Promise<number> {
+    const result = await this.documentClient.send(
+      new UpdateCommand({
+        TableName: STATE_TABLE_NAME,
+        Key: { [STATE_ATTRIBUTE_PK]: pk, [STATE_ATTRIBUTE_SK]: sk },
+        UpdateExpression: INCREMENT_EXPRESSION,
+        ExpressionAttributeNames: {
+          [COUNTER_NAME]: COUNTER_ATTRIBUTE,
+          [TTL_NAME]: STATE_ATTRIBUTE_TTL,
+        },
+        ExpressionAttributeValues: {
+          [COUNTER_VALUE]: 1,
+          [TTL_VALUE]: ttlSeconds,
+        },
+        ReturnValues: 'ALL_NEW',
+      }),
+    );
+    const attributes = result.Attributes as Record<string, unknown> | undefined;
+    const count = attributes?.[COUNTER_ATTRIBUTE];
+    const isCountNumber = typeof count === TYPEOF_NUMBER;
+    return isCountNumber ? Number(count) : 0;
   }
 
   async releaseLock(pk: string, sk: string, ownerId: string): Promise<void> {

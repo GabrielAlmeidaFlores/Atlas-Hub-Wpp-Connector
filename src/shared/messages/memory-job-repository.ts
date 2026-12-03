@@ -79,6 +79,17 @@ export class MemoryJobRepository implements JobRepository {
     return Promise.resolve(this.jobs.get(messageId) ?? null);
   }
 
+  findMany(messageIds: readonly string[]): Promise<readonly MessageJob[]> {
+    const jobs = messageIds.flatMap(this.jobsFor);
+    return Promise.resolve(jobs);
+  }
+
+  private readonly jobsFor = (messageId: string): readonly MessageJob[] => {
+    const job = this.jobs.get(messageId);
+    const isMissing = job === undefined;
+    return isMissing ? [] : [job];
+  };
+
   deleteIdempotency(apiKeyId: string, idempotencyKey: string): Promise<void> {
     this.idempotency.delete(idempotencyMapKey(apiKeyId, idempotencyKey));
     return Promise.resolve();

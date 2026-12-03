@@ -40,6 +40,8 @@ import {
   API_KEYS_TABLE_NAME,
   AUDIT_TABLE_NAME,
   DLQ_URL,
+  ENDPOINT_REQUESTS_TABLE_NAME,
+  ENDPOINTS_TABLE_NAME,
   JOBS_TABLE_NAME,
   OUTBOUND_QUEUE_URL,
   STATE_TABLE_NAME,
@@ -57,6 +59,8 @@ const ATTR_TOKEN_HASH = 'tokenHash';
 const ATTR_OWNER_ID = 'ownerId';
 const ATTR_AUDIT_ID = 'auditId';
 const ATTR_ACTOR_ID = 'actorId';
+const ATTR_ENDPOINT_ID = 'endpointId';
+const ATTR_REQUEST_ID = 'requestId';
 const ATTR_TYPE_STRING = 'S';
 const KEY_TYPE_HASH = 'HASH';
 const KEY_TYPE_RANGE = 'RANGE';
@@ -167,6 +171,32 @@ const apiKeysTable: TableDefinition = {
   ],
 };
 
+const endpointsTable: TableDefinition = {
+  TableName: ENDPOINTS_TABLE_NAME,
+  BillingMode: DYNAMODB_BILLING_MODE,
+  AttributeDefinitions: [
+    { AttributeName: ATTR_PK, AttributeType: ATTR_TYPE_STRING },
+    { AttributeName: ATTR_SK, AttributeType: ATTR_TYPE_STRING },
+  ],
+  KeySchema: [
+    { AttributeName: ATTR_PK, KeyType: KEY_TYPE_HASH },
+    { AttributeName: ATTR_SK, KeyType: KEY_TYPE_RANGE },
+  ],
+};
+
+const endpointRequestsTable: TableDefinition = {
+  TableName: ENDPOINT_REQUESTS_TABLE_NAME,
+  BillingMode: DYNAMODB_BILLING_MODE,
+  AttributeDefinitions: [
+    { AttributeName: ATTR_ENDPOINT_ID, AttributeType: ATTR_TYPE_STRING },
+    { AttributeName: ATTR_REQUEST_ID, AttributeType: ATTR_TYPE_STRING },
+  ],
+  KeySchema: [
+    { AttributeName: ATTR_ENDPOINT_ID, KeyType: KEY_TYPE_HASH },
+    { AttributeName: ATTR_REQUEST_ID, KeyType: KEY_TYPE_RANGE },
+  ],
+};
+
 const auditTable: TableDefinition = {
   TableName: AUDIT_TABLE_NAME,
   BillingMode: DYNAMODB_BILLING_MODE,
@@ -255,9 +285,12 @@ async function main(): Promise<void> {
   await createTableIfMissing(stateTable);
   await createTableIfMissing(apiKeysTable);
   await createTableIfMissing(auditTable);
+  await createTableIfMissing(endpointsTable);
+  await createTableIfMissing(endpointRequestsTable);
   await enableTtl(JOBS_TABLE_NAME);
   await enableTtl(STATE_TABLE_NAME);
   await enableTtl(AUDIT_TABLE_NAME);
+  await enableTtl(ENDPOINT_REQUESTS_TABLE_NAME);
 
   const createdOutboundUrl = await ensureQueue(queueName(OUTBOUND_QUEUE_PREFIX));
   const createdDlqUrl = await ensureQueue(queueName(DLQ_QUEUE_PREFIX));

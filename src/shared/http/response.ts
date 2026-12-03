@@ -5,6 +5,7 @@ import {
   CODE_GONE,
   CODE_INTERNAL_ERROR,
   CODE_NOT_FOUND,
+  CODE_TOO_MANY_REQUESTS,
   CODE_UNAUTHENTICATED,
   CODE_VALIDATION_ERROR,
   CONTENT_TYPE_JSON,
@@ -23,6 +24,7 @@ import {
   ERROR_INTERNAL_SERVER,
   ERROR_NOT_FOUND,
   ERROR_SERVICE_UNAVAILABLE,
+  ERROR_TOO_MANY_REQUESTS,
   ERROR_UNAUTHORIZED,
   HTTP_ACCEPTED,
   HTTP_BAD_REQUEST,
@@ -34,6 +36,7 @@ import {
   HTTP_NOT_FOUND,
   HTTP_OK,
   HTTP_SERVICE_UNAVAILABLE,
+  HTTP_TOO_MANY_REQUESTS,
   HTTP_UNAUTHORIZED,
   MESSAGE_INTERNAL_ERROR,
   MESSAGE_INVALID_SIGNATURE,
@@ -146,6 +149,17 @@ export function serverError(
   return build(
     HTTP_INTERNAL_SERVER_ERROR,
     { code: CODE_INTERNAL_ERROR, error: ERROR_INTERNAL_SERVER, message },
+    event,
+  );
+}
+
+export function tooManyRequests(
+  event: APIGatewayProxyEvent,
+  message: string,
+): APIGatewayProxyResult {
+  return build(
+    HTTP_TOO_MANY_REQUESTS,
+    { code: CODE_TOO_MANY_REQUESTS, error: ERROR_TOO_MANY_REQUESTS, message },
     event,
   );
 }

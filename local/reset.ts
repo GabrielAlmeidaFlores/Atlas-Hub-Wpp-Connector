@@ -4,6 +4,8 @@ import {
   API_KEYS_TABLE_NAME,
   AUDIT_TABLE_NAME,
   DLQ_URL,
+  ENDPOINT_REQUESTS_TABLE_NAME,
+  ENDPOINTS_TABLE_NAME,
   JOBS_TABLE_NAME,
   OUTBOUND_QUEUE_URL,
   STATE_TABLE_NAME,
@@ -14,7 +16,14 @@ import { getSqsClient } from '@/shared/queue/client';
 const RESET_MESSAGE = 'Tabelas removidas e filas esvaziadas.';
 const ERROR_MESSAGE = 'Falha ao resetar a infraestrutura local.';
 
-const tableNames = [JOBS_TABLE_NAME, STATE_TABLE_NAME, API_KEYS_TABLE_NAME, AUDIT_TABLE_NAME];
+const tableNames = [
+  JOBS_TABLE_NAME,
+  STATE_TABLE_NAME,
+  API_KEYS_TABLE_NAME,
+  AUDIT_TABLE_NAME,
+  ENDPOINTS_TABLE_NAME,
+  ENDPOINT_REQUESTS_TABLE_NAME,
+];
 const queueUrls = [OUTBOUND_QUEUE_URL, DLQ_URL];
 
 const dynamo = getDynamoDbClient();

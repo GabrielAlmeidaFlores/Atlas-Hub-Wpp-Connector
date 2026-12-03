@@ -40,6 +40,12 @@ describe('DynamoStateRepository integration', () => {
     await repository.releaseLock(PK, 'lock', OWNER);
     await expect(repository.get(PK, 'lock')).resolves.toBeNull();
 
+    await expect(repository.incrementCounter(PK, 'rate', 120)).resolves.toBe(1);
+    await expect(repository.incrementCounter(PK, 'rate', 120)).resolves.toBe(2);
+    await expect(repository.get(PK, 'rate')).resolves.toMatchObject({
+      value: { count: 2 },
+    });
+
     const deleted = await repository.deleteByPk(PK);
     expect(deleted).toBeGreaterThanOrEqual(1);
   });

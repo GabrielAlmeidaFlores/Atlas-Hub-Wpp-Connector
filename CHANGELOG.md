@@ -193,6 +193,19 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - teto de 120 segundos por envio;
   - atualização de presença `composing` durante todo o período.
 
+## [Unreleased] — endpoints dinâmicos
+
+### Added
+
+- Endpoints HTTP configuráveis em `/hooks/{slug}`.
+- Token de API por endpoint, com hash, prefixo e rotação.
+- Mapeamento declarativo de payload, template e condições.
+- Rate limit de 60 req/min por endpoint.
+- Histórico de requests correlacionado com jobs.
+- Administração de endpoints no painel admin.
+- Plano e revisão em `docs/implementation-plan/31-dynamic-endpoints-plan.md`.
+- Runbook de rotação em `docs/runbooks/endpoint-token-rotation.md`.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

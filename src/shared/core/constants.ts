@@ -50,6 +50,7 @@ export const HTTP_NOT_FOUND = 404;
 export const HTTP_CONFLICT = 409;
 export const HTTP_GONE = 410;
 export const HTTP_INTERNAL_SERVER_ERROR = 500;
+export const HTTP_TOO_MANY_REQUESTS = 429;
 export const HTTP_SERVICE_UNAVAILABLE = 503;
 
 export const CODE_UNAUTHENTICATED = 'UNAUTHENTICATED';
@@ -59,6 +60,7 @@ export const CODE_NOT_FOUND = 'NOT_FOUND';
 export const CODE_CONFLICT = 'CONFLICT';
 export const CODE_GONE = 'GONE';
 export const CODE_INTERNAL_ERROR = 'INTERNAL_ERROR';
+export const CODE_TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS';
 
 export const ERROR_BAD_REQUEST = 'Bad Request';
 export const ERROR_UNAUTHORIZED = 'Unauthorized';
@@ -67,6 +69,7 @@ export const ERROR_NOT_FOUND = 'Not Found';
 export const ERROR_CONFLICT = 'Conflict';
 export const ERROR_GONE = 'Gone';
 export const ERROR_INTERNAL_SERVER = 'Internal Server Error';
+export const ERROR_TOO_MANY_REQUESTS = 'Too Many Requests';
 export const MESSAGE_TEXT_EXPIRED = 'Texto da mensagem não está mais disponível';
 export const ERROR_SERVICE_UNAVAILABLE = 'Service Unavailable';
 export const MESSAGE_INTERNAL_ERROR = 'Erro interno';
@@ -138,6 +141,8 @@ export const JOBS_TABLE_PREFIX = 'atlas-hub-wpp-connector-jobs';
 export const STATE_TABLE_PREFIX = 'atlas-hub-wpp-connector-state';
 export const API_KEYS_TABLE_PREFIX = 'atlas-hub-wpp-connector-api-keys';
 export const AUDIT_TABLE_PREFIX = 'atlas-hub-wpp-connector-audit';
+export const ENDPOINTS_TABLE_PREFIX = 'atlas-hub-wpp-connector-endpoints';
+export const ENDPOINT_REQUESTS_TABLE_PREFIX = 'atlas-hub-wpp-connector-endpoint-requests';
 export const OUTBOUND_QUEUE_PREFIX = 'atlas-hub-wpp-connector-outbound';
 export const DLQ_QUEUE_PREFIX = 'atlas-hub-wpp-connector-outbound-dlq';
 export const QUEUE_FIFO_SUFFIX = '.fifo';
@@ -263,6 +268,11 @@ export const AUDIT_ACTION_API_KEY_REVOKE = 'API_KEY_REVOKE';
 export const AUDIT_ACTION_JOB_RESOLVE = 'JOB_RESOLVE';
 export const AUDIT_ACTION_JOB_REQUEUE = 'JOB_REQUEUE';
 export const AUDIT_ACTION_MESSAGE_REVEAL = 'MESSAGE_REVEAL';
+export const AUDIT_ACTION_ENDPOINT_CREATE = 'ENDPOINT_CREATE';
+export const AUDIT_ACTION_ENDPOINT_UPDATE = 'ENDPOINT_UPDATE';
+export const AUDIT_ACTION_ENDPOINT_DELETE = 'ENDPOINT_DELETE';
+export const AUDIT_ACTION_ENDPOINT_ROTATE_TOKEN = 'ENDPOINT_ROTATE_TOKEN';
+export const AUDIT_ACTION_ENDPOINT_TEST = 'ENDPOINT_TEST';
 
 export const DEFAULT_LIST_LIMIT = 25;
 export const MAX_LIST_LIMIT = 100;
@@ -320,3 +330,88 @@ export const WORKER_LOCK_TTL_SECONDS = 960;
 export const WHATSAPP_JID_SUFFIX = '@s.whatsapp.net';
 export const DIGITS_PATTERN = /\D/g;
 export const EMPTY_MESSAGE_ID = 'provider-message-id-empty';
+
+export const ENV_ENDPOINTS_TABLE_NAME = 'ENDPOINTS_TABLE_NAME';
+export const ENV_ENDPOINT_REQUESTS_TABLE_NAME = 'ENDPOINT_REQUESTS_TABLE_NAME';
+export const ENDPOINT_TOKEN_PREFIX = 'ep_';
+export const ENDPOINT_TOKEN_RANDOM_BYTES = 32;
+export const ENDPOINT_TOKEN_PREFIX_LENGTH = 12;
+export const ENDPOINT_NAME_MIN_LENGTH = 2;
+export const ENDPOINT_NAME_MAX_LENGTH = 80;
+export const ENDPOINT_SLUG_MIN_LENGTH = 3;
+export const ENDPOINT_SLUG_MAX_LENGTH = 64;
+export const ENDPOINT_MAX_PER_ENVIRONMENT = 50;
+export const ENDPOINT_MAX_REQUIRED_PATHS = 20;
+export const ENDPOINT_MAX_CONDITIONS = 20;
+export const ENDPOINT_PATH_MAX_LENGTH = 256;
+export const ENDPOINT_TEXT_MAX_LENGTH = 4096;
+export const ENDPOINT_BODY_MAX_BYTES = 65_536;
+export const ENDPOINT_RATE_LIMIT_DEFAULT_PER_MINUTE = 60;
+export const ENDPOINT_RATE_LIMIT_MAX_PER_MINUTE = 600;
+export const ENDPOINT_RATE_LIMIT_MIN_PER_MINUTE = 1;
+export const ENDPOINT_RATE_LIMIT_WINDOW_SECONDS = 120;
+export const ENDPOINT_REQUEST_TTL_SECONDS = 2_592_000;
+export const ENDPOINT_DEFAULT_COUNTRY_CODE = '55';
+export const ENDPOINT_REQUEST_LIMIT_DEFAULT = 20;
+export const ENDPOINT_REQUEST_LIMIT_MAX = 50;
+export const ENDPOINT_PK_PREFIX = 'ENDPOINT#';
+export const ENDPOINT_SK = 'ENDPOINT';
+export const ENDPOINT_SLUG_PK_PREFIX = 'SLUG#';
+export const ENDPOINT_SLUG_SK = 'SLUG';
+export const ENDPOINT_RATE_LIMIT_PK_PREFIX = 'RATE#';
+export const ENDPOINT_TOKEN_HEADER = 'authorization';
+export const ENDPOINT_BEARER_PREFIX = 'bearer ';
+export const ENDPOINT_REQUEST_STATUS_QUEUED = 'QUEUED';
+export const ENDPOINT_REQUEST_STATUS_DUPLICATE = 'DUPLICATE';
+export const ENDPOINT_REQUEST_STATUS_IGNORED = 'IGNORED';
+export const ENDPOINT_REQUEST_STATUS_REJECTED = 'REJECTED';
+export const ENDPOINT_REQUEST_STATUS_ERROR = 'ERROR';
+export const ENDPOINT_MESSAGE_STATUS_MISSING = 'MISSING';
+export const ENDPOINT_IDEMPOTENCY_HEADER = 'x-idempotency-key';
+export const ENDPOINT_OPERATOR_EQUALS = 'equals';
+export const ENDPOINT_OPERATOR_NOT_EQUALS = 'notEquals';
+export const ENDPOINT_OPERATOR_EXISTS = 'exists';
+export const ENDPOINT_OPERATOR_NOT_EXISTS = 'notExists';
+export const ENDPOINT_OPERATORS = [
+  ENDPOINT_OPERATOR_EQUALS,
+  ENDPOINT_OPERATOR_NOT_EQUALS,
+  ENDPOINT_OPERATOR_EXISTS,
+  ENDPOINT_OPERATOR_NOT_EXISTS,
+] as const;
+export const ENDPOINT_RESERVED_SLUGS = [
+  'admin',
+  'hooks',
+  'health',
+  'messages',
+  'connection',
+] as const;
+export const ENDPOINT_PATH_PATTERN = /^(body|headers|query|endpoint|now)(\.[A-Za-z0-9_-]+)*$/;
+export const ENDPOINT_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{2,63}$/;
+export const ENDPOINT_FORBIDDEN_HEADER_PATHS = [
+  'authorization',
+  'cookie',
+  'x-endpoint-token',
+] as const;
+export const ENDPOINT_TEMPLATE_PATTERN = /\{\{\s*([^}]+?)\s*\}\}/g;
+export const ENDPOINT_IDEMPOTENCY_API_KEY_PREFIX = 'endpoint:';
+export const ENDPOINT_PATH_ROOT_BODY = 'body';
+export const ENDPOINT_PATH_ROOT_HEADERS = 'headers';
+export const ENDPOINT_PATH_ROOT_QUERY = 'query';
+export const ENDPOINT_PATH_ROOT_ENDPOINT = 'endpoint';
+export const ENDPOINT_PATH_ROOT_NOW = 'now';
+export const ENDPOINT_PATH_SEPARATOR = '.';
+export const ENDPOINT_DEFAULT_COUNTRY_PREFIX = '+';
+export const ENDPOINT_PHONE_MIN_DIGITS = 12;
+export const ENDPOINT_PHONE_MAX_DIGITS = 13;
+export const ENDPOINT_TEMPLATE_MISSING = 'MISSING_TEMPLATE_VALUE';
+export const ENDPOINT_INVALID_PHONE = 'INVALID_PHONE';
+export const ENDPOINT_RATE_LIMITED = 'RATE_LIMITED';
+export const ENDPOINT_REJECTED = 'ENDPOINT_REJECTED';
+export const ENDPOINT_IGNORED = 'ENDPOINT_IGNORED';
+export const ENDPOINT_TOKEN_INVALID = 'ENDPOINT_TOKEN_INVALID';
+export const ENDPOINT_NOT_FOUND = 'ENDPOINT_NOT_FOUND';
+export const ENDPOINT_DISABLED = 'ENDPOINT_DISABLED';
+export const ENDPOINT_EXISTS = 'ENDPOINT_EXISTS';
+export const ENDPOINT_LIMIT_REACHED = 'ENDPOINT_LIMIT_REACHED';
+export const ENDPOINT_QUEUE_FAILED = 'ENDPOINT_QUEUE_FAILED';
+export const ENDPOINT_TEST_NOT_SENT = 'ENDPOINT_TEST_NOT_SENT';

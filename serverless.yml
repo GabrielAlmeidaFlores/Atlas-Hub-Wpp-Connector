@@ -90,6 +90,8 @@ provider:
     STATE_TABLE_NAME: !Ref StateTable
     API_KEYS_TABLE_NAME: !Ref ApiKeysTable
     AUDIT_TABLE_NAME: !Ref AuditTable
+    ENDPOINTS_TABLE_NAME: !Ref EndpointsTable
+    ENDPOINT_REQUESTS_TABLE_NAME: !Ref EndpointRequestsTable
     OUTBOUND_QUEUE_URL: !Ref OutboundQueue
     DLQ_URL: !Ref OutboundDlq
     COGNITO_USER_POOL_ID: !Ref CognitoUserPool
@@ -319,6 +321,95 @@ functions:
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
 
+  webhookIngest:
+    handler: src/functions/webhook-ingest.handler
+    role: !GetAtt WebhookIngestLambdaRole.Arn
+    timeout: 15
+    description: Ingest dynamic endpoint requests
+    events:
+      - http:
+          path: hooks/{slug}
+          method: post
+
+  adminEndpoints:
+    handler: src/functions/admin-endpoints.handler
+    role: !GetAtt AdminEndpointsLambdaRole.Arn
+    timeout: 15
+    description: Manage dynamic endpoints
+    events:
+      - http:
+          path: admin/endpoints
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/endpoints
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/endpoints/{slug}
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/endpoints/{slug}
+          method: put
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/endpoints/{slug}
+          method: delete
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/endpoints/{slug}/rotate-token
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/endpoints/{slug}/requests
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+      - http:
+          path: admin/endpoints/{slug}/test
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
   pairingWorker:
     handler: src/functions/pairing-worker.handler
     name: ${self:service}-${self:provider.stage}-pairingWorker
@@ -441,6 +532,41 @@ resources:
                 KeyType: RANGE
             Projection:
               ProjectionType: ALL
+        TimeToLiveSpecification:
+          Enabled: true
+          AttributeName: ttl
+
+    EndpointsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-endpoints-${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: pk
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+        KeySchema:
+          - AttributeName: pk
+            KeyType: HASH
+          - AttributeName: sk
+            KeyType: RANGE
+
+    EndpointRequestsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-endpoint-requests-${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: endpointId
+            AttributeType: S
+          - AttributeName: requestId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: endpointId
+            KeyType: HASH
+          - AttributeName: requestId
+            KeyType: RANGE
         TimeToLiveSpecification:
           Enabled: true
           AttributeName: ttl
@@ -948,6 +1074,90 @@ resources:
                     - sqs:ChangeMessageVisibility
                     - sqs:GetQueueAttributes
                   Resource: !GetAtt OutboundQueue.Arn
+
+    WebhookIngestLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-webhookIngest-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Ingest
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                  Resource:
+                    - !GetAtt EndpointsTable.Arn
+                    - !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - dynamodb:PutItem
+                  Resource: !GetAtt EndpointRequestsTable.Arn
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:UpdateItem
+                    - dynamodb:Query
+                    - dynamodb:TransactWriteItems
+                  Resource:
+                    - !GetAtt JobsTable.Arn
+                    - !Join ['', [!GetAtt JobsTable.Arn, '/index/*']]
+                    - !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - sqs:SendMessage
+                  Resource: !GetAtt OutboundQueue.Arn
+
+    AdminEndpointsLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-adminEndpoints-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: Endpoints
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:UpdateItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                    - dynamodb:Scan
+                    - dynamodb:TransactWriteItems
+                  Resource: !GetAtt EndpointsTable.Arn
+                - Effect: Allow
+                  Action:
+                    - dynamodb:Query
+                  Resource: !GetAtt EndpointRequestsTable.Arn
+                - Effect: Allow
+                  Action:
+                    - dynamodb:BatchGetItem
+                    - dynamodb:GetItem
+                  Resource: !GetAtt JobsTable.Arn
+                - Effect: Allow
+                  Action:
+                    - dynamodb:PutItem
+                  Resource: !GetAtt AuditTable.Arn
 
 outputs:
   UserPoolId:

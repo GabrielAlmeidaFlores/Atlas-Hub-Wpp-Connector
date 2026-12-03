@@ -61,6 +61,11 @@ Construir uma API e um painel administrativo para:
 25. [`24-pairing-qr-ttl-decision.md`](./24-pairing-qr-ttl-decision.md) — decisão sobre TTL do QR e timeout do Baileys.
 26. [`25-iac-validation.md`](./25-iac-validation.md) — validação do IaC contra o padrão Atlas Hub V2.
 27. [`26-deploy-dev-validation.md`](./26-deploy-dev-validation.md) — deploy e validação da stack `dev`.
+28. [`27-whatsapp-provider-abstraction.md`](./27-whatsapp-provider-abstraction.md) — desacoplamento do provider de WhatsApp.
+29. [`28-pairing-515-reconnect-fix.md`](./28-pairing-515-reconnect-fix.md) — reconexão após `515`.
+30. [`29-pairing-status-and-send-readiness-fix.md`](./29-pairing-status-and-send-readiness-fix.md) — status `PAIRED` e prontidão de envio.
+31. [`30-baileys-compliance-audit.md`](./30-baileys-compliance-audit.md) — auditoria de conformidade com Baileys.
+32. [`31-dynamic-endpoints-plan.md`](./31-dynamic-endpoints-plan.md) — plano de endpoints dinâmicos de entrada.
 
 ## Princípios
 

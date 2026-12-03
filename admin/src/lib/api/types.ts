@@ -71,3 +71,70 @@ export interface ApiKeysResponse {
 export interface CreatedApiKey extends ApiKeySummary {
   readonly token: string;
 }
+
+export type EndpointOperator = 'equals' | 'notEquals' | 'exists' | 'notExists';
+
+export interface EndpointCondition {
+  readonly path: string;
+  readonly operator: EndpointOperator;
+  readonly value?: string | number | boolean;
+}
+
+export interface EndpointMapping {
+  readonly to: string;
+  readonly text: string;
+  readonly idempotencyKey?: string;
+}
+
+export interface EndpointRecord {
+  readonly endpointId: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly authMode: 'token';
+  readonly authTokenPrefix: string;
+  readonly rateLimitPerMinute: number;
+  readonly requiredPaths: readonly string[];
+  readonly mapping: EndpointMapping;
+  readonly conditions: readonly EndpointCondition[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly createdBy: string;
+}
+
+export interface EndpointsResponse {
+  readonly items: readonly EndpointRecord[];
+}
+
+export interface CreatedEndpointResponse {
+  readonly endpoint: EndpointRecord;
+  readonly token: string;
+}
+
+export interface EndpointRequestView {
+  readonly requestId: string;
+  readonly requestStatus: string;
+  readonly httpStatus: number;
+  readonly messageId?: string;
+  readonly messageStatus?: string;
+  readonly providerMessageId?: string;
+  readonly errorCode?: string;
+  readonly errorMessage?: string;
+  readonly messageError?: string;
+  readonly receivedAt: string;
+  readonly durationMs: number;
+  readonly payloadBytes: number;
+}
+
+export interface EndpointRequestsResponse {
+  readonly items: readonly EndpointRequestView[];
+  readonly nextCursor?: string;
+}
+
+export interface EndpointTestResponse {
+  readonly matched: boolean;
+  readonly to?: string;
+  readonly text?: string;
+  readonly idempotencyKey?: string;
+  readonly errors: readonly string[];
+}
