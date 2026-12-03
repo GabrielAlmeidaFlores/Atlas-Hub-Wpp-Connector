@@ -5,6 +5,7 @@ import type { QueueResponse } from '@/lib/api/types';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { DataTable } from '@/components/ui/data-table';
+import { SkeletonStats, SkeletonTable } from '@/components/ui/skeleton';
 import { formatDateTime } from '@/lib/utils';
 
 interface QueuePageProps {
@@ -25,6 +26,7 @@ const COLUMNS = [
 export function QueuePage({ endpoint, title, description }: QueuePageProps): ReactNode {
   const [data, setData] = useState<QueueResponse | null>(null);
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
 
   const load = useCallback(async (): Promise<void> => {
     setError('');
@@ -37,7 +39,9 @@ export function QueuePage({ endpoint, title, description }: QueuePageProps): Rea
   }, [endpoint]);
 
   useEffect(() => {
-    void load();
+    void load().finally(() => {
+      setIsLoading(false);
+    });
   }, [load]);
 
   const messages = data?.messages ?? [];
@@ -50,6 +54,7 @@ export function QueuePage({ endpoint, title, description }: QueuePageProps): Rea
         action={
           <button
             type="button"
+            disabled={isLoading}
             onClick={() => {
               void load();
             }}
@@ -67,48 +72,57 @@ export function QueuePage({ endpoint, title, description }: QueuePageProps): Rea
           </div>
         ) : null}
 
-        <div className="kpi-strip grid-cols-3">
-          <StatCard
-            label="Visíveis"
-            value={data?.counts.visible ?? '...'}
-            accent={(data?.counts.visible ?? 0) > 0 ? 'warning' : 'success'}
-          />
-          <StatCard
-            label="Em voo"
-            value={data?.counts.inFlight ?? '...'}
-            accent={(data?.counts.inFlight ?? 0) > 0 ? 'info' : 'neutral'}
-          />
-          <StatCard
-            label="Atrasadas"
-            value={data?.counts.delayed ?? '...'}
-            accent={(data?.counts.delayed ?? 0) > 0 ? 'warning' : 'neutral'}
-          />
-        </div>
+        {isLoading ? (
+          <>
+            <SkeletonStats count={3} className="grid-cols-3" />
+            <SkeletonTable />
+          </>
+        ) : (
+          <>
+            <div className="kpi-strip grid-cols-3">
+              <StatCard
+                label="Visíveis"
+                value={data?.counts.visible ?? '—'}
+                accent={(data?.counts.visible ?? 0) > 0 ? 'warning' : 'success'}
+              />
+              <StatCard
+                label="Em voo"
+                value={data?.counts.inFlight ?? '—'}
+                accent={(data?.counts.inFlight ?? 0) > 0 ? 'info' : 'neutral'}
+              />
+              <StatCard
+                label="Atrasadas"
+                value={data?.counts.delayed ?? '—'}
+                accent={(data?.counts.delayed ?? 0) > 0 ? 'warning' : 'neutral'}
+              />
+            </div>
 
-        <DataTable columns={COLUMNS} total={messages.length} minWidth={900}>
-          {messages.map((message) => (
-            <tr
-              key={`${message.messageId ?? message.sqsMessageId ?? 'unknown'}-${message.createdAt ?? ''}`}
-              className="table-row"
-            >
-              <td className="font-mono text-xs text-muted-foreground">
-                {message.messageId ?? '-'}
-              </td>
-              <td className="text-xs font-medium text-foreground">{message.status ?? '-'}</td>
-              <td className="text-xs text-muted-foreground">
-                {message.attempts ?? message.approximateReceiveCount ?? '-'}
-              </td>
-              <td className="text-xs text-muted-foreground">{message.to ?? '-'}</td>
-              <td className="max-w-[280px] truncate text-xs text-muted-foreground">
-                {message.textPreview}
-                {message.textLength > message.textPreview.length ? '...' : ''}
-              </td>
-              <td className="text-xs text-muted-foreground">
-                {message.updatedAt === undefined ? '-' : formatDateTime(message.updatedAt)}
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+            <DataTable columns={COLUMNS} total={messages.length} minWidth={900}>
+              {messages.map((message) => (
+                <tr
+                  key={`${message.messageId ?? message.sqsMessageId ?? 'unknown'}-${message.createdAt ?? ''}`}
+                  className="table-row"
+                >
+                  <td className="font-mono text-xs text-muted-foreground">
+                    {message.messageId ?? '-'}
+                  </td>
+                  <td className="text-xs font-medium text-foreground">{message.status ?? '-'}</td>
+                  <td className="text-xs text-muted-foreground">
+                    {message.attempts ?? message.approximateReceiveCount ?? '-'}
+                  </td>
+                  <td className="text-xs text-muted-foreground">{message.to ?? '-'}</td>
+                  <td className="max-w-[280px] truncate text-xs text-muted-foreground">
+                    {message.textPreview}
+                    {message.textLength > message.textPreview.length ? '...' : ''}
+                  </td>
+                  <td className="text-xs text-muted-foreground">
+                    {message.updatedAt === undefined ? '-' : formatDateTime(message.updatedAt)}
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          </>
+        )}
       </div>
     </>
   );

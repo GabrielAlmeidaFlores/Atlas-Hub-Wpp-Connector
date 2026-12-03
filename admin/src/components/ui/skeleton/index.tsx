@@ -29,6 +29,36 @@ export function SkeletonRow(): ReactNode {
   );
 }
 
+export function SkeletonStats({
+  count = 4,
+  className,
+}: {
+  readonly count?: number;
+  readonly className?: string;
+}): ReactNode {
+  const items = Array.from({ length: count }, (_, index) => index);
+  return (
+    <div className={cn('grid gap-5', className)}>
+      {items.map((item) => (
+        <SkeletonCard key={item} />
+      ))}
+    </div>
+  );
+}
+
+export function SkeletonTable({ rows = 5 }: { readonly rows?: number }): ReactNode {
+  const items = Array.from({ length: rows }, (_, index) => index);
+  return (
+    <div className="card overflow-hidden">
+      {items.map((item) => (
+        <div key={item} className="border-b border-border last:border-0">
+          <SkeletonRow />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function SkeletonPage(): ReactNode {
   return (
     <div className="animate-in">

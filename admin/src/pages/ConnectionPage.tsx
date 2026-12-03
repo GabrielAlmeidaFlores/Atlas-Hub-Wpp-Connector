@@ -5,6 +5,7 @@ import type { ConnectionQrResponse, ConnectionResponse } from '@/lib/api/types';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton, SkeletonStats } from '@/components/ui/skeleton';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToastStore } from '@/stores/toast';
 import { cn, formatDateTime } from '@/lib/utils';
@@ -26,6 +27,7 @@ export function ConnectionPage(): ReactNode {
   const [connection, setConnection] = useState<ConnectionResponse | null>(null);
   const [qr, setQr] = useState('');
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [pairingTimedOut, setPairingTimedOut] = useState(false);
   const [pairingAttempt, setPairingAttempt] = useState(0);
@@ -52,7 +54,9 @@ export function ConnectionPage(): ReactNode {
   }, [loadQr, loadStatus]);
 
   useEffect(() => {
-    void refresh();
+    void refresh().finally(() => {
+      setIsLoading(false);
+    });
   }, [refresh]);
 
   useEffect(() => {
@@ -190,6 +194,7 @@ export function ConnectionPage(): ReactNode {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              disabled={isLoading}
               onClick={() => {
                 void refresh();
               }}
@@ -199,7 +204,7 @@ export function ConnectionPage(): ReactNode {
             </button>
             <button
               type="button"
-              disabled={isBusy}
+              disabled={isLoading || isBusy}
               onClick={() => {
                 void pair();
               }}
@@ -209,7 +214,7 @@ export function ConnectionPage(): ReactNode {
             </button>
             <button
               type="button"
-              disabled={isBusy}
+              disabled={isLoading || isBusy}
               onClick={() => {
                 void remove();
               }}
@@ -228,62 +233,75 @@ export function ConnectionPage(): ReactNode {
           </div>
         ) : null}
 
-        <div className="grid gap-5 md:grid-cols-3">
-          <StatCard label="Status" value={status} accent="navy" sublabel="Estado da sessão" />
-          <StatCard
-            label="Telefone"
-            value={connection?.phone ?? '—'}
-            accent="neutral"
-            sublabel="Número pareado"
-          />
-          <StatCard
-            label="Última conexão"
-            value={
-              connection?.lastConnectedAt === undefined
-                ? '—'
-                : formatDateTime(connection.lastConnectedAt)
-            }
-            accent="neutral"
-            sublabel="Horário do último open"
-          />
-        </div>
-
-        <section className="card p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">QR Code</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Escaneie no WhatsApp enquanto o pareamento estiver ativo.
-              </p>
+        {isLoading ? (
+          <>
+            <SkeletonStats count={3} className="md:grid-cols-3" />
+            <section className="card space-y-4 p-6">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-3 w-64 max-w-full" />
+              <Skeleton className="mx-auto h-52 w-52 max-w-full" />
+            </section>
+          </>
+        ) : (
+          <>
+            <div className="grid gap-5 md:grid-cols-3">
+              <StatCard label="Status" value={status} accent="navy" sublabel="Estado da sessão" />
+              <StatCard
+                label="Telefone"
+                value={connection?.phone ?? '—'}
+                accent="neutral"
+                sublabel="Número pareado"
+              />
+              <StatCard
+                label="Última conexão"
+                value={
+                  connection?.lastConnectedAt === undefined
+                    ? '—'
+                    : formatDateTime(connection.lastConnectedAt)
+                }
+                accent="neutral"
+                sublabel="Horário do último open"
+              />
             </div>
-            <span className={cn('badge', statusClass)}>{status}</span>
-          </div>
 
-          {!pairingTimedOut && qr.length > 0 ? (
-            <div
-              className="mx-auto max-w-xs [&>svg]:h-auto [&>svg]:w-full"
-              dangerouslySetInnerHTML={{ __html: qr }}
-            />
-          ) : (
-            <EmptyState
-              icon={QrCode}
-              title={
-                pairingTimedOut
-                  ? 'QR não gerado'
-                  : status === 'PAIRING'
-                    ? 'Gerando QR Code'
-                    : 'Nenhum QR disponível'
-              }
-              description={
-                pairingTimedOut
-                  ? 'Verifique se o worker de pareamento está ativo e clique em Gerar novo QR.'
-                  : status === 'PAIRING'
-                    ? 'A tela atualiza automaticamente enquanto o pareamento estiver ativo.'
-                    : 'Gere um novo QR enquanto o pareamento estiver ativo.'
-              }
-            />
-          )}
-        </section>
+            <section className="card p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">QR Code</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Escaneie no WhatsApp enquanto o pareamento estiver ativo.
+                  </p>
+                </div>
+                <span className={cn('badge', statusClass)}>{status}</span>
+              </div>
+
+              {!pairingTimedOut && qr.length > 0 ? (
+                <div
+                  className="mx-auto max-w-xs [&>svg]:h-auto [&>svg]:w-full"
+                  dangerouslySetInnerHTML={{ __html: qr }}
+                />
+              ) : (
+                <EmptyState
+                  icon={QrCode}
+                  title={
+                    pairingTimedOut
+                      ? 'QR não gerado'
+                      : status === 'PAIRING'
+                        ? 'Gerando QR Code'
+                        : 'Nenhum QR disponível'
+                  }
+                  description={
+                    pairingTimedOut
+                      ? 'Verifique se o worker de pareamento está ativo e clique em Gerar novo QR.'
+                      : status === 'PAIRING'
+                        ? 'A tela atualiza automaticamente enquanto o pareamento estiver ativo.'
+                        : 'Gere um novo QR enquanto o pareamento estiver ativo.'
+                  }
+                />
+              )}
+            </section>
+          </>
+        )}
       </div>
     </>
   );

@@ -5,6 +5,7 @@ import type { JobView, JobsResponse, MessageStatus } from '@/lib/api/types';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useToastStore } from '@/stores/toast';
 import { cn, formatDateTime } from '@/lib/utils';
 
@@ -34,8 +35,10 @@ export function JobsPage(): ReactNode {
   const [jobs, setJobs] = useState<readonly JobView[]>([]);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
 
   const load = useCallback(async (): Promise<void> => {
+    setIsLoading(true);
     setError('');
     try {
       const response = await apiRequest<JobsResponse>(
@@ -44,6 +47,8 @@ export function JobsPage(): ReactNode {
       setJobs(response.items);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Falha ao carregar jobs');
+    } finally {
+      setIsLoading(false);
     }
   }, [status]);
 
@@ -109,6 +114,7 @@ export function JobsPage(): ReactNode {
             />
             <button
               type="button"
+              disabled={isLoading}
               onClick={() => {
                 void load();
               }}
@@ -127,7 +133,17 @@ export function JobsPage(): ReactNode {
           </div>
         ) : null}
 
-        {jobs.length === 0 ? (
+        {isLoading ? (
+          <div className="space-y-4">
+            {[0, 1, 2].map((item) => (
+              <article key={item} className="card space-y-3 p-5">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-4 w-56 max-w-full" />
+                <Skeleton className="h-3 w-72 max-w-full" />
+              </article>
+            ))}
+          </div>
+        ) : jobs.length === 0 ? (
           <EmptyState
             icon={ClipboardList}
             title="Nenhum job encontrado"

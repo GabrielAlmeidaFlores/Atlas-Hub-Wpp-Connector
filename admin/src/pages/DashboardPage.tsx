@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiRequest } from '@/lib/api/client';
 import type { ConnectionResponse, QueueResponse } from '@/lib/api/types';
 import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton, SkeletonStats } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
 import {
   CheckCircle2,
@@ -32,6 +33,7 @@ const CONNECTION_ACCENT: Record<string, 'success' | 'warning' | 'danger' | 'neut
 export function DashboardPage(): ReactNode {
   const [state, setState] = useState<DashboardState>(EMPTY_STATE);
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
@@ -50,6 +52,10 @@ export function DashboardPage(): ReactNode {
         if (isMounted) {
           setError(caught instanceof Error ? caught.message : 'Falha ao carregar o dashboard');
         }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     };
 
@@ -60,8 +66,32 @@ export function DashboardPage(): ReactNode {
     };
   }, []);
 
-  const connectionStatus = state.connection?.status ?? '...';
+  const connectionStatus = state.connection?.status ?? '—';
   const accent = CONNECTION_ACCENT[connectionStatus] ?? 'neutral';
+
+  if (isLoading) {
+    return (
+      <>
+        <PageHeader
+          title="Visão geral"
+          description="Estado atual do conector de WhatsApp do Atlas Hub."
+        />
+        <div className="page-content space-y-5">
+          <SkeletonStats className="grid-cols-2 lg:grid-cols-4" />
+          <div className="grid gap-5 lg:grid-cols-3">
+            {[0, 1, 2].map((item) => (
+              <section key={item} className="card space-y-3 p-6">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-3 w-4/5" />
+                <Skeleton className="mt-3 h-9 w-full" />
+              </section>
+            ))}
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -87,14 +117,14 @@ export function DashboardPage(): ReactNode {
           />
           <StatCard
             label="Fila visível"
-            value={state.queue?.counts.visible ?? '...'}
+            value={state.queue?.counts.visible ?? '—'}
             icon={ListOrdered}
             accent={(state.queue?.counts.visible ?? 0) > 0 ? 'warning' : 'success'}
             sublabel={`${state.queue?.counts.inFlight ?? 0} em voo`}
           />
           <StatCard
             label="DLQ"
-            value={state.dlq?.counts.visible ?? '...'}
+            value={state.dlq?.counts.visible ?? '—'}
             icon={TriangleAlert}
             accent={(state.dlq?.counts.visible ?? 0) > 0 ? 'danger' : 'success'}
             sublabel="Falhas definitivas"
