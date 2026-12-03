@@ -1,4 +1,6 @@
+import { randomInt as cryptoRandomInt } from 'node:crypto';
 import { createLogger } from '@/shared/core/logger';
+import { sleep } from '@/shared/core/sleep';
 import {
   MESSAGE_STATUS_FAILED,
   MESSAGE_STATUS_SENDING,
@@ -27,8 +29,8 @@ const OUTCOME_SKIPPED = 'SKIPPED';
 const log = createLogger(WORKER_NAME);
 
 const DEFAULT_NOW = (): number => Date.now();
-const DEFAULT_RANDOM_INT = (min: number): number => min;
-const DEFAULT_SLEEP = (): Promise<void> => Promise.resolve();
+const DEFAULT_RANDOM_INT = (min: number, max: number): number => cryptoRandomInt(min, max + 1);
+const DEFAULT_SLEEP = sleep;
 
 export type ProcessOutcome =
   typeof OUTCOME_SENT | typeof OUTCOME_FAILED | typeof OUTCOME_RETRY | typeof OUTCOME_SKIPPED;

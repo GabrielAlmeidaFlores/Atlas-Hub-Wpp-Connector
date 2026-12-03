@@ -139,7 +139,19 @@ export function createWorkerHandler(
           await sleep(waitMs);
         }
 
-        const outcome = await processJob(dependencies, job, socket);
+        const outcome = await processJob(
+          {
+            jobs: dependencies.jobs,
+            connections: dependencies.connections,
+            unread: dependencies.unread,
+            config: dependencies.config,
+            now,
+            randomInt,
+            sleep,
+          },
+          job,
+          socket,
+        );
         const shouldRetry = outcome === OUTCOME_RETRY;
         if (shouldRetry) {
           failures.push(failure(record));
