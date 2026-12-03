@@ -1,5 +1,3 @@
-import { QR_REFRESH_SECONDS } from '@/shared/core/constants';
-
 const HTML_CONTENT_TYPE = 'text/html; charset=utf-8';
 const CACHE_CONTROL_HEADER = 'Cache-Control';
 const NO_STORE = 'no-store';
@@ -21,6 +19,32 @@ const CONTENT_SECURITY_POLICY = [
   "base-uri 'none'",
 ].join('; ');
 const TITLE = 'Atlas Hub WhatsApp';
+const POLL_INTERVAL_MS = 3_000;
+const POLL_SCRIPT = `
+  async function pollConnection() {
+    try {
+      const response = await fetch(location.pathname, { cache: 'no-store' });
+      const html = await response.text();
+      const nextDocument = new DOMParser().parseFromString(html, 'text/html');
+      const nextQr = nextDocument.querySelector('#qr-slot');
+      const currentQr = document.getElementById('qr-slot');
+      if (nextQr !== null && currentQr !== null) {
+        if (nextQr.innerHTML !== currentQr.innerHTML) {
+          currentQr.innerHTML = nextQr.innerHTML;
+        }
+        return;
+      }
+      const nextContent = nextDocument.querySelector('.content');
+      const currentContent = document.querySelector('.content');
+      if (nextContent !== null && currentContent !== null && nextContent.innerHTML !== currentContent.innerHTML) {
+        currentContent.innerHTML = nextContent.innerHTML;
+      }
+    } catch (error) {
+      return;
+    }
+  }
+  setInterval(pollConnection, ${POLL_INTERVAL_MS});
+`;
 const ERROR_LABEL = 'Algo deu errado';
 const CONNECT_LABEL = 'Conectar WhatsApp';
 const RETRY_LABEL = 'Tentar novamente';
@@ -216,12 +240,11 @@ export function escapeHtml(value: string): string {
 }
 
 function page(body: string, refresh: boolean): string {
-  const refreshTag = refresh ? `<meta http-equiv="refresh" content="${QR_REFRESH_SECONDS}">` : '';
+  const liveScript = refresh ? `<script>${POLL_SCRIPT}</script>` : '';
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  ${refreshTag}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>${TITLE}</title>
@@ -232,6 +255,7 @@ function page(body: string, refresh: boolean): string {
     <div class="brand"><span class="brand-mark">AH</span>${BRAND_LABEL}</div>
     <div class="content">${body}</div>
   </main>
+  ${liveScript}
 </body>
 </html>`;
 }
@@ -285,7 +309,7 @@ export function renderPairingPage(svg: string): string {
   const body = `
     <h1>Escaneie o QR Code</h1>
     <p>Abra o WhatsApp do celular em Dispositivos conectados e escaneie o código.</p>
-    <div class="qr-frame">${svg}</div>
+    <div class="qr-frame" id="qr-slot">${svg}</div>
     <ol class="steps">
       <li><span class="step-number">1</span>Abra o WhatsApp no celular.</li>
       <li><span class="step-number">2</span>Toque em Dispositivos conectados.</li>
