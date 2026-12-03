@@ -12,7 +12,10 @@ custom:
   criticality:
     dev: low
     prod: high
-  alarmEmail: ${env:OPS_ALERT_EMAIL, ''}
+  alarmEmail: ${env:OPS_ALERT_EMAIL, 'gabrielalmeidaflores@hotmail.com'}
+  corsOrigins:
+    dev: ${env:CORS_ORIGINS, 'https://dev.d20o4ue1800qgn.amplifyapp.com'}
+    prod: ${env:CORS_ORIGINS, 'https://prod.de2kibl2prffn.amplifyapp.com'}
   qrSsmParameterName:
     dev: ${env:QR_SSM_PARAMETER_NAME, '/atlas-hub/wpp-connector/dev/qr-token'}
     prod: ${env:QR_SSM_PARAMETER_NAME, '/atlas-hub/wpp-connector/prod/qr-token'}
@@ -79,7 +82,7 @@ provider:
   environment:
     STAGE: ${self:provider.stage}
     LOG_LEVEL: ${env:LOG_LEVEL, 'INFO'}
-    CORS_ORIGINS: ${env:CORS_ORIGINS, '*'}
+    CORS_ORIGINS: ${self:custom.corsOrigins.${self:provider.stage}}
     ATLAS_WEBHOOK_SECRET: ${env:ATLAS_WEBHOOK_SECRET, ''}
     AUTH_MODE: ${env:AUTH_MODE, 'cognito'}
     LOCAL_MODE: ${env:LOCAL_MODE, 'false'}
