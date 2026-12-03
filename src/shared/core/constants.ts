@@ -297,8 +297,9 @@ export const BAILEYS_QR_TIMEOUT_MS = 60_000;
 export const QR_TTL_MS = BAILEYS_QR_TIMEOUT_MS;
 export const PAIRING_QR_GRACE_MS = 15_000;
 
-export const HUMAN_TYPING_MIN_MS = 10_000;
-export const HUMAN_TYPING_MAX_MS = 20_000;
+export const HUMAN_TYPING_MIN_MS_PER_CHAR = 1_000;
+export const HUMAN_TYPING_MAX_MS_PER_CHAR = 3_000;
+export const HUMAN_TYPING_MAX_TOTAL_MS = 120_000;
 export const HUMAN_COOLDOWN_MIN_MS = 90_000;
 export const HUMAN_COOLDOWN_MAX_MS = 110_000;
 export const PRESENCE_REFRESH_MS = 8_000;

@@ -11,8 +11,9 @@ import { createWorkerHandler } from '@/worker/index';
 import type { WorkerConfig } from '@/worker/config';
 
 const CONFIG: WorkerConfig = {
-  typingMinMs: 0,
-  typingMaxMs: 0,
+  typingMinMsPerChar: 0,
+  typingMaxMsPerChar: 0,
+  typingMaxTotalMs: 0,
   cooldownMinMs: 0,
   cooldownMaxMs: 0,
   presenceRefreshMs: 1_000,

@@ -188,6 +188,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - listener de `messages.upsert` registrado antes de `waitForOpen`;
   - revisão de QR, reconexão, leitura e envio;
   - documentação em `docs/implementation-plan/30-baileys-compliance-audit.md`.
+- Tempo de digitação proporcional à mensagem:
+  - duração aleatória entre 1 e 3 segundos por caractere;
+  - teto de 120 segundos por envio;
+  - atualização de presença `composing` durante todo o período.
 
 ## [0.1.0] - 2026-12-02
 

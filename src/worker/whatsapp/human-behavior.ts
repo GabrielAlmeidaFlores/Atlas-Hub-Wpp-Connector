@@ -1,7 +1,8 @@
 import { randomInt as cryptoRandomInt } from 'node:crypto';
 import {
-  HUMAN_TYPING_MAX_MS,
-  HUMAN_TYPING_MIN_MS,
+  HUMAN_TYPING_MAX_MS_PER_CHAR,
+  HUMAN_TYPING_MAX_TOTAL_MS,
+  HUMAN_TYPING_MIN_MS_PER_CHAR,
   PRESENCE_REFRESH_MS,
   READ_DELAY_MAX_MS,
   READ_DELAY_MIN_MS,
@@ -23,8 +24,9 @@ export interface HumanBehaviorOptions {
   readonly jid: string;
   readonly text: string;
   readonly unreadKeys: readonly WhatsAppMessageKey[];
-  readonly typingMinMs?: number;
-  readonly typingMaxMs?: number;
+  readonly typingMinMsPerChar?: number;
+  readonly typingMaxMsPerChar?: number;
+  readonly typingMaxTotalMs?: number;
   readonly readDelayMinMs?: number;
   readonly readDelayMaxMs?: number;
   readonly presenceRefreshMs?: number;
@@ -82,8 +84,14 @@ export async function executeHumanSend(
 ): Promise<WhatsAppSendResult> {
   const randomInt = options.randomInt ?? DEFAULT_RANDOM_INT;
   const sleep = options.sleep ?? DEFAULT_SLEEP;
-  const typingMinMs = options.typingMinMs ?? HUMAN_TYPING_MIN_MS;
-  const typingMaxMs = options.typingMaxMs ?? HUMAN_TYPING_MAX_MS;
+  const typingMinMsPerChar = options.typingMinMsPerChar ?? HUMAN_TYPING_MIN_MS_PER_CHAR;
+  const typingMaxMsPerChar = options.typingMaxMsPerChar ?? HUMAN_TYPING_MAX_MS_PER_CHAR;
+  const typingMaxTotalMs = options.typingMaxTotalMs ?? HUMAN_TYPING_MAX_TOTAL_MS;
+  const textLength = options.text.length;
+  const rawTypingMinMs = textLength * typingMinMsPerChar;
+  const rawTypingMaxMs = textLength * typingMaxMsPerChar;
+  const typingMinMs = Math.min(rawTypingMinMs, typingMaxTotalMs);
+  const typingMaxMs = Math.min(rawTypingMaxMs, typingMaxTotalMs);
   const readDelayMinMs = options.readDelayMinMs ?? READ_DELAY_MIN_MS;
   const readDelayMaxMs = options.readDelayMaxMs ?? READ_DELAY_MAX_MS;
   const presenceRefreshMs = options.presenceRefreshMs ?? PRESENCE_REFRESH_MS;

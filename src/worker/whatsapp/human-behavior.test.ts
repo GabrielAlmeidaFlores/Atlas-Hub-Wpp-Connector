@@ -34,10 +34,11 @@ describe('executeHumanSend', () => {
 
     const result = await executeHumanSend(port, {
       jid: JID,
-      text: 'Olá',
+      text: 'Mensagem teste 1',
       unreadKeys: [KEY],
-      typingMinMs: 16_000,
-      typingMaxMs: 16_000,
+      typingMinMsPerChar: 1_000,
+      typingMaxMsPerChar: 1_000,
+      typingMaxTotalMs: 120_000,
       readDelayMinMs: 0,
       readDelayMaxMs: 0,
       presenceRefreshMs: 8_000,
@@ -54,7 +55,7 @@ describe('executeHumanSend', () => {
       ['composing', JID],
       ['paused', JID],
     ]);
-    expect(send).toHaveBeenCalledWith(JID, 'Olá');
+    expect(send).toHaveBeenCalledWith(JID, 'Mensagem teste 1');
     expect(sleep).toHaveBeenCalledTimes(3);
   });
 
@@ -70,8 +71,9 @@ describe('executeHumanSend', () => {
       jid: JID,
       text: 'Olá',
       unreadKeys: [KEY],
-      typingMinMs: 0,
-      typingMaxMs: 0,
+      typingMinMsPerChar: 0,
+      typingMaxMsPerChar: 0,
+      typingMaxTotalMs: 0,
       readDelayMinMs: 0,
       readDelayMaxMs: 0,
       presenceRefreshMs: 8_000,
