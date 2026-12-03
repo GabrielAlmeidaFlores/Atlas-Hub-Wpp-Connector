@@ -50,6 +50,7 @@ export interface WhatsAppSendPort {
 
 export interface WhatsAppSocket extends WhatsAppSendPort {
   waitForOpen(): Promise<void>;
+  getPhoneNumber(): string | undefined;
   onConnectionUpdate(listener: (update: WhatsAppConnectionUpdate) => void): void;
   onMessagesUpsert(listener: (messages: readonly WhatsAppIncomingMessage[]) => void): void;
   saveCredentials(): Promise<void>;

@@ -29,6 +29,7 @@ function createSocket(
     readMessages: vi.fn().mockResolvedValue(undefined),
     sendText,
     waitForOpen: vi.fn().mockResolvedValue(undefined),
+    getPhoneNumber: vi.fn().mockReturnValue('5511999999999'),
     onConnectionUpdate: vi.fn(),
     onMessagesUpsert: vi.fn(),
     saveCredentials: vi.fn().mockResolvedValue(undefined),

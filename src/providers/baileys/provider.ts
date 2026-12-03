@@ -37,8 +37,21 @@ const CREDS_SAVE_FAILED = 'Falha ao salvar credenciais';
 const CREDS_UPDATE_EVENT = 'creds.update';
 const CONNECTION_UPDATE_EVENT = 'connection.update';
 const MESSAGES_UPSERT_EVENT = 'messages.upsert';
+const JID_USER_SEPARATOR = '@';
+const JID_DEVICE_SEPARATOR = ':';
 
 const log = createLogger(PROVIDER_NAME);
+
+function phoneFromJid(jid: string | undefined): string | undefined {
+  const isJidMissing = jid === undefined;
+  if (isJidMissing) {
+    return undefined;
+  }
+  const userPart = jid.split(JID_USER_SEPARATOR)[0] ?? EMPTY_STRING;
+  const phone = userPart.split(JID_DEVICE_SEPARATOR)[0] ?? EMPTY_STRING;
+  const hasPhone = phone.length > 0;
+  return hasPhone ? phone : undefined;
+}
 
 function disconnectReason(code: number | undefined): WhatsAppConnectionUpdate['disconnectReason'] {
   const isLoggedOut = code === DisconnectReason.loggedOut;
@@ -168,6 +181,10 @@ class BaileysWhatsAppSocket implements WhatsAppSocket {
       return Promise.resolve(isOpen);
     };
     await this.socket.waitForConnectionUpdate(checkOpen, BAILEYS_CONNECT_TIMEOUT_MS);
+  }
+
+  getPhoneNumber(): string | undefined {
+    return phoneFromJid(this.socket.user?.id);
   }
 
   onConnectionUpdate(listener: (update: WhatsAppConnectionUpdate) => void): void {

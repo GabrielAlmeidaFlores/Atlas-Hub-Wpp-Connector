@@ -37,6 +37,7 @@ function createFakeSocket(): {
   const close = vi.fn().mockResolvedValue(undefined);
   const socket = {
     waitForOpen: vi.fn().mockResolvedValue(undefined),
+    getPhoneNumber: vi.fn().mockReturnValue('5511999999999'),
     onConnectionUpdate: (listener: Listener): void => {
       listeners.push(listener);
     },
@@ -129,6 +130,7 @@ describe('createPairingWorker', () => {
 
     await expect(connections.getStatus()).resolves.toMatchObject({
       status: CONNECTION_STATUS_PAIRED,
+      phone: '5511999999999',
     });
     await expect(connections.getQr()).resolves.toBeNull();
     expect(await state.get(STATE_PK_LOCK, STATE_SK_SOCKET)).toBeNull();

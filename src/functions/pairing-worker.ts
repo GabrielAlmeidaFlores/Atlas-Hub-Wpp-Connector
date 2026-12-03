@@ -170,9 +170,12 @@ export function createPairingWorker(dependencies: PairingWorkerDependencies): ()
         const connection = update.connection;
         const isOpen = connection === WHATSAPP_CONNECTION_OPEN;
         if (isOpen) {
+          const phone = socket?.getPhoneNumber();
+          const hasPhone = phone !== undefined;
           await authState.saveCreds();
           await dependencies.connections.setStatus(CONNECTION_STATUS_PAIRED, {
             lastConnectedAt: new Date().toISOString(),
+            ...(hasPhone ? { phone } : {}),
           });
           await dependencies.state.delete(STATE_PK_PAIRING, STATE_SK_QR);
           finish(CONNECTION_STATUS_PAIRED);
