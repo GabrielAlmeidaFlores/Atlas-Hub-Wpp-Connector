@@ -10,6 +10,7 @@ export interface ConnectLinkRecord {
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly expiresAtEpoch: number;
+  readonly allowReplace: boolean;
   readonly usedAt?: string | undefined;
   readonly revokedAt?: string | undefined;
 }
@@ -21,6 +22,7 @@ export interface ConnectLinkSummary {
   readonly createdByEmail: string;
   readonly createdAt: string;
   readonly expiresAt: string;
+  readonly allowReplace: boolean;
   readonly usedAt?: string | undefined;
   readonly revokedAt?: string | undefined;
 }
@@ -35,6 +37,7 @@ export interface CreatedConnectLink {
   readonly token: string;
   readonly linkPath: string;
   readonly expiresAt: string;
+  readonly allowReplace: boolean;
 }
 
 export type ResolvedConnectLink =

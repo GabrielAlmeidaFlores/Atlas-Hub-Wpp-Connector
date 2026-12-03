@@ -313,6 +313,7 @@ export const CONNECT_LINK_ATTRIBUTE_EXPIRES_AT = 'expiresAt';
 export const CONNECT_LINK_ATTRIBUTE_EXPIRES_AT_EPOCH = 'expiresAtEpoch';
 export const CONNECT_LINK_ATTRIBUTE_USED_AT = 'usedAt';
 export const CONNECT_LINK_ATTRIBUTE_REVOKED_AT = 'revokedAt';
+export const CONNECT_LINK_ATTRIBUTE_ALLOW_REPLACE = 'allowReplace';
 export const CONNECT_LINK_NOT_FOUND_MESSAGE = 'Link de conexão não encontrado';
 export const CONNECT_LINK_RATE_LIMIT_MESSAGE = 'Muitas tentativas. Tente novamente em instantes.';
 export const CONNECT_LINK_ALREADY_PAIRED_MESSAGE =

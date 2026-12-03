@@ -2,6 +2,7 @@ import {
   CONNECT_LINK_ATTRIBUTE_CREATED_AT,
   CONNECT_LINK_ATTRIBUTE_CREATED_BY,
   CONNECT_LINK_ATTRIBUTE_CREATED_BY_EMAIL,
+  CONNECT_LINK_ATTRIBUTE_ALLOW_REPLACE,
   CONNECT_LINK_ATTRIBUTE_EXPIRES_AT,
   CONNECT_LINK_ATTRIBUTE_EXPIRES_AT_EPOCH,
   CONNECT_LINK_ATTRIBUTE_LINK_ID,
@@ -76,6 +77,11 @@ function readNumber(value: unknown): number {
   return value;
 }
 
+function readOptionalBoolean(value: unknown): boolean {
+  const isTrue = value === true;
+  return isTrue;
+}
+
 function readStatus(value: unknown): ConnectLinkStatus {
   const isString = typeof value === 'string';
   const isKnown = isString ? CONNECT_LINK_STATUS_VALUES.includes(value) : false;
@@ -94,6 +100,7 @@ function toLinkRecord(value: Readonly<Record<string, unknown>>): ConnectLinkReco
   const createdAt = readRequiredString(value[CONNECT_LINK_ATTRIBUTE_CREATED_AT]);
   const expiresAt = readRequiredString(value[CONNECT_LINK_ATTRIBUTE_EXPIRES_AT]);
   const expiresAtEpoch = readNumber(value[CONNECT_LINK_ATTRIBUTE_EXPIRES_AT_EPOCH]);
+  const allowReplace = readOptionalBoolean(value[CONNECT_LINK_ATTRIBUTE_ALLOW_REPLACE]);
   const usedAt = readOptionalString(value[CONNECT_LINK_ATTRIBUTE_USED_AT]);
   const revokedAt = readOptionalString(value[CONNECT_LINK_ATTRIBUTE_REVOKED_AT]);
   const hasUsedAt = usedAt !== undefined;
@@ -106,6 +113,7 @@ function toLinkRecord(value: Readonly<Record<string, unknown>>): ConnectLinkReco
     createdAt,
     expiresAt,
     expiresAtEpoch,
+    allowReplace,
     ...(hasUsedAt ? { usedAt } : {}),
     ...(hasRevokedAt ? { revokedAt } : {}),
   };
@@ -124,6 +132,7 @@ function toValue(link: ConnectLinkRecord): Record<string, unknown> {
     [CONNECT_LINK_ATTRIBUTE_CREATED_AT]: link.createdAt,
     [CONNECT_LINK_ATTRIBUTE_EXPIRES_AT]: link.expiresAt,
     [CONNECT_LINK_ATTRIBUTE_EXPIRES_AT_EPOCH]: link.expiresAtEpoch,
+    [CONNECT_LINK_ATTRIBUTE_ALLOW_REPLACE]: link.allowReplace,
     ...(hasUsedAt ? { [CONNECT_LINK_ATTRIBUTE_USED_AT]: usedAt } : {}),
     ...(hasRevokedAt ? { [CONNECT_LINK_ATTRIBUTE_REVOKED_AT]: revokedAt } : {}),
   };
@@ -141,6 +150,7 @@ function toSummary(link: ConnectLinkRecord, status: ConnectLinkStatus): ConnectL
     createdByEmail: link.createdByEmail,
     createdAt: link.createdAt,
     expiresAt: link.expiresAt,
+    allowReplace: link.allowReplace,
     ...(hasUsedAt ? { usedAt } : {}),
     ...(hasRevokedAt ? { revokedAt } : {}),
   };
@@ -168,7 +178,9 @@ function effectiveStatus(
     return CONNECT_LINK_STATUS_EXPIRED;
   }
   const isActive = isConnectionActive(connection);
-  return isActive ? CONNECT_LINK_STATUS_USED : CONNECT_LINK_STATUS_PENDING;
+  const canReplace = link.allowReplace;
+  const isUsedByActiveConnection = isActive && !canReplace;
+  return isUsedByActiveConnection ? CONNECT_LINK_STATUS_USED : CONNECT_LINK_STATUS_PENDING;
 }
 
 function ttlFor(link: ConnectLinkRecord): number {
@@ -185,6 +197,7 @@ function compareByCreatedAtDescending(
 export interface CreateConnectLinkInput {
   readonly expiresInHours: number;
   readonly actor: ConnectLinkActor;
+  readonly allowReplace?: boolean;
 }
 
 export interface ListConnectLinksInput {
@@ -201,6 +214,7 @@ export class ConnectLinkService {
     const createdAt = new Date(now).toISOString();
     const expiresAtEpoch = now + input.expiresInHours * MILLISECONDS_PER_HOUR;
     const expiresAt = new Date(expiresAtEpoch).toISOString();
+    const allowReplace = input.allowReplace ?? false;
     const link: ConnectLinkRecord = {
       linkId: generated.linkId,
       status: CONNECT_LINK_STATUS_PENDING,
@@ -209,6 +223,7 @@ export class ConnectLinkService {
       createdAt,
       expiresAt,
       expiresAtEpoch,
+      allowReplace,
     };
     await this.put(link);
     const linkPath = `/${CONNECT_LINK_PATH_PREFIX}/${generated.token}`;
@@ -217,6 +232,7 @@ export class ConnectLinkService {
       token: generated.token,
       linkPath,
       expiresAt,
+      allowReplace,
     };
   }
 
@@ -297,6 +313,10 @@ export class ConnectLinkService {
     }
     const isActive = isConnectionActive(connection);
     if (isActive) {
+      const canReplace = link.allowReplace;
+      if (canReplace) {
+        return { kind: RESOLVED_KIND_VALID, linkId };
+      }
       const used: ConnectLinkRecord = {
         ...link,
         status: CONNECT_LINK_STATUS_USED,

@@ -416,39 +416,34 @@ export function ConnectionPage(): ReactNode {
               </div>
 
               <div className="rounded-[6px] border border-status-warning-border bg-status-warning-subtle p-3 text-xs text-status-warning">
-                O link substitui a conexão atual do conector. Envie apenas para uma pessoa de
-                confiança.
+                {isConnected
+                  ? 'A conexão atual está ativa. Ao usar este link, a pessoa substituirá o WhatsApp conectado.'
+                  : 'O link substitui a conexão atual do conector. Envie apenas para uma pessoa de confiança.'}
               </div>
 
-              {isConnected ? (
-                <p className="text-xs text-muted-foreground">
-                  Apague a conexão atual para gerar um novo link de conexão.
-                </p>
-              ) : (
-                <div className="flex flex-wrap items-end gap-3">
-                  <label className="form-group w-40">
-                    <span className="form-label">Validade (horas)</span>
-                    <input
-                      className="field"
-                      type="number"
-                      min={LINK_MIN_HOURS}
-                      max={LINK_MAX_HOURS}
-                      value={linkHours}
-                      onChange={(event) => setLinkHours(event.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={isLinkBusy}
-                    onClick={() => {
-                      void generateLink();
-                    }}
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Gerar link
-                  </button>
-                </div>
-              )}
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="form-group w-40">
+                  <span className="form-label">Validade (horas)</span>
+                  <input
+                    className="field"
+                    type="number"
+                    min={LINK_MIN_HOURS}
+                    max={LINK_MAX_HOURS}
+                    value={linkHours}
+                    onChange={(event) => setLinkHours(event.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={isLinkBusy}
+                  onClick={() => {
+                    void generateLink();
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Gerar link
+                </button>
+              </div>
 
               {createdLinkUrl.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-border bg-muted/30 p-3">

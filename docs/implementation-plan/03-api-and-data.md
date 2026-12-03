@@ -125,6 +125,7 @@ Página pública de onboarding de conexão.
 ### `POST /connect/{token}/start`
 
 - Dispara o `pairingWorker` somente se o link estiver `PENDING` e a conexão não estiver `PAIRING`.
+- Se a conexão estiver ativa e o link tiver `allowReplace: true`, encerra a conexão atual antes de iniciar o novo pareamento.
 - Em falha de invocação, limpa o estado e retorna `503`.
 - Retorna `410` para link inválido/expirado/revogado/usado.
 - Rate limit: 10 req/min por IP.
@@ -197,9 +198,9 @@ Autenticação: Cognito ID token com grupo `ADMIN_MASTER`.
 
 - Requer Cognito + `ADMIN_MASTER`.
 - Validade entre 1 e 168 horas; padrão 24.
-- Retorna `409` se a conexão estiver `PAIRED`/`CONNECTED`.
+- Se a conexão estiver `PAIRED`/`CONNECTED`, o link é criado com `allowReplace: true` e, ao ser usado, substitui a conexão atual.
 - Revoga links `PENDING` anteriores.
-- Retorna `201 { "linkId": "<sha256>", "linkPath": "/connect/cl_...", "expiresAt": "..." }`.
+- Retorna `201 { "linkId": "<sha256>", "linkPath": "/connect/cl_...", "expiresAt": "...", "allowReplace": true }`.
 - O token só é conhecido nesta resposta; não é persistido em claro.
 - Auditoria: `CONNECTION_LINK_CREATE`.
 

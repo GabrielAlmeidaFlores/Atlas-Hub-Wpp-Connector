@@ -148,6 +148,27 @@ describe('connectLink handler', () => {
     expect(status.status).toBe(CONNECTION_STATUS_UNPAIRED);
   });
 
+  it('replaces an active connection when the link allows replacement', async () => {
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    await connections.setStatus(CONNECTION_STATUS_PAIRED, { phone: '+5511999999999' });
+    const links = new ConnectLinkService(state);
+    const trigger = vi.fn().mockResolvedValue(undefined);
+    const handler = createConnectLinkHandler({ connections, links, pairing: { trigger } });
+    const created = await links.create({
+      expiresInHours: 24,
+      actor: { userId: 'admin-1', email: 'admin@atlas.local' },
+      allowReplace: true,
+    });
+
+    const result = await handler(buildEvent('POST', '/connect/{token}/start', created.token));
+
+    expect(result.statusCode).toBe(200);
+    expect(trigger).toHaveBeenCalledTimes(1);
+    const status = await connections.getStatus();
+    expect(status.status).toBe(CONNECTION_STATUS_PAIRING);
+  });
+
   it('sets security headers on HTML responses', async () => {
     const { handler, links } = setup();
     const token = await createToken(links);

@@ -4,6 +4,8 @@ import {
   CONNECT_LINK_RATE_LIMIT_PER_MINUTE,
   CONNECT_LINK_START_RATE_LIMIT_PER_MINUTE,
   CONNECT_LINK_RATE_LIMIT_UNKNOWN_KEY,
+  CONNECTION_STATUS_CONNECTED,
+  CONNECTION_STATUS_PAIRED,
   CONNECTION_STATUS_PAIRING,
   EMPTY_STRING,
   HTTP_GONE,
@@ -150,7 +152,13 @@ async function handleStart(
   if (isPairing) {
     return htmlResult(event, HTTP_OK, renderWaitingPage());
   }
+  const isPaired = status.status === CONNECTION_STATUS_PAIRED;
+  const isConnectionConnected = status.status === CONNECTION_STATUS_CONNECTED;
+  const isActive = isPaired || isConnectionConnected;
   try {
+    if (isActive) {
+      await dependencies.connections.clearPairing();
+    }
     await dependencies.connections.markPairing();
     await dependencies.pairing.trigger();
     return htmlResult(event, HTTP_OK, renderWaitingPage());

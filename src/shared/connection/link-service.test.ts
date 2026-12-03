@@ -107,6 +107,25 @@ describe('ConnectLinkService', () => {
     expect(links[0]?.status).toBe(CONNECT_LINK_STATUS_USED);
   });
 
+  it('keeps a replacement link valid while the connection is active', async () => {
+    const service = setup();
+    const created = await service.create(
+      { expiresInHours: 24, actor: ACTOR, allowReplace: true },
+      NOW,
+    );
+
+    await expect(
+      service.resolve(created.token, snapshot(CONNECTION_STATUS_PAIRED), NOW),
+    ).resolves.toEqual({ kind: 'VALID', linkId: created.linkId });
+
+    const links = await service.list({
+      now: NOW,
+      connection: snapshot(CONNECTION_STATUS_PAIRED),
+    });
+    expect(links[0]?.status).toBe(CONNECT_LINK_STATUS_PENDING);
+    expect(links[0]?.allowReplace).toBe(true);
+  });
+
   it('keeps revoked and expired links invalid even when connected', async () => {
     const service = setup();
     const revoked = await service.create({ expiresInHours: 24, actor: ACTOR }, NOW);

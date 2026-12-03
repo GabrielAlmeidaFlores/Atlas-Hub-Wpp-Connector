@@ -7,7 +7,6 @@ import {
   AUDIT_ACTION_CONNECTION_LINK_CREATE,
   AUDIT_ACTION_CONNECTION_LINK_REVOKE,
   AUDIT_ACTION_CONNECTION_PAIR,
-  CONNECT_LINK_ALREADY_PAIRED_MESSAGE,
   CONNECT_LINK_ID_PATTERN,
   CONNECTION_STATUS_CONNECTED,
   CONNECTION_STATUS_PAIRING,
@@ -32,7 +31,6 @@ import {
 import {
   accepted,
   badRequest,
-  conflict,
   created,
   forbidden,
   notFound,
@@ -117,12 +115,10 @@ export function createAdminConnectionHandler(
           const isPaired = status.status === CONNECTION_STATUS_PAIRED;
           const isConnected = status.status === CONNECTION_STATUS_CONNECTED;
           const isActive = isPaired || isConnected;
-          if (isActive) {
-            return conflict(event, CONNECT_LINK_ALREADY_PAIRED_MESSAGE);
-          }
           const createdLink = await dependencies.links.create({
             expiresInHours: body.expiresInHours,
             actor,
+            allowReplace: isActive,
           });
           await recordAudit(AUDIT_ACTION_CONNECTION_LINK_CREATE, createdLink.linkId);
           return created(event, createdLink);

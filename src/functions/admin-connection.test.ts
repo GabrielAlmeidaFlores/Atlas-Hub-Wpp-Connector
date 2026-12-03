@@ -129,7 +129,7 @@ describe('adminConnection link routes', () => {
     expect(audit).toHaveLength(2);
   });
 
-  it('rejects link creation when the connection is active', async () => {
+  it('creates a replacement link when the connection is active', async () => {
     const state = new MemoryStateRepository();
     const connections = new ConnectionService(state);
     await connections.setStatus(CONNECTION_STATUS_PAIRED, { phone: '+5511999999999' });
@@ -147,12 +147,15 @@ describe('adminConnection link routes', () => {
       }),
     );
 
-    expect(result.statusCode).toBe(409);
+    expect(result.statusCode).toBe(201);
+    const body = JSON.parse(result.body) as Record<string, unknown>;
+    expect(body['allowReplace']).toBe(true);
     const list = await links.list({
       now: Date.now(),
       connection: { status: CONNECTION_STATUS_PAIRED },
     });
-    expect(list).toHaveLength(0);
+    expect(list).toHaveLength(1);
+    expect(list[0]?.status).toBe(CONNECT_LINK_STATUS_PENDING);
   });
 
   it('rejects invalid hours and invalid link ids', async () => {

@@ -23,6 +23,7 @@ export interface ConnectLinkSummary {
   readonly createdByEmail: string;
   readonly createdAt: string;
   readonly expiresAt: string;
+  readonly allowReplace: boolean;
   readonly usedAt?: string;
   readonly revokedAt?: string;
 }
@@ -35,6 +36,7 @@ export interface ConnectLinkCreateResponse {
   readonly linkId: string;
   readonly linkPath: string;
   readonly expiresAt: string;
+  readonly allowReplace: boolean;
 }
 
 export interface QueueCounts {

@@ -2,6 +2,10 @@
 
 > **Revisão 2** — corrige os achados H1, H2, H3 e M1–M6 da revisão 33.
 > Substitui integralmente a revisão anterior.
+>
+> **Revisão 3** — ajuste de produto após feedback: o link pode ser gerado com
+> conexão ativa. Nesse caso ele recebe `allowReplace: true` e, ao ser usado,
+> substitui a conexão atual. O botão “Gerar link” fica sempre visível no admin.
 
 ## 1. Objetivo
 
@@ -90,7 +94,7 @@ Comportamento atual relevante (verificado no código):
 - RF10: Admin lista links com status efetivo, criador, criação e expiração.
 - RF11: Admin revoga link pendente.
 - RF12: Admin copia a URL completa do link recém-criado.
-- RF13: Criar link com conexão `PAIRED`/`CONNECTED` retorna `409` e não cria item.
+- RF13: Criar link com conexão `PAIRED`/`CONNECTED` é permitido; o link recebe `allowReplace: true` e, ao ser usado, substitui a conexão atual.
 
 ### Não funcionais
 
@@ -119,7 +123,7 @@ Comportamento atual relevante (verificado no código):
 | Vínculo de número        | não (decisão do produto)                                           |
 | Pareamento               | QR em outro dispositivo                                            |
 | Disparo do pairing       | somente `POST .../start`, nunca no `GET`                           |
-| Conexão já ativa         | `409` na criação; admin deve apagar a conexão antes                |
+| Conexão já ativa         | link com `allowReplace: true`; ao usar, substitui a conexão        |
 | Access logs              | remover `$context.path` do formato; manter `$context.resourcePath` |
 | Rate limit               | 60/min no GET; 10/min no POST start                                |
 | UI                       | tela **Conexão** existente                                         |
@@ -147,30 +151,31 @@ Ordem explícita e testável:
    - caso contrário → `USED` (`410`).
 5. Status armazenado `PENDING`:
    - `now >= expiresAt` → persiste `EXPIRED`, retorna `EXPIRED`;
-   - conexão `PAIRED`/`CONNECTED` → persiste `USED`, retorna `CONNECTED`;
+   - conexão `PAIRED`/`CONNECTED` e `allowReplace = false` → persiste `USED`, retorna `CONNECTED`;
+   - conexão `PAIRED`/`CONNECTED` e `allowReplace = true` → retorna `VALID` (o `start` substitui a conexão);
    - caso contrário → `VALID`.
 
 Regra: `REVOKED` e `EXPIRED` nunca são “resgatados” por uma conexão ativa.
 
 ### 6.3 Cenários
 
-| Cenário                                     | Resultado                                           |
-| ------------------------------------------- | --------------------------------------------------- |
-| Criar link com conexão `PAIRED`/`CONNECTED` | `409`; nada é criado                                |
-| Link válido, conexão `UNPAIRED`             | página com botão “Conectar WhatsApp”                |
-| Link válido, `POST .../start`               | pareamento iniciado; página de espera/QR            |
-| Link válido, conexão `PAIRING` com QR       | página com QR e auto-refresh                        |
-| Link válido, conexão `PAIRING` sem QR       | página “Gerando QR…” com auto-refresh               |
-| `POST .../start` com conexão já `PAIRING`   | não re-dispara; apenas página de espera             |
-| Conexão vira `PAIRED`                       | link marcado `USED`; página de sucesso              |
-| Link expirado                               | `410`                                               |
-| Link revogado                               | `410`                                               |
-| Link usado                                  | `410` (se conexão ainda ativa, sucesso)             |
-| Token inválido/desconhecido                 | `410` sem revelar detalhes                          |
-| Rate limit excedido                         | `429`                                               |
-| Novo link criado                            | `PENDING` anteriores viram `REVOKED`                |
-| Admin revoga                                | `REVOKED`; acessos seguintes `410`                  |
-| Falha ao invocar pairing worker             | status volta a `UNPAIRED`; `503` com página de erro |
+| Cenário                                     | Resultado                                               |
+| ------------------------------------------- | ------------------------------------------------------- |
+| Criar link com conexão `PAIRED`/`CONNECTED` | `201` com `allowReplace: true`; uso substitui a conexão |
+| Link válido, conexão `UNPAIRED`             | página com botão “Conectar WhatsApp”                    |
+| Link válido, `POST .../start`               | pareamento iniciado; página de espera/QR                |
+| Link válido, conexão `PAIRING` com QR       | página com QR e auto-refresh                            |
+| Link válido, conexão `PAIRING` sem QR       | página “Gerando QR…” com auto-refresh                   |
+| `POST .../start` com conexão já `PAIRING`   | não re-dispara; apenas página de espera                 |
+| Conexão vira `PAIRED`                       | link marcado `USED`; página de sucesso                  |
+| Link expirado                               | `410`                                                   |
+| Link revogado                               | `410`                                                   |
+| Link usado                                  | `410` (se conexão ainda ativa, sucesso)                 |
+| Token inválido/desconhecido                 | `410` sem revelar detalhes                              |
+| Rate limit excedido                         | `429`                                                   |
+| Novo link criado                            | `PENDING` anteriores viram `REVOKED`                    |
+| Admin revoga                                | `REVOKED`; acessos seguintes `410`                      |
+| Falha ao invocar pairing worker             | status volta a `UNPAIRED`; `503` com página de erro     |
 
 ### 6.4 Contratos
 
@@ -188,19 +193,12 @@ Response `201`:
 {
   "linkId": "<sha256-hex>",
   "linkPath": "/connect/cl_<token>",
-  "expiresAt": "2026-12-04T19:00:00.000Z"
+  "expiresAt": "2026-12-04T19:00:00.000Z",
+  "allowReplace": true
 }
 ```
 
-Response `409` quando já conectado:
-
-```json
-{
-  "code": "CONFLICT",
-  "error": "Conflict",
-  "message": "Conexão já pareada. Apague a conexão atual antes de gerar um link."
-}
-```
+````
 
 `GET /admin/connection/links`
 
@@ -219,7 +217,7 @@ Response `200`:
     }
   ]
 }
-```
+````
 
 `DELETE /admin/connection/links/{linkId}`
 
@@ -258,7 +256,7 @@ Response `200`:
 - `resolve` recebe `ConnectionSnapshot`; a borda decide a página.
 - `POST /start` chama `markPairing()` e `PairingTrigger.trigger()`, exceto quando o status já for `PAIRING`.
 - O link não é marcado `USED` no `start`, apenas ao detectar conexão.
-- `create` no handler admin verifica a conexão antes de criar; se `PAIRED`/`CONNECTED`, retorna `409`.
+- `create` no handler admin verifica a conexão; se `PAIRED`/`CONNECTED`, grava `allowReplace: true` e o `start` substitui a conexão.
 - Rate limit usa `incrementCounter`.
 - Access log global passa a omitir `$context.path`.
 
@@ -348,7 +346,7 @@ Regras:
 | `src/shared/state/dynamo-state-repository.integration.test.ts` | testes                                    | cobrir `listByPk`                                                         |
 | `src/shared/audit/types.ts`                                    | `AuditAction`                             | adicionar `CONNECTION_LINK_CREATE` e `CONNECTION_LINK_REVOKE`             |
 | `src/functions/admin-connection.ts`                            | `createAdminConnectionHandler`            | adicionar `links`, `connections` e rotas de links                         |
-| `src/functions/admin-connection.test.ts`                       | testes                                    | cobrir criação/listagem/revogação/409                                     |
+| `src/functions/admin-connection.test.ts`                       | testes                                    | cobrir criação/listagem/revogação/allowReplace                            |
 | `serverless.yml`                                               | `provider.logs`, `functions`, `resources` | omitir `$context.path`, nova função `connectLink`, role, rotas admin, IAM |
 | `admin/src/lib/api/types.ts`                                   | tipos                                     | `ConnectLinkSummary`, `ConnectLinkCreateResponse`                         |
 | `admin/src/pages/ConnectionPage.tsx`                           | componente                                | seção “Links de conexão”; desabilitar geração quando conectado            |
@@ -454,7 +452,7 @@ AUDIT_ACTION_CONNECTION_LINK_REVOKE = 'CONNECTION_LINK_REVOKE'
 - Adicionar `links` às dependências de `createAdminConnectionHandler`.
 - `POST /admin/connection/links`:
   - valida com Zod;
-  - `connections.getStatus()`; se `PAIRED`/`CONNECTED` → `409`;
+  - `connections.getStatus()`; se `PAIRED`/`CONNECTED`, cria com `allowReplace: true`;
   - cria, audita, retorna `201`.
 - `GET /admin/connection/links`: `connections.getStatus()` + `links.list({ now, connection })`.
 - `DELETE /admin/connection/links/{linkId}`: valida `CONNECT_LINK_ID_PATTERN`; revoga; audita.
@@ -499,7 +497,7 @@ AUDIT_ACTION_CONNECTION_LINK_REVOKE = 'CONNECTION_LINK_REVOKE'
 - Backend: `format`, `lint`, `build`, `test`, `test:integration`, `package:dev`, `package:prod`.
 - Admin: `format`, `lint`, `build`, `test`.
 - Verificar `grep '\$context.path' serverless.yml` não retorna nada no formato.
-- E2E local: gerar link, abrir página, iniciar pairing, expirar/revogar, `409` com conexão ativa.
+- E2E local: gerar link, abrir página, iniciar pairing, expirar/revogar, substituição com conexão ativa.
 - Critério: todos passam; nenhum token em logs.
 
 ## 13. Testes e verificação
@@ -537,7 +535,7 @@ AUDIT_ACTION_CONNECTION_LINK_REVOKE = 'CONNECTION_LINK_REVOKE'
 
 - `POST` cria link, retorna `linkPath`, audita.
 - `POST` com horas inválidas → 400.
-- `POST` com conexão `PAIRED` → 409 e nada criado.
+- `POST` com conexão `PAIRED` → 201 com `allowReplace: true`.
 - `GET` lista com status efetivo.
 - `DELETE` revoga e audita.
 - `DELETE` inexistente → 404.
@@ -589,7 +587,7 @@ npm test
 | Token vazar via referrer/histórico                            | Média      | `no-referrer`, `no-store`, sem links externos                                |
 | CSP bloquear fetch                                            | Média      | `connect-src 'self'` + teste de header                                       |
 | Link usado continuar PENDING                                  | Baixa      | `resolve` detecta PAIRED; list calcula status                                |
-| Pareamento novo desconecta número atual                       | Média      | 409 na criação; aviso na UI                                                  |
+| Pareamento novo desconecta número atual                       | Média      | `allowReplace` explícito + aviso na UI                                       |
 | QR exige outro dispositivo                                    | Média      | documentar na página e no admin                                              |
 
 ## 16. Matriz de rastreabilidade
@@ -602,7 +600,7 @@ npm test
 | RF7              | T4, T5     | connect-link                      |
 | RF8, RF9         | T3, T5     | link-service + handler            |
 | RF10, RF11, RF12 | T6, T8     | admin-connection + admin build    |
-| RF13             | T6, T8     | admin-connection 409              |
+| RF13             | T6, T8     | admin-connection allowReplace     |
 | RNF1             | T3         | link-token                        |
 | RNF2             | T7, T10    | grep access log                   |
 | RNF3             | T4, T5     | headers/CSP                       |
@@ -618,7 +616,7 @@ npm test
 - QR em outro dispositivo.
 - Sem vínculo a número.
 - Novo link revoga os pendentes.
-- Conexão ativa: `409`; apagar conexão antes.
+- Conexão ativa: link com `allowReplace: true`; o uso substitui a conexão.
 
 ## 18. Perguntas em aberto
 
@@ -637,7 +635,7 @@ Correções aplicadas nesta revisão 2:
 
 - H1: access log sem `$context.path`.
 - H2: CSP com `connect-src 'self'`, `form-action 'self'`, `frame-ancestors 'none'`.
-- H3: `409` quando conexão ativa; UI desabilita geração.
+- H3: link com `allowReplace: true` quando conexão ativa; botão sempre visível.
 - M1: `list({ now, connection })`.
 - M2: precedência explícita de `resolve`.
 - M3: `Query` por `pk = CONNECT_LINK` em vez de `Scan`.
