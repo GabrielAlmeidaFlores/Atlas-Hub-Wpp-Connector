@@ -176,6 +176,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - falha ao fechar socket não impede a liberação dos locks;
   - teste cobrindo reconexão e `PAIRED` apenas no `open`;
   - documentação em `docs/implementation-plan/28-pairing-515-reconnect-fix.md`.
+- Correção do status e da prontidão de envio:
+  - eventos de conexão após a conclusão não sobrescrevem mais `PAIRED` para `UNPAIRED`;
+  - o envio espera `connection: open` em vez de apenas o WebSocket abrir;
+  - teste cobrindo `close` após `open`;
+  - envio real validado com as credenciais salvas;
+  - documentação em `docs/implementation-plan/29-pairing-status-and-send-readiness-fix.md`.
 
 ## [0.1.0] - 2026-12-02
 

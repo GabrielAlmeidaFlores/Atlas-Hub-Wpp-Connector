@@ -189,6 +189,13 @@ describe('createPairingWorker', () => {
     await expect(connections.getStatus()).resolves.toMatchObject({
       status: CONNECTION_STATUS_PAIRED,
     });
+
+    second.emit({ connection: WHATSAPP_CONNECTION_CLOSE });
+    await delay(10);
+
+    await expect(connections.getStatus()).resolves.toMatchObject({
+      status: CONNECTION_STATUS_PAIRED,
+    });
   });
 
   it('marks LOGGED_OUT when the connection closes with loggedOut', async () => {

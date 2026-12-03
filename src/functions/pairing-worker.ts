@@ -101,6 +101,7 @@ export function createPairingWorker(dependencies: PairingWorkerDependencies): ()
 
     let socket: WhatsAppSocket | undefined;
     let timeout: ReturnType<typeof delayCancellable> | undefined;
+    let isFinished = false;
 
     try {
       await dependencies.connections.setStatus(CONNECTION_STATUS_PAIRING);
@@ -111,9 +112,14 @@ export function createPairingWorker(dependencies: PairingWorkerDependencies): ()
       };
       const completion = new Promise<ConnectionStatus>(completionExecutor);
       const finish = (status: ConnectionStatus): void => {
+        const isAlreadyFinished = isFinished;
+        if (isAlreadyFinished) {
+          return;
+        }
         const resolve = resolveCompletion;
         const hasResolve = resolve !== undefined;
         if (hasResolve) {
+          isFinished = true;
           resolve(status);
         }
       };
@@ -125,6 +131,10 @@ export function createPairingWorker(dependencies: PairingWorkerDependencies): ()
       }
 
       function handleConnectionUpdate(update: WhatsAppConnectionUpdate): void {
+        const isAlreadyFinished = isFinished;
+        if (isAlreadyFinished) {
+          return;
+        }
         void onConnectionUpdate(update).catch(handleConnectionError);
       }
 
@@ -202,6 +212,7 @@ export function createPairingWorker(dependencies: PairingWorkerDependencies): ()
       log.error(PAIRING_FAILED, error);
       await dependencies.connections.setStatus(CONNECTION_STATUS_UNPAIRED);
     } finally {
+      isFinished = true;
       timeout?.cancel();
       await closeSocketIfDefined(socket);
       await dependencies.state.releaseLock(STATE_PK_LOCK, STATE_SK_SOCKET, PAIRING_LOCK_OWNER);

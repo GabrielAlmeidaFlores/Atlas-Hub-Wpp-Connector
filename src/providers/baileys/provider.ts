@@ -7,7 +7,12 @@ import type {
 } from '@whiskeysockets/baileys';
 import { DisconnectReason } from '@whiskeysockets/baileys';
 import { createLogger } from '@/shared/core/logger';
-import { EMPTY_STRING, TYPEOF_BOOLEAN, TYPEOF_STRING } from '@/shared/core/constants';
+import {
+  BAILEYS_CONNECT_TIMEOUT_MS,
+  EMPTY_STRING,
+  TYPEOF_BOOLEAN,
+  TYPEOF_STRING,
+} from '@/shared/core/constants';
 import { createDynamoDbAuthState } from '@/providers/baileys/auth-state';
 import { connectWhatsApp } from '@/providers/baileys/connection';
 import {
@@ -157,7 +162,12 @@ class BaileysWhatsAppSocket implements WhatsAppSocket {
   };
 
   async waitForOpen(): Promise<void> {
-    await this.socket.waitForSocketOpen();
+    const checkOpen = (update: Partial<ConnectionState>): Promise<boolean> => {
+      const connection = update.connection;
+      const isOpen = connection === WHATSAPP_CONNECTION_OPEN;
+      return Promise.resolve(isOpen);
+    };
+    await this.socket.waitForConnectionUpdate(checkOpen, BAILEYS_CONNECT_TIMEOUT_MS);
   }
 
   onConnectionUpdate(listener: (update: WhatsAppConnectionUpdate) => void): void {
