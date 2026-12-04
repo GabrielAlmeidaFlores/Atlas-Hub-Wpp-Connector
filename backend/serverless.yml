@@ -1231,6 +1231,10 @@ resources:
                   Resource: !GetAtt JobsTable.Arn
                 - Effect: Allow
                   Action:
+                    - dynamodb:GetItem
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
                     - dynamodb:PutItem
                   Resource: !GetAtt AuditTable.Arn
 
