@@ -371,9 +371,47 @@ export function ConnectionPage(): ReactNode {
         {error.length > 0 ? <Alert>{error}</Alert> : null}
 
         {isLoading ? (
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            <Skeleton className="h-64 w-full" />
-            <Skeleton className="h-64 w-full" />
+          <div className="space-y-5">
+            <Skeleton className="h-36 w-full rounded-[10px]" />
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+              <Card className="space-y-5 p-6">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-4 w-4 rounded-[4px]" />
+                    <Skeleton className="h-5 w-32" />
+                  </div>
+                  <Skeleton className="h-4 w-3/4" />
+                </div>
+                <Skeleton className="h-[50px] w-full" />
+                <div className="flex flex-wrap items-end gap-3">
+                  <Skeleton className="h-11 w-40" />
+                  <Skeleton className="h-11 w-32" />
+                </div>
+                <div className="space-y-3">
+                  <Skeleton className="h-[105px] w-full" />
+                  <Skeleton className="h-[105px] w-full" />
+                </div>
+                <Skeleton className="h-8 w-2/3" />
+              </Card>
+              <div className="space-y-5">
+                <Card className="p-6">
+                  <Skeleton className="h-4 w-32" />
+                  <div className="mt-4 space-y-4">
+                    {[0, 1, 2, 3].map((item) => (
+                      <Skeleton key={item} className="h-4 w-full" />
+                    ))}
+                  </div>
+                </Card>
+                <Card className="p-6">
+                  <Skeleton className="h-4 w-28" />
+                  <div className="mt-4 space-y-3">
+                    {[0, 1, 2].map((item) => (
+                      <Skeleton key={item} className="h-4 w-full" />
+                    ))}
+                  </div>
+                </Card>
+              </div>
+            </div>
           </div>
         ) : (
           <>

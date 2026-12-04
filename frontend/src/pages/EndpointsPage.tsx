@@ -12,7 +12,7 @@ import type {
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Modal } from '@/components/ui/modal';
-import { SkeletonPage } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -435,24 +435,57 @@ export function EndpointsPage(): ReactNode {
     }
   };
 
-  if (isLoading) return <SkeletonPage />;
+  const header = (
+    <PageHeader
+      title="Endpoints"
+      description="Entradas HTTP configuráveis para mensagens WhatsApp."
+      action={
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={isLoading} onClick={() => void load()}>
+            <RefreshCw className="h-3.5 w-3.5" /> Atualizar
+          </Button>
+          <Button variant="primary" size="sm" disabled={isLoading} onClick={openCreate}>
+            <Plus className="h-3.5 w-3.5" /> Novo endpoint
+          </Button>
+        </div>
+      }
+    />
+  );
+
+  if (isLoading) {
+    return (
+      <>
+        {header}
+        <div className="page-content space-y-5">
+          <div className="space-y-2">
+            {[0, 1, 2].map((item) => (
+              <Card key={item} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Skeleton className="h-[25px] w-40" />
+                    <Skeleton className="h-5 w-14 rounded-full" />
+                  </div>
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-[17px] w-64" />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Skeleton className="h-8 w-[68px]" />
+                  <Skeleton className="h-8 w-[58px]" />
+                  <Skeleton className="h-8 w-[76px]" />
+                  <Skeleton className="h-8 w-[86px]" />
+                  <Skeleton className="h-8 w-8" />
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
-      <PageHeader
-        title="Endpoints"
-        description="Entradas HTTP configuráveis para mensagens WhatsApp."
-        action={
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()}>
-              <RefreshCw className="h-3.5 w-3.5" /> Atualizar
-            </Button>
-            <Button variant="primary" size="sm" onClick={openCreate}>
-              <Plus className="h-3.5 w-3.5" /> Novo endpoint
-            </Button>
-          </div>
-        }
-      />
+      {header}
       <div className="page-content space-y-5">
         {error.length > 0 ? <Alert>{error}</Alert> : null}
         {created !== null ? (

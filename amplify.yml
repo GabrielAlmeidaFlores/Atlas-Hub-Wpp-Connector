@@ -1,17 +1,21 @@
 version: 1
+backend:
+  phases:
+    build:
+      commands: []
 frontend:
   phases:
     preBuild:
       commands:
-        - cd admin
+        - cd frontend
         - npm ci
     build:
       commands:
         - npm run build
   artifacts:
-    baseDirectory: admin/dist
+    baseDirectory: frontend/dist
     files:
       - '**/*'
   cache:
     paths:
-      - admin/node_modules/**/*
+      - frontend/node_modules/**/*

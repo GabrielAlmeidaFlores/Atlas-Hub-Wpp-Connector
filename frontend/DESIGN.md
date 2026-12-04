@@ -91,11 +91,22 @@ Tons: `neutral`, `success`, `warning`, `danger`, `info`, `navy`, `gold`.
 
 - Toda página começa com `PageHeader`.
 - Conteúdo principal usa `page-content`.
-- Loading usa `Skeleton`/`SkeletonPage`.
+- Loading usa `Skeleton`/`SkeletonStatCard`/`SkeletonStats`/`SkeletonTable` compostos para espelhar o layout da página.
 - Erros usam `Alert tone="error"`.
 - Listas usam `Card`/`DataTable`/`EmptyState`.
 - Ações destrutivas usam `Button variant="danger"` ou `IconButton` com cor de perigo.
 - Ações em lote ou filtros usam `Select`/`SegmentedControl`.
+
+## Loading e skeletons
+
+- O skeleton deve reproduzir o layout final: mesmas colunas, quantidade de cards, quantidade de linhas, altura dos componentes e posição do header.
+- Não usar um skeleton genérico de “KPI + tabela” em páginas de lista, detalhe, dashboard ou cards quando a estrutura final for diferente.
+- Trocar apenas o conteúdo; manter o header real (ou um skeleton de header idêntico) para evitar salto de layout.
+- KPIs usam `SkeletonStatCard`/`SkeletonStats` com os mesmos flags do `StatCard` (`withIcon`, `withSublabel`).
+- Tabelas usam `SkeletonTable` com o mesmo número de colunas, `minWidth` e footer do `DataTable`.
+- Páginas com múltiplas seções devem reproduzir a quantidade de blocos e o grid real.
+- Evitar spinner genérico em telas cujo conteúdo tem grid conhecido.
+- Validar loading e conteúdo carregado no navegador, comparando as alturas e a posição dos blocos.
 
 ## Comandos
 

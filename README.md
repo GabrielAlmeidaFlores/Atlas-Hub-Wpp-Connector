@@ -159,116 +159,37 @@ O histórico de mudanças fica em [`CHANGELOG.md`](./CHANGELOG.md).
 
 ```text
 .
-├── .env.local.example
 ├── .github/workflows/quality.yml
-├── admin/
-│   └── src/
 ├── amplify.yml
-├── CHANGELOG.md
-├── docs/
-│   ├── eslint-rules.md
-│   ├── implementation-plan/
-│   └── runbooks/
-├── esbuild-plugins/
-│   └── source-alias.cjs
-├── eslint-rules/
-│   └── index.mjs
-├── local/
-│   ├── docker-compose.yml
-│   ├── elasticmq.conf
-│   ├── create-infra.ts
-│   ├── reset.ts
-│   └── seed.ts
-├── plugins/
-│   └── tag-resources.cjs
-├── src/
-│   ├── functions/
-│   │   ├── admin-api-keys.ts
-│   │   ├── admin-connection.ts
-│   │   ├── admin-connection-qr.ts
-│   │   ├── admin-jobs.ts
-│   │   ├── admin-queue.ts
-│   │   ├── api-authorizer.ts
-│   │   ├── connection-qr.ts
-│   │   ├── connection-status.ts
-│   │   ├── health.ts
-│   │   ├── messages-create.ts
-│   │   └── messages-get.ts
-│   ├── worker/
-│   │   ├── config.ts
-│   │   ├── index.ts
-│   │   ├── pairing-local.ts
-│   │   ├── baileys/
-│   │   │   ├── auth-state.ts
-│   │   │   ├── connection.ts
-│   │   │   ├── human-behavior.ts
-│   │   │   ├── jid.ts
-│   │   │   └── unread-tracker.ts
-│   │   ├── queue/
-│   │   │   └── processor.ts
-│   │   └── state/
-│   │       ├── heartbeat.ts
-│   │       ├── pacing.ts
-│   │       └── worker-lock.ts
-│   └── shared/
-│       ├── api-keys/
-│       │   ├── crypto.ts
-│       │   ├── types.ts
-│       │   ├── errors.ts
-│       │   ├── validation.ts
-│       │   ├── repository.ts
-│       │   ├── service.ts
-│       │   ├── dynamo-repository.ts
-│       │   └── memory-repository.ts
-│       ├── audit/
-│       │   ├── types.ts
-│       │   ├── repository.ts
-│       │   ├── service.ts
-│       │   ├── dynamo-repository.ts
-│       │   └── memory-repository.ts
-│       ├── auth/
-│       │   └── local.ts
-│       ├── connection/
-│       │   ├── types.ts
-│       │   ├── connection-service.ts
-│       │   └── pairing-trigger.ts
-│       ├── core/
-│       │   ├── constants.ts
-│       │   ├── env.ts
-│       │   ├── logger.ts
-│       │   ├── privacy.ts
-│       │   └── types.ts
-│       ├── db/
-│       │   └── client.ts
-│       ├── http/
-│       │   ├── auth.ts
-│       │   ├── response.ts
-│       │   └── validators.ts
-│       ├── messages/
-│       │   ├── types.ts
-│       │   ├── schemas.ts
-│       │   ├── admin-schemas.ts
-│       │   ├── job-repository.ts
-│       │   ├── dynamo-job-repository.ts
-│       │   └── memory-job-repository.ts
-│       ├── qr/
-│       │   ├── access.ts
-│       │   └── render.ts
-│       ├── queue/
-│       │   ├── client.ts
-│       │   └── outbound-queue.ts
-│       └── state/
-│           ├── types.ts
-│           ├── state-repository.ts
-│           ├── dynamo-state-repository.ts
-│           └── memory-state-repository.ts
 ├── AGENTS.md
-├── eslint.config.mjs
-├── package.json
-├── serverless.yml
-├── tsconfig.json
-├── vitest.config.ts
-└── vitest.integration.config.ts
+├── CHANGELOG.md
+├── README.md
+├── docs/
+├── backend/
+│   ├── src/
+│   │   ├── functions/
+│   │   ├── shared/
+│   │   └── worker/
+│   ├── local/
+│   ├── plugins/
+│   ├── esbuild-plugins/
+│   ├── eslint-rules/
+│   ├── .env.local.example
+│   ├── eslint.config.mjs
+│   ├── package.json
+│   ├── serverless.yml
+│   ├── tsconfig.json
+│   ├── vitest.config.ts
+│   └── vitest.integration.config.ts
+└── frontend/
+    ├── src/
+    ├── public/
+    ├── package.json
+    ├── vite.config.ts
+    ├── tailwind.config.ts
+    ├── tsconfig.json
+    └── vitest.config.ts
+```
 ```
 
 ## Requisitos
@@ -282,9 +203,20 @@ O histórico de mudanças fica em [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## Instalação
 
+Backend:
+
 ```bash
+cd backend
 npm ci
 cp .env.local.example .env.local
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env.local
 ```
 
 ## Variáveis de ambiente
@@ -317,6 +249,7 @@ Nunca commitar `.env.local` ou secrets reais.
 Subir a infraestrutura local:
 
 ```bash
+cd backend
 npm run local:infra
 npm run local:tables
 npm run local:seed
@@ -325,12 +258,13 @@ npm run local:seed
 Subir a API:
 
 ```bash
+cd backend
 npm run dev
 ```
 
 A API local sobe em `http://localhost:3200`.
 
-## Painel admin
+## Painel admin (`frontend/`)
 
 O admin usa a mesma identidade visual e os mesmos componentes do frontend do Atlas Hub:
 
@@ -351,18 +285,20 @@ curl http://localhost:3200/dev/health
 Resetar tabelas e filas:
 
 ```bash
+cd backend
 npm run local:reset
 ```
 
 Derrubar containers:
 
 ```bash
+cd backend
 npm run local:down
 ```
 
 ## Scripts
 
-| Script                        | Descrição                               |
+| Backend (`cd backend`)        | Descrição                               |
 | ----------------------------- | --------------------------------------- |
 | `npm run dev`                 | Serverless Offline                      |
 | `npm run local:infra`         | Sobe DynamoDB Local e ElasticMQ         |
@@ -372,12 +308,8 @@ npm run local:down
 | `npm run local:reset`         | Remove e recria a infra local           |
 | `npm run pairing:dev`         | Pareamento local via Baileys            |
 | `npm run pairing:reset`       | Remove locks/QR do pareamento local     |
-| `npm run admin:dev`           | Painel admin em `localhost:5173`        |
-| `npm run admin:build`         | Build do admin                          |
-| `npm run admin:test`          | Testes do admin                         |
 | `npm run build` / `typecheck` | TypeScript estrito                      |
 | `npm run lint`                | ESLint com zero warnings                |
-| `npm run lint:fix`            | Correção automática                     |
 | `npm run format`              | Prettier                                |
 | `npm run format:check`        | Verificação de formatação               |
 | `npm test`                    | Testes Vitest                           |
@@ -386,6 +318,13 @@ npm run local:down
 | `npm run package:dev`         | Gera pacote do stage dev                |
 | `npm run deploy:dev`          | Deploy em dev                           |
 | `npm run deploy:prod`         | Deploy em produção                      |
+
+| Frontend (`cd frontend`)      | Descrição                               |
+| ----------------------------- | --------------------------------------- |
+| `npm run dev`                 | Painel admin em `localhost:5173`        |
+| `npm run build`               | Build do painel admin                   |
+| `npm run lint`                | ESLint com zero warnings                |
+| `npm test`                    | Testes Vitest                           |
 
 ## Qualidade
 
@@ -422,11 +361,11 @@ if (isActive) {
 }
 ```
 
-Exceções: `src/**/*.test.ts` e arquivos de configuração ficam liberados das regras de magic numbers, magic strings, condições nomeadas e funções inline. A regra de imports relativos vale para todo o código em `src/`. Detalhes em [`docs/eslint-rules.md`](./docs/eslint-rules.md).
+Exceções: `backend/src/**/*.test.ts` e arquivos de configuração ficam liberados das regras de magic numbers, magic strings, condições nomeadas e funções inline. A regra de imports relativos vale para todo o código em `backend/src/` e `frontend/src/`. Detalhes em [`docs/eslint-rules.md`](./docs/eslint-rules.md).
 
 ### Alias de importação
 
-Todo import dentro de `src/` deve usar o alias `@/`, que aponta para `src/`:
+Todo import dentro de `backend/src/` deve usar o alias `@/`, que aponta para `backend/src/`:
 
 ```ts
 import { SERVICE_NAME } from '@/shared/core/constants';
@@ -444,8 +383,8 @@ O alias é resolvido em três lugares:
 O deploy usa o profile AWS local `atlas-hub`:
 
 ```bash
-AWS_PROFILE=atlas-hub npm run deploy:dev
-AWS_PROFILE=atlas-hub npm run deploy:prod
+cd backend && AWS_PROFILE=atlas-hub npm run deploy:dev
+cd backend && AWS_PROFILE=atlas-hub npm run deploy:prod
 ```
 
 Antes do deploy de produção:

@@ -4,6 +4,8 @@ Documentação de planejamento do conector de WhatsApp do Atlas Hub e do painel 
 
 **Status atual:** Fase 1 (fundação local) implementada; Fases 2–9 pendentes.
 
+> Nota: os caminhos `src/...` e `admin/...` citados nos documentos históricos referem-se à estrutura anterior. A estrutura atual é `backend/` e `frontend/`.
+
 ## Objetivo
 
 Construir uma API e um painel administrativo para:

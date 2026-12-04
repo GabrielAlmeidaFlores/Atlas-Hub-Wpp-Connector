@@ -11,7 +11,7 @@ export default tseslint.config(
       'coverage/**',
       'dist/**',
       'node_modules/**',
-      'admin/**',
+      '../frontend/**',
       'plugins/**',
       'esbuild-plugins/**',
       'eslint-rules/**',

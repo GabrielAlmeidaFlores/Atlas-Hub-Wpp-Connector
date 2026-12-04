@@ -208,6 +208,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - teto de 120 segundos por envio;
   - atualização de presença `composing` durante todo o período.
 
+### Changed
+
+- Repositório reorganizado em `backend/` (API, Serverless, testes e infra local) e `frontend/` (painel admin), alinhado ao Atlas Hub V2.
+
 ### Fixed
 
 - TTL dos contadores de state agora é gravado como epoch absoluto, evitando que o contador de rodízio expire prematuramente no DynamoDB.

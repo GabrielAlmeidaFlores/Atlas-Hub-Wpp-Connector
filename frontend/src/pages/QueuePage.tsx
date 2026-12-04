@@ -72,8 +72,13 @@ export function QueuePage({ endpoint, title, description }: QueuePageProps): Rea
 
         {isLoading ? (
           <>
-            <SkeletonStats count={3} className="grid-cols-3" />
-            <SkeletonTable />
+            <SkeletonStats
+              count={3}
+              withIcon={false}
+              withSublabel={false}
+              className="grid-cols-3"
+            />
+            <SkeletonTable columns={COLUMNS.length} rows={5} minWidth={900} />
           </>
         ) : (
           <>

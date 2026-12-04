@@ -3,6 +3,11 @@
 coverage
 dist
 node_modules
-admin/dist
-admin/node_modules
+backend/.esbuild
+backend/.serverless
+backend/node_modules
+frontend/dist
+frontend/node_modules
 package-lock.json
+backend/package-lock.json
+frontend/package-lock.json

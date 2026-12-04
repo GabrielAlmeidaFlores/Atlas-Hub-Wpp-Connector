@@ -134,15 +134,30 @@ export function JobsPage(): ReactNode {
         {error.length > 0 ? <Alert>{error}</Alert> : null}
 
         {isLoading ? (
-          <div className="space-y-4">
+          <>
             {[0, 1, 2].map((item) => (
-              <Card key={item} className="space-y-3 p-5">
-                <Skeleton className="h-5 w-24" />
-                <Skeleton className="h-4 w-56 max-w-full" />
-                <Skeleton className="h-3 w-72 max-w-full" />
+              <Card key={item} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                      <Skeleton className="h-3 w-32" />
+                    </div>
+                    <Skeleton className="mt-3 h-4 w-3/4" />
+                    <div className="mt-2 flex flex-wrap gap-4">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="h-3 w-28" />
+                      <Skeleton className="h-3 w-40" />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Skeleton className="h-8 w-20" />
+                    <Skeleton className="h-8 w-24" />
+                  </div>
+                </div>
               </Card>
             ))}
-          </div>
+          </>
         ) : jobs.length === 0 ? (
           <EmptyState
             icon={ClipboardList}

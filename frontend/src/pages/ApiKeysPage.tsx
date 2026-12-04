@@ -11,7 +11,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
-import { SkeletonPage } from '@/components/ui/skeleton';
+import { SkeletonTable } from '@/components/ui/skeleton';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToastStore } from '@/stores/toast';
 import { formatDate, formatDateTime } from '@/lib/utils';
@@ -187,27 +187,39 @@ export function ApiKeysPage(): ReactNode {
     }
   };
 
+  const header = (
+    <PageHeader
+      title="API keys"
+      description="Chaves de integração entre o Atlas Hub e o conector de WhatsApp."
+      action={
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={isLoading}
+          onClick={() => {
+            setShowCreate(true);
+          }}
+        >
+          <Plus className="h-3.5 w-3.5" /> Nova API key
+        </Button>
+      }
+    />
+  );
+
   if (isLoading) {
-    return <SkeletonPage />;
+    return (
+      <>
+        {header}
+        <div className="page-content space-y-5">
+          <SkeletonTable columns={COLUMNS.length} rows={5} minWidth={960} />
+        </div>
+      </>
+    );
   }
 
   return (
     <>
-      <PageHeader
-        title="API keys"
-        description="Chaves de integração entre o Atlas Hub e o conector de WhatsApp."
-        action={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setShowCreate(true);
-            }}
-          >
-            <Plus className="h-3.5 w-3.5" /> Nova API key
-          </Button>
-        }
-      />
+      {header}
 
       <div className="page-content space-y-5">
         {error.length > 0 ? <Alert>{error}</Alert> : null}
