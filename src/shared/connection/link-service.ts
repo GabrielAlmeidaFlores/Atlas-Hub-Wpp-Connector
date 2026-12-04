@@ -25,6 +25,7 @@ import {
   MILLISECONDS_PER_SECOND,
   STATE_PK_CONNECT_LINK,
 } from '@/shared/core/constants';
+import { createLogger } from '@/shared/core/logger';
 import {
   ConnectLinkNotFoundError,
   ConnectLinkRateLimitError,
@@ -47,6 +48,8 @@ import type { StateRecord, StateRepository } from '@/shared/state/state-reposito
 
 const CONNECT_LINK_STATUS_VALUES: readonly string[] = CONNECT_LINK_STATUSES;
 const INVALID_LINK_RECORD = 'Registro de link inválido';
+const INVALID_LINK_SKIPPED = 'Link inválido ignorado';
+const log = createLogger('connectLink');
 const RESOLVED_KIND_VALID = 'VALID';
 const RESOLVED_KIND_INVALID = 'INVALID';
 const RESOLVED_KIND_EXPIRED = 'EXPIRED';
@@ -90,6 +93,14 @@ function readStatus(value: unknown): ConnectLinkStatus {
     throw new Error(INVALID_LINK_RECORD);
   }
   return value as ConnectLinkStatus;
+}
+
+function tryToLinkRecord(value: Readonly<Record<string, unknown>>): ConnectLinkRecord | null {
+  try {
+    return toLinkRecord(value);
+  } catch {
+    return null;
+  }
 }
 
 function toLinkRecord(value: Readonly<Record<string, unknown>>): ConnectLinkRecord {
@@ -240,7 +251,12 @@ export class ConnectLinkService {
     const records = await this.state.listByPk(STATE_PK_CONNECT_LINK, CONNECT_LINK_MAX_LIST);
     const summaries: ConnectLinkSummary[] = [];
     for (const record of records) {
-      const link = toLinkRecord(record.value);
+      const link = tryToLinkRecord(record.value);
+      const isInvalid = link === null;
+      if (isInvalid) {
+        log.warn(INVALID_LINK_SKIPPED, { linkId: record.sk });
+        continue;
+      }
       const status = effectiveStatus(link, input.now, input.connection);
       summaries.push(toSummary(link, status));
     }
@@ -346,7 +362,12 @@ export class ConnectLinkService {
     const records = await this.state.listByPk(STATE_PK_CONNECT_LINK, CONNECT_LINK_MAX_LIST);
     const revokedAt = new Date(now).toISOString();
     for (const record of records) {
-      const link = toLinkRecord(record.value);
+      const link = tryToLinkRecord(record.value);
+      const isInvalid = link === null;
+      if (isInvalid) {
+        log.warn(INVALID_LINK_SKIPPED, { linkId: record.sk });
+        continue;
+      }
       const isPending = link.status === CONNECT_LINK_STATUS_PENDING;
       const isNotPending = !isPending;
       if (isNotPending) {

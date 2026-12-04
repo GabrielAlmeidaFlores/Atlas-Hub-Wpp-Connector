@@ -4,6 +4,9 @@ import { MemoryStateRepository } from '@/shared/state/memory-state-repository';
 const PK = 'LOCK';
 const SK = 'worker';
 const OWNER = 'worker-1';
+const COUNTER_PK = 'COUNTER';
+const COUNTER_SK = 'counter';
+const COUNTER_TTL_SECONDS = 3_600;
 
 describe('MemoryStateRepository', () => {
   it('puts, gets and deletes a record', async () => {
@@ -89,5 +92,28 @@ describe('MemoryStateRepository', () => {
     const all = await repository.listByPk('CONNECT_LINK');
     expect(all).toHaveLength(3);
     expect(all.every((record) => record.pk === 'CONNECT_LINK')).toBe(true);
+  });
+});
+
+describe('MemoryStateRepository counters', () => {
+  it('stores an absolute TTL in the future', async () => {
+    const repository = new MemoryStateRepository();
+    const before = Math.floor(Date.now() / 1_000);
+    await repository.incrementCounter(COUNTER_PK, COUNTER_SK, COUNTER_TTL_SECONDS);
+    const record = await repository.get(COUNTER_PK, COUNTER_SK);
+    const ttl = record?.ttl ?? 0;
+    expect(ttl).toBeGreaterThanOrEqual(before + COUNTER_TTL_SECONDS);
+  });
+
+  it('releases only the expected counter value', async () => {
+    const repository = new MemoryStateRepository();
+    await repository.incrementCounter(COUNTER_PK, COUNTER_SK, COUNTER_TTL_SECONDS);
+    await repository.incrementCounter(COUNTER_PK, COUNTER_SK, COUNTER_TTL_SECONDS);
+
+    await repository.releaseCounter(COUNTER_PK, COUNTER_SK, 1);
+    expect((await repository.get(COUNTER_PK, COUNTER_SK))?.value['count']).toBe(2);
+
+    await repository.releaseCounter(COUNTER_PK, COUNTER_SK, 2);
+    expect((await repository.get(COUNTER_PK, COUNTER_SK))?.value['count']).toBe(1);
   });
 });

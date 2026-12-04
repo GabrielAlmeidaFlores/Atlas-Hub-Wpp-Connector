@@ -5,6 +5,9 @@ import type { ConnectionResponse, QueueResponse } from '@/lib/api/types';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton, SkeletonStats } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
+import { Alert } from '@/components/ui/alert';
+import { Card, CardHeader } from '@/components/ui/card';
+import { buttonStyles } from '@/components/ui/button';
 import {
   CheckCircle2,
   KeyRound,
@@ -28,6 +31,14 @@ const CONNECTION_ACCENT: Record<string, 'success' | 'warning' | 'danger' | 'neut
   PAIRING: 'warning',
   UNPAIRED: 'neutral',
   LOGGED_OUT: 'danger',
+};
+
+const CONNECTION_LABEL: Record<string, string> = {
+  CONNECTED: 'Conectado',
+  PAIRED: 'Conectado',
+  PAIRING: 'Pareando',
+  UNPAIRED: 'Desconectado',
+  LOGGED_OUT: 'Sessão encerrada',
 };
 
 export function DashboardPage(): ReactNode {
@@ -68,6 +79,7 @@ export function DashboardPage(): ReactNode {
 
   const connectionStatus = state.connection?.status ?? '—';
   const accent = CONNECTION_ACCENT[connectionStatus] ?? 'neutral';
+  const connectionLabel = CONNECTION_LABEL[connectionStatus] ?? connectionStatus;
 
   if (isLoading) {
     return (
@@ -80,12 +92,12 @@ export function DashboardPage(): ReactNode {
           <SkeletonStats className="grid-cols-2 lg:grid-cols-4" />
           <div className="grid gap-5 lg:grid-cols-3">
             {[0, 1, 2].map((item) => (
-              <section key={item} className="card space-y-3 p-6">
+              <Card key={item} className="space-y-3 p-6">
                 <Skeleton className="h-4 w-24" />
                 <Skeleton className="h-3 w-full" />
                 <Skeleton className="h-3 w-4/5" />
                 <Skeleton className="mt-3 h-9 w-full" />
-              </section>
+              </Card>
             ))}
           </div>
         </div>
@@ -101,16 +113,12 @@ export function DashboardPage(): ReactNode {
       />
 
       <div className="page-content space-y-5">
-        {error.length > 0 ? (
-          <div className="alert alert-error">
-            <p className="text-xs font-medium text-status-danger">{error}</p>
-          </div>
-        ) : null}
+        {error.length > 0 ? <Alert>{error}</Alert> : null}
 
         <div className="kpi-strip grid-cols-2 lg:grid-cols-4">
           <StatCard
             label="Conexão"
-            value={connectionStatus}
+            value={connectionLabel}
             icon={MessageCircle}
             accent={accent}
             sublabel={state.connection?.phone ?? 'Número não pareado'}
@@ -131,7 +139,7 @@ export function DashboardPage(): ReactNode {
           />
           <StatCard
             label="Conector"
-            value={state.connection?.status === 'CONNECTED' ? 'Online' : 'Standby'}
+            value={state.connection?.status === 'CONNECTED' ? 'Online' : 'Em espera'}
             icon={CheckCircle2}
             accent={state.connection?.status === 'CONNECTED' ? 'success' : 'neutral'}
             sublabel="Worker único"
@@ -139,52 +147,69 @@ export function DashboardPage(): ReactNode {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-3">
-          <section className="card p-6">
-            <div className="mb-4 flex items-center gap-2">
-              <QrCode className="h-4 w-4 text-navy" />
-              <h2 className="text-sm font-semibold text-foreground">Conexão</h2>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Gere um QR Code, acompanhe o pareamento e remova a sessão quando necessário.
-            </p>
-            <Link to="/connection" className="btn btn-outline btn-sm mt-5 w-full">
+          <Card className="p-6">
+            <CardHeader
+              title="Conexão"
+              icon={QrCode}
+              description="Gere um QR Code, acompanhe o pareamento e remova a sessão quando necessário."
+            />
+            <Link
+              to="/connection"
+              className={buttonStyles({
+                variant: 'outline',
+                size: 'sm',
+                fullWidth: true,
+                className: 'mt-5',
+              })}
+            >
               Gerenciar conexão
             </Link>
-          </section>
+          </Card>
 
-          <section className="card p-6">
-            <div className="mb-4 flex items-center gap-2">
-              <ListOrdered className="h-4 w-4 text-navy" />
-              <h2 className="text-sm font-semibold text-foreground">Operação</h2>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Inspecione a fila, a DLQ e os jobs com falha sem expor o conteúdo das mensagens.
-            </p>
+          <Card className="p-6">
+            <CardHeader
+              title="Operação"
+              icon={ListOrdered}
+              description="Inspecione a fila, a DLQ e os jobs com falha sem expor o conteúdo das mensagens."
+            />
             <div className="mt-5 grid grid-cols-2 gap-2">
-              <Link to="/queue" className="btn btn-outline btn-sm">
+              <Link to="/queue" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
                 Fila
               </Link>
-              <Link to="/dlq" className="btn btn-outline btn-sm">
+              <Link to="/dlq" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
                 DLQ
               </Link>
-              <Link to="/jobs" className="btn btn-outline btn-sm col-span-2">
+              <Link
+                to="/jobs"
+                className={buttonStyles({
+                  variant: 'outline',
+                  size: 'sm',
+                  className: 'col-span-2',
+                })}
+              >
                 Jobs
               </Link>
             </div>
-          </section>
+          </Card>
 
-          <section className="card p-6">
-            <div className="mb-4 flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-navy" />
-              <h2 className="text-sm font-semibold text-foreground">Integrações</h2>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Crie e revogue API keys para conectar o Atlas Hub ao fluxo de WhatsApp.
-            </p>
-            <Link to="/api-keys" className="btn btn-outline btn-sm mt-5 w-full">
+          <Card className="p-6">
+            <CardHeader
+              title="Integrações"
+              icon={KeyRound}
+              description="Crie e revogue API keys para conectar o Atlas Hub ao fluxo de WhatsApp."
+            />
+            <Link
+              to="/api-keys"
+              className={buttonStyles({
+                variant: 'outline',
+                size: 'sm',
+                fullWidth: true,
+                className: 'mt-5',
+              })}
+            >
               Gerenciar API keys
             </Link>
-          </section>
+          </Card>
         </div>
       </div>
     </>

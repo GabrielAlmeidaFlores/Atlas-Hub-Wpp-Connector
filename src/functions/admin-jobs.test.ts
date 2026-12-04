@@ -73,6 +73,38 @@ describe('adminJobs handler', () => {
     expect(body.items[0]?.['textPreview']).toBe('Olá');
   });
 
+  it('includes variant metadata in the job view', async () => {
+    const jobs = new MemoryJobRepository();
+    await jobs.createQueued({
+      messageId: '01JV',
+      apiKeyId: API_KEY_ID,
+      to: '+5511999999999',
+      text: 'Olá',
+      createdAt: '2026-12-02T18:00:00.000Z',
+      ttl: 2_592_000,
+      endpointId: 'endpoint-1',
+      variantId: 'variant-a',
+      strategy: 'weighted',
+    });
+    await jobs.markFailed('01JV', { code: 'X', message: 'erro' }, '2026-12-02T18:01:00.000Z');
+    const handler = createAdminJobsHandler({
+      jobs,
+      queue: { publish: vi.fn() } as unknown as OutboundQueue,
+      audit: new AuditService(new MemoryAuditRepository()),
+    });
+
+    const result = await handler(
+      buildEvent('/admin/jobs', 'GET', {
+        queryStringParameters: { status: 'FAILED', limit: '10' },
+      }),
+    );
+
+    const body = JSON.parse(result.body) as { items: Record<string, unknown>[] };
+    expect(body.items[0]?.['endpointId']).toBe('endpoint-1');
+    expect(body.items[0]?.['variantId']).toBe('variant-a');
+    expect(body.items[0]?.['strategy']).toBe('weighted');
+  });
+
   it('requeues a failed job with a new delivery attempt', async () => {
     const jobs = new MemoryJobRepository();
     await createJob(jobs, '01JB');

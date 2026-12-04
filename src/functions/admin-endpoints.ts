@@ -227,9 +227,11 @@ export function createAdminEndpointsHandler(
           const slug = slugFromEvent(event);
           const endpoint = await dependencies.endpoints.getBySlug(slug);
           const body = parseJsonBody(event.body, endpointTestSchema);
-          const result = dependencies.endpoints.map(
+          const now = body.now === undefined ? Date.now() : Date.parse(body.now);
+          const result = await dependencies.endpoints.map(
             endpoint,
-            sourceForTest(endpoint, body.payload, Date.now()),
+            sourceForTest(endpoint, body.payload, now),
+            { preview: true },
           );
           await audit(AUDIT_ACTION_ENDPOINT_TEST, slug);
           return ok(event, result);

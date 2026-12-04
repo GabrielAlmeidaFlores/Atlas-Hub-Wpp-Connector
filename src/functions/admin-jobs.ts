@@ -108,6 +108,12 @@ function toJobView(job: MessageJob): Record<string, unknown> {
   const textLength = text.length;
   const providerMessageId = job.providerMessageId;
   const hasProviderMessageId = providerMessageId !== undefined;
+  const endpointId = job.endpointId;
+  const hasEndpointId = endpointId !== undefined;
+  const variantId = job.variantId;
+  const hasVariantId = variantId !== undefined;
+  const strategy = job.strategy;
+  const hasStrategy = strategy !== undefined;
   return {
     messageId: job.messageId,
     status: job.status,
@@ -117,6 +123,9 @@ function toJobView(job: MessageJob): Record<string, unknown> {
     textPreview,
     textLength,
     ...(hasProviderMessageId ? { providerMessageId } : {}),
+    ...(hasEndpointId ? { endpointId } : {}),
+    ...(hasVariantId ? { variantId } : {}),
+    ...(hasStrategy ? { strategy } : {}),
   };
 }
 

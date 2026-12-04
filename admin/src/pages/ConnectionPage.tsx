@@ -29,16 +29,21 @@ import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { Alert } from '@/components/ui/alert';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader } from '@/components/ui/card';
+import { Field, Input } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToastStore } from '@/stores/toast';
 import { cn, formatDateTime } from '@/lib/utils';
 
-const LINK_STATUS_ACCENT: Record<ConnectLinkStatus, string> = {
-  PENDING: 'border-status-warning-border bg-status-warning-subtle text-status-warning',
-  USED: 'border-status-success-border bg-status-success-subtle text-status-success',
-  EXPIRED: 'border-border bg-muted text-muted-foreground',
-  REVOKED: 'border-status-danger-border bg-status-danger-subtle text-status-danger',
+const LINK_STATUS_TONE: Record<ConnectLinkStatus, BadgeTone> = {
+  PENDING: 'warning',
+  USED: 'success',
+  EXPIRED: 'neutral',
+  REVOKED: 'danger',
 };
 
 const LINK_STATUS_LABEL: Record<ConnectLinkStatus, string> = {
@@ -95,6 +100,7 @@ export function ConnectionPage(): ReactNode {
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [pairingTimedOut, setPairingTimedOut] = useState(false);
+  const [pairingError, setPairingError] = useState('');
   const [pairingAttempt, setPairingAttempt] = useState(0);
   const [pairingStartedAt, setPairingStartedAt] = useState<number | null>(null);
   const [links, setLinks] = useState<readonly ConnectLinkSummary[]>([]);
@@ -211,6 +217,7 @@ export function ConnectionPage(): ReactNode {
   const pair = async (): Promise<void> => {
     setIsBusy(true);
     setError('');
+    setPairingError('');
     setPairingTimedOut(false);
     setPairingAttempt((current) => current + 1);
     try {
@@ -219,6 +226,7 @@ export function ConnectionPage(): ReactNode {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Falha ao iniciar pareamento';
       setError(message);
+      setPairingError(message);
       addToast({ type: 'error', title: 'Erro ao iniciar pareamento', description: message });
     } finally {
       setIsBusy(false);
@@ -227,6 +235,7 @@ export function ConnectionPage(): ReactNode {
 
   const openQrModal = (): void => {
     setIsQrModalOpen(true);
+    setPairingError('');
     const canStart =
       connection?.status !== 'PAIRING' &&
       connection?.status !== 'PAIRED' &&
@@ -334,10 +343,10 @@ export function ConnectionPage(): ReactNode {
   const isConnected = status === 'PAIRED' || status === 'CONNECTED';
   const statusLabel = STATUS_LABEL[status] ?? status;
   const isQrLoading =
-    isBusy ||
-    (isQrModalOpen && !isConnected && qr.length === 0 && !pairingTimedOut) ||
-    (status === 'PAIRING' && qr.length === 0 && !pairingTimedOut);
-  const pendingLinks = links.filter((link) => link.status === 'PENDING');
+    pairingError.length === 0 &&
+    (isBusy ||
+      (isQrModalOpen && !isConnected && qr.length === 0 && !pairingTimedOut) ||
+      (status === 'PAIRING' && qr.length === 0 && !pairingTimedOut));
 
   return (
     <>
@@ -345,25 +354,21 @@ export function ConnectionPage(): ReactNode {
         title="Conexão"
         description="Pareamento, sessão do WhatsApp e links de conexão."
         action={
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             disabled={isLoading}
             onClick={() => {
               void refresh();
             }}
-            className="btn btn-outline btn-sm"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Atualizar
-          </button>
+          </Button>
         }
       />
 
       <div className="page-content space-y-5">
-        {error.length > 0 ? (
-          <div className="alert alert-error">
-            <p className="text-xs font-medium text-status-danger">{error}</p>
-          </div>
-        ) : null}
+        {error.length > 0 ? <Alert>{error}</Alert> : null}
 
         {isLoading ? (
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
@@ -373,8 +378,6 @@ export function ConnectionPage(): ReactNode {
         ) : (
           <>
             <section className="relative overflow-hidden rounded-[10px] bg-navy p-6 text-white shadow-navy-sm sm:p-8">
-              <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/5" />
-              <div className="pointer-events-none absolute -bottom-24 right-24 h-64 w-64 rounded-full bg-gold/10" />
               <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                 <div className="space-y-4">
                   <div className="flex items-center gap-3">
@@ -407,98 +410,71 @@ export function ConnectionPage(): ReactNode {
                         : `Última conexão ${formatDateTime(connection.lastConnectedAt)}`}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      className="btn btn-sm border-0 bg-white text-navy hover:bg-white/90"
-                      onClick={openQrModal}
-                    >
-                      <QrCode className="h-4 w-4" />{' '}
-                      {isConnected ? 'Gerenciar QR' : 'Conectar WhatsApp'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm border border-white/20 bg-white/5 text-white hover:bg-white/10"
-                      disabled={isBusy}
-                      onClick={() => {
-                        void remove();
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" /> Apagar conexão
-                    </button>
-                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3 lg:w-72">
-                  <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
-                    <p className="text-[10px] uppercase tracking-wider text-white/40">
-                      Links ativos
-                    </p>
-                    <p className="mt-1 text-2xl font-semibold">{pendingLinks.length}</p>
-                  </div>
-                  <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
-                    <p className="text-[10px] uppercase tracking-wider text-white/40">Expiração</p>
-                    <p className="mt-1 text-2xl font-semibold">{linkHours}h</p>
-                  </div>
+                <div className="flex flex-wrap gap-2 lg:ml-auto lg:justify-end">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="border-0 bg-white text-navy hover:bg-white/90"
+                    onClick={openQrModal}
+                  >
+                    <QrCode className="h-4 w-4" />{' '}
+                    {isConnected ? 'Gerenciar QR' : 'Conectar WhatsApp'}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="border border-white/20 bg-white/5 text-white hover:bg-white/10"
+                    disabled={isBusy}
+                    onClick={() => {
+                      void remove();
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" /> Apagar conexão
+                  </Button>
                 </div>
               </div>
             </section>
 
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-              <section className="card space-y-5 p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <Link2 className="h-4 w-4 text-navy" /> Links de conexão
-                    </h2>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Gere um link de uso único para outra pessoa conectar o WhatsApp.
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      'badge',
-                      isConnected
-                        ? 'border-status-success-border bg-status-success-subtle text-status-success'
-                        : 'border-border bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {isConnected ? 'Substitui a conexão atual' : 'Nova conexão'}
-                  </span>
-                </div>
+              <Card className="space-y-5 p-6">
+                <CardHeader
+                  title="Links de conexão"
+                  icon={Link2}
+                  description="Gere um link de uso único para outra pessoa conectar o WhatsApp."
+                  action={
+                    <Badge tone={isConnected ? 'success' : 'neutral'}>
+                      {isConnected ? 'Substitui a conexão atual' : 'Nova conexão'}
+                    </Badge>
+                  }
+                />
 
-                <div className="rounded-[8px] border border-status-warning-border bg-status-warning-subtle p-3 text-xs text-status-warning">
+                <Alert tone="warning">
                   {isConnected
                     ? 'A conexão atual está ativa. Ao usar este link, a pessoa substituirá o WhatsApp conectado.'
                     : 'O link substitui a conexão atual do conector. Envie apenas para uma pessoa de confiança.'}
-                </div>
+                </Alert>
 
                 <div className="flex flex-wrap items-end gap-3">
-                  <label className="form-group w-40">
-                    <span className="form-label">Validade (horas)</span>
-                    <input
-                      className="field"
+                  <Field label="Validade (horas)" htmlFor="link-hours" className="w-40">
+                    <Input
+                      id="link-hours"
                       type="number"
                       min={LINK_MIN_HOURS}
                       max={LINK_MAX_HOURS}
                       value={linkHours}
                       onChange={(event) => setLinkHours(event.target.value)}
                     />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={isLinkBusy}
-                    onClick={() => {
-                      void generateLink();
-                    }}
+                  </Field>
+                  <Button
+                    variant="primary"
+                    className="h-11 shrink-0"
+                    isLoading={isLinkBusy}
+                    onClick={() => void generateLink()}
                   >
-                    {isLinkBusy ? (
-                      <Spinner size="sm" className="border-white/30 border-t-white" />
-                    ) : (
-                      <Plus className="h-3.5 w-3.5" />
-                    )}
+                    <Plus className="h-3.5 w-3.5" />
                     {isLinkBusy ? 'Gerando link...' : 'Gerar link'}
-                  </button>
+                  </Button>
                 </div>
 
                 {links.length === 0 ? (
@@ -506,6 +482,8 @@ export function ConnectionPage(): ReactNode {
                     icon={Link2}
                     title="Nenhum link gerado"
                     description="Gere um link para enviar à pessoa que fará a conexão."
+                    size="sm"
+                    variant="plain"
                   />
                 ) : (
                   <ul className="space-y-3">
@@ -520,14 +498,10 @@ export function ConnectionPage(): ReactNode {
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0 space-y-1.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className={cn('badge', LINK_STATUS_ACCENT[link.status])}>
+                                <Badge tone={LINK_STATUS_TONE[link.status]}>
                                   {LINK_STATUS_LABEL[link.status]}
-                                </span>
-                                {link.allowReplace && (
-                                  <span className="badge border-navy-200 bg-navy-50 text-navy">
-                                    Substituição
-                                  </span>
-                                )}
+                                </Badge>
+                                {link.allowReplace && <Badge tone="navy">Substituição</Badge>}
                                 <span className="truncate font-mono text-[11px] text-muted-foreground">
                                   {link.linkId.slice(0, 12)}…
                                 </span>
@@ -539,31 +513,32 @@ export function ConnectionPage(): ReactNode {
                             </div>
                             <div className="flex items-center gap-2">
                               {canCopy ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline btn-sm"
+                                <Button
+                                  variant="outline"
+                                  size="sm"
                                   onClick={() => {
                                     void copyText(cachedUrl, 'Link copiado');
                                   }}
                                 >
                                   <Copy className="h-3.5 w-3.5" /> Copiar
-                                </button>
+                                </Button>
                               ) : (
                                 <span className="text-[10px] text-muted-foreground">
                                   Token visível só na criação
                                 </span>
                               )}
                               {link.status === 'PENDING' && (
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-sm text-status-danger"
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-status-danger"
                                   disabled={isLinkBusy}
                                   onClick={() => {
                                     void revokeLink(link.linkId);
                                   }}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" /> Revogar
-                                </button>
+                                </Button>
                               )}
                             </div>
                           </div>
@@ -576,13 +551,11 @@ export function ConnectionPage(): ReactNode {
                   Links gerados neste navegador podem ser copiados novamente. Em outro dispositivo,
                   apenas o token exibido na criação fica disponível.
                 </p>
-              </section>
+              </Card>
 
               <div className="space-y-5">
-                <section className="card p-6">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                    <KeyRound className="h-4 w-4 text-navy" /> Como funciona
-                  </h2>
+                <Card className="p-6">
+                  <CardHeader title="Como funciona" icon={KeyRound} />
                   <ol className="mt-4 space-y-4">
                     {[
                       'Gere o link com a validade desejada.',
@@ -598,12 +571,10 @@ export function ConnectionPage(): ReactNode {
                       </li>
                     ))}
                   </ol>
-                </section>
+                </Card>
 
-                <section className="card p-6">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                    <ShieldCheck className="h-4 w-4 text-navy" /> Segurança
-                  </h2>
+                <Card className="p-6">
+                  <CardHeader title="Segurança" icon={ShieldCheck} />
                   <ul className="mt-4 space-y-3 text-xs text-muted-foreground">
                     <li className="flex gap-2">
                       <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-success" />
@@ -618,7 +589,7 @@ export function ConnectionPage(): ReactNode {
                       Quem tiver o link pode substituir a conexão atual.
                     </li>
                   </ul>
-                </section>
+                </Card>
               </div>
             </div>
           </>
@@ -643,6 +614,14 @@ export function ConnectionPage(): ReactNode {
                   {connection?.phone ?? 'Número pareado'}
                 </p>
               </div>
+            </div>
+          ) : pairingError.length > 0 ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <AlertTriangle className="h-8 w-8 text-status-warning" />
+              <p className="text-sm font-semibold text-foreground">
+                Não foi possível iniciar o pareamento
+              </p>
+              <p className="text-xs text-muted-foreground">{pairingError}</p>
             </div>
           ) : isQrLoading ? (
             <div className="flex flex-col items-center gap-4 py-8 text-center">
@@ -679,29 +658,14 @@ export function ConnectionPage(): ReactNode {
           )}
 
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setIsQrModalOpen(false)}
-            >
+            <Button variant="secondary" size="sm" onClick={() => setIsQrModalOpen(false)}>
               Fechar
-            </button>
+            </Button>
             {!isConnected && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={isBusy}
-                onClick={() => {
-                  void pair();
-                }}
-              >
-                {isBusy ? (
-                  <Spinner size="sm" className="border-white/30 border-t-white" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                )}
+              <Button variant="primary" size="sm" isLoading={isBusy} onClick={() => void pair()}>
+                {!isBusy && <RefreshCw className="h-3.5 w-3.5" />}
                 {isBusy ? 'Gerando...' : 'Gerar novo QR'}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -723,29 +687,21 @@ export function ConnectionPage(): ReactNode {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-border bg-muted/30 p-3">
-            <input
-              className="field min-w-0 flex-1 font-mono text-xs"
-              readOnly
-              value={createdLinkUrl}
-            />
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
+            <Input className="min-w-0 flex-1 font-mono text-xs" readOnly value={createdLinkUrl} />
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => {
                 void copyText(createdLinkUrl, 'Link copiado');
               }}
             >
               <Copy className="h-3.5 w-3.5" /> Copiar
-            </button>
+            </Button>
           </div>
           <div className="flex justify-end">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setIsLinkModalOpen(false)}
-            >
+            <Button variant="secondary" size="sm" onClick={() => setIsLinkModalOpen(false)}>
               Concluir
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

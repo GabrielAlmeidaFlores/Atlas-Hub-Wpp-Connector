@@ -71,6 +71,11 @@ Construir uma API e um painel administrativo para:
 35. [`34-connection-links-rereview.md`](./34-connection-links-rereview.md) — re-revisão do plano de links de conexão.
 36. [`35-connection-links-impact-analysis.md`](./35-connection-links-impact-analysis.md) — análise de impacto dos links de conexão.
 37. [`36-connection-links-standards.md`](./36-connection-links-standards.md) — contrato de padrões para implementação.
+38. [`37-endpoint-message-variants-plan.md`](./37-endpoint-message-variants-plan.md) — plano de variantes de mensagem por endpoint.
+39. [`38-endpoint-message-variants-plan-review.md`](./38-endpoint-message-variants-plan-review.md) — revisão do plano de variantes de mensagem.
+40. [`39-endpoint-message-variants-rereview.md`](./39-endpoint-message-variants-rereview.md) — re-revisão do plano de variantes de mensagem.
+41. [`40-endpoint-message-variants-impact-analysis.md`](./40-endpoint-message-variants-impact-analysis.md) — análise de impacto das variantes de mensagem.
+42. [`41-endpoint-message-variants-standards.md`](./41-endpoint-message-variants-standards.md) — contrato de padrões para implementação.
 
 ## Princípios
 

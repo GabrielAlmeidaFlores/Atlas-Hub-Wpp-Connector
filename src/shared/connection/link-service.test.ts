@@ -171,6 +171,21 @@ describe('ConnectLinkService', () => {
     );
   });
 
+  it('skips malformed link records instead of failing the list', async () => {
+    const state = new MemoryStateRepository();
+    const service = new ConnectLinkService(state);
+    await state.put({ pk: 'CONNECT_LINK', sk: 'malformed', value: {} });
+
+    const created = await service.create({ expiresInHours: 24, actor: ACTOR }, NOW);
+    const links = await service.list({
+      now: NOW,
+      connection: snapshot(CONNECTION_STATUS_UNPAIRED),
+    });
+
+    expect(links).toHaveLength(1);
+    expect(links[0]?.linkId).toBe(created.linkId);
+  });
+
   it('enforces the rate limit', async () => {
     const service = setup();
     await service.consumeRateLimit('ip', 2, NOW);

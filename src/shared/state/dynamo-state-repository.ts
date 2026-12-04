@@ -7,6 +7,7 @@ import {
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import {
+  MILLISECONDS_PER_SECOND,
   STATE_ATTRIBUTE_CREATED_AT,
   STATE_ATTRIBUTE_EXPIRES_AT,
   STATE_ATTRIBUTE_OWNER_ID,
@@ -32,6 +33,9 @@ const COUNTER_ATTRIBUTE = 'count';
 const COUNTER_NAME = '#count';
 const TTL_NAME = '#ttl';
 const COUNTER_VALUE = ':one';
+const COUNTER_DECREMENT_VALUE = ':minusOne';
+const RELEASE_COUNTER_EXPRESSION = `ADD ${COUNTER_NAME} ${COUNTER_DECREMENT_VALUE}`;
+const RELEASE_COUNTER_CONDITION = `${COUNTER_NAME} = :expectedCount`;
 const TTL_VALUE = ':ttl';
 const INCREMENT_EXPRESSION = `SET ${TTL_NAME} = ${TTL_VALUE} ADD ${COUNTER_NAME} ${COUNTER_VALUE}`;
 const STATE_LIST_DEFAULT_LIMIT = 50;
@@ -196,6 +200,7 @@ export class DynamoStateRepository implements StateRepository {
   }
 
   async incrementCounter(pk: string, sk: string, ttlSeconds: number): Promise<number> {
+    const expiresAt = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + ttlSeconds;
     const result = await this.documentClient.send(
       new UpdateCommand({
         TableName: STATE_TABLE_NAME,
@@ -207,7 +212,7 @@ export class DynamoStateRepository implements StateRepository {
         },
         ExpressionAttributeValues: {
           [COUNTER_VALUE]: 1,
-          [TTL_VALUE]: ttlSeconds,
+          [TTL_VALUE]: expiresAt,
         },
         ReturnValues: 'ALL_NEW',
       }),
@@ -216,6 +221,30 @@ export class DynamoStateRepository implements StateRepository {
     const count = attributes?.[COUNTER_ATTRIBUTE];
     const isCountNumber = typeof count === TYPEOF_NUMBER;
     return isCountNumber ? Number(count) : 0;
+  }
+
+  async releaseCounter(pk: string, sk: string, expectedCount: number): Promise<void> {
+    try {
+      await this.documentClient.send(
+        new UpdateCommand({
+          TableName: STATE_TABLE_NAME,
+          Key: { [STATE_ATTRIBUTE_PK]: pk, [STATE_ATTRIBUTE_SK]: sk },
+          UpdateExpression: RELEASE_COUNTER_EXPRESSION,
+          ConditionExpression: RELEASE_COUNTER_CONDITION,
+          ExpressionAttributeNames: { [COUNTER_NAME]: COUNTER_ATTRIBUTE },
+          ExpressionAttributeValues: {
+            [COUNTER_DECREMENT_VALUE]: -1,
+            ':expectedCount': expectedCount,
+          },
+        }),
+      );
+    } catch (error) {
+      const isConditionalFailure = error instanceof ConditionalCheckFailedException;
+      if (isConditionalFailure) {
+        return;
+      }
+      throw error;
+    }
   }
 
   async releaseLock(pk: string, sk: string, ownerId: string): Promise<void> {

@@ -90,6 +90,35 @@ A API key só pode ler jobs criados por ela (`job.apiKeyId === tokenId`). Admin 
 }
 ```
 
+### `POST /hooks/{slug}`
+
+Endpoint dinâmico configurável no admin.
+
+O `mapping` aceita:
+
+- `text`: texto fixo (compatível com endpoints antigos), ou
+- `variants` + `selection`: variantes de mensagem e estratégia de escolha.
+
+Exemplo:
+
+```json
+{
+  "to": "body.card.fields.<whatsapp>.value",
+  "variants": [
+    { "variantId": "v1", "text": "Olá, {{body.card.title}}!", "weight": 70 },
+    { "variantId": "v2", "text": "Oi, {{body.card.title}}!", "weight": 30 }
+  ],
+  "selection": { "strategy": "weighted" }
+}
+```
+
+Estratégias: `fixed`, `random`, `weighted`, `time_window` e `round_robin`.
+
+- A variante é escolhida no enfileiramento.
+- O job guarda `variantId`, `strategy` e `endpointId`.
+- `time_window` usa janelas por variante e a variante de fallback quando nenhuma janela casa.
+- Endpoints com `text` continuam funcionando sem migração.
+
 ### `GET /connection/qr?token=...`
 
 Retorna HTML com QR Code e auto-refresh.

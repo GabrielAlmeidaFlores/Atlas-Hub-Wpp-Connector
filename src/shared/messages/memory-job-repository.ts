@@ -56,6 +56,12 @@ export class MemoryJobRepository implements JobRepository {
       throw new Error(JOB_ALREADY_EXISTS);
     }
 
+    const endpointId = input.endpointId;
+    const hasEndpointId = endpointId !== undefined;
+    const variantId = input.variantId;
+    const hasVariantId = variantId !== undefined;
+    const strategy = input.strategy;
+    const hasStrategy = strategy !== undefined;
     const job: MessageJob = {
       messageId: input.messageId,
       status: MESSAGE_STATUS_QUEUED,
@@ -67,6 +73,9 @@ export class MemoryJobRepository implements JobRepository {
       updatedAt: input.createdAt,
       ttl: input.ttl,
       ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+      ...(hasEndpointId ? { endpointId } : {}),
+      ...(hasVariantId ? { variantId } : {}),
+      ...(hasStrategy ? { strategy } : {}),
     };
     this.jobs.set(job.messageId, job);
     if (hasIdempotencyKey) {

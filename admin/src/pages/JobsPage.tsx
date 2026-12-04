@@ -7,7 +7,11 @@ import { Select } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToastStore } from '@/stores/toast';
-import { cn, formatDateTime } from '@/lib/utils';
+import { formatDateTime } from '@/lib/utils';
+import { Alert } from '@/components/ui/alert';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 const STATUS_OPTIONS = [
   { value: 'UNKNOWN', label: 'UNKNOWN' },
@@ -19,15 +23,15 @@ const STATUS_OPTIONS = [
   { value: 'FAILED', label: 'FAILED' },
 ];
 
-const STATUS_CLASS = {
-  SENT: 'border-status-success-border bg-status-success-subtle text-status-success',
-  FAILED: 'border-status-danger-border bg-status-danger-subtle text-status-danger',
-  RETRYING: 'border-status-warning-border bg-status-warning-subtle text-status-warning',
-  UNKNOWN: 'border-status-info-border bg-status-info-subtle text-status-info',
-  QUEUED: 'border-border bg-muted text-muted-foreground',
-  PROCESSING: 'border-status-info-border bg-status-info-subtle text-status-info',
-  SENDING: 'border-status-info-border bg-status-info-subtle text-status-info',
-} as const;
+const STATUS_TONE: Record<MessageStatus, BadgeTone> = {
+  SENT: 'success',
+  FAILED: 'danger',
+  RETRYING: 'warning',
+  UNKNOWN: 'info',
+  QUEUED: 'neutral',
+  PROCESSING: 'info',
+  SENDING: 'info',
+};
 
 export function JobsPage(): ReactNode {
   const addToast = useToastStore((state) => state.addToast);
@@ -112,35 +116,31 @@ export function JobsPage(): ReactNode {
               ariaLabel="Filtrar por status"
               className="h-9 w-[150px] py-1 text-xs"
             />
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               disabled={isLoading}
               onClick={() => {
                 void load();
               }}
-              className="btn btn-outline btn-sm"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Atualizar
-            </button>
+            </Button>
           </div>
         }
       />
 
       <div className="page-content space-y-4">
-        {error.length > 0 ? (
-          <div className="alert alert-error">
-            <p className="text-xs font-medium text-status-danger">{error}</p>
-          </div>
-        ) : null}
+        {error.length > 0 ? <Alert>{error}</Alert> : null}
 
         {isLoading ? (
           <div className="space-y-4">
             {[0, 1, 2].map((item) => (
-              <article key={item} className="card space-y-3 p-5">
+              <Card key={item} className="space-y-3 p-5">
                 <Skeleton className="h-5 w-24" />
                 <Skeleton className="h-4 w-56 max-w-full" />
                 <Skeleton className="h-3 w-72 max-w-full" />
-              </article>
+              </Card>
             ))}
           </div>
         ) : jobs.length === 0 ? (
@@ -148,19 +148,23 @@ export function JobsPage(): ReactNode {
             icon={ClipboardList}
             title="Nenhum job encontrado"
             description="Não há jobs com o status selecionado."
+            size="sm"
           />
         ) : (
           jobs.map((job) => (
-            <article key={job.messageId} className="card p-5">
+            <Card key={job.messageId} className="p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={cn('badge', STATUS_CLASS[job.status] ?? STATUS_CLASS.QUEUED)}>
-                      {job.status}
-                    </span>
+                    <Badge tone={STATUS_TONE[job.status] ?? 'neutral'}>{job.status}</Badge>
                     <span className="font-mono text-[11px] text-muted-foreground">
                       {job.messageId}
                     </span>
+                    {job.variantId !== undefined && (
+                      <Badge tone="navy">
+                        {job.strategy ?? 'variante'} · {job.variantId}
+                      </Badge>
+                    )}
                   </div>
                   <p className="mt-3 text-sm text-foreground">
                     {job.textPreview}
@@ -176,46 +180,46 @@ export function JobsPage(): ReactNode {
                 <div className="flex flex-wrap gap-2">
                   {job.status === 'UNKNOWN' ? (
                     <>
-                      <button
-                        type="button"
+                      <Button
+                        variant="success"
+                        size="sm"
                         onClick={() => {
                           void resolve(job.messageId, 'SENT');
                         }}
-                        className="btn btn-sm bg-status-success text-white hover:opacity-90"
                       >
                         Marcar SENT
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
                         onClick={() => {
                           void resolve(job.messageId, 'FAILED');
                         }}
-                        className="btn btn-danger btn-sm"
                       >
                         Marcar FAILED
-                      </button>
+                      </Button>
                     </>
                   ) : null}
                   {job.status === 'FAILED' || job.status === 'RETRYING' ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       onClick={() => {
                         void requeue(job.messageId);
                       }}
-                      className="btn btn-primary btn-sm"
                     >
                       <RotateCcw className="h-3.5 w-3.5" /> Reenfileirar
-                    </button>
+                    </Button>
                   ) : null}
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => {
                       void reveal(job.messageId);
                     }}
-                    className="btn btn-outline btn-sm"
                   >
                     <Eye className="h-3.5 w-3.5" /> Revelar
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -224,7 +228,7 @@ export function JobsPage(): ReactNode {
                   {revealed[job.messageId]}
                 </pre>
               ) : null}
-            </article>
+            </Card>
           ))
         )}
       </div>

@@ -2,19 +2,44 @@ import {
   ENDPOINT_INVALID_PHONE,
   ENDPOINT_TEMPLATE_MISSING,
   ENDPOINT_TEXT_MAX_LENGTH,
+  ENDPOINT_TEXT_MISSING,
   TYPEOF_STRING,
 } from '@/shared/core/constants';
 import { conditionsMatch } from '@/shared/endpoints/conditions';
 import { normalizePhone } from '@/shared/endpoints/phone';
 import { readPath } from '@/shared/endpoints/path';
 import { renderTemplate } from '@/shared/endpoints/template';
+import {
+  EndpointVariantSelectionError,
+  selectEndpointVariant,
+} from '@/shared/endpoints/variant-selection';
 import type {
   EndpointMappingResult,
   EndpointRecord,
   EndpointSource,
+  EndpointVariantReservation,
 } from '@/shared/endpoints/types';
+import type { StateRepository } from '@/shared/state/state-repository';
 
 const TEXT_TOO_LONG = 'TEXT_TOO_LONG';
+
+export interface EndpointMappingDependencies {
+  readonly state: StateRepository;
+  readonly randomInt?: (min: number, max: number) => number;
+  readonly preview?: boolean;
+}
+
+async function releaseReservation(
+  dependencies: EndpointMappingDependencies,
+  reservation: EndpointVariantReservation | undefined,
+): Promise<void> {
+  const hasReservation = reservation !== undefined;
+  const isReservationMissing = !hasReservation;
+  if (isReservationMissing) {
+    return;
+  }
+  await dependencies.state.releaseCounter(reservation.pk, reservation.sk, reservation.count);
+}
 
 function scalarText(value: unknown): string | undefined {
   const isString = typeof value === TYPEOF_STRING;
@@ -30,10 +55,11 @@ function missingTemplateError(path: string): string {
   return `${ENDPOINT_TEMPLATE_MISSING}:${path}`;
 }
 
-export function mapEndpointPayload(
+export async function mapEndpointPayload(
   endpoint: EndpointRecord,
   source: EndpointSource,
-): EndpointMappingResult {
+  dependencies: EndpointMappingDependencies,
+): Promise<EndpointMappingResult> {
   const matched = conditionsMatch(endpoint.conditions, source);
   const isNotMatched = !matched;
   if (isNotMatched) {
@@ -55,9 +81,38 @@ export function mapEndpointPayload(
   if (isInvalidPhone) {
     return { matched: true, errors: [ENDPOINT_INVALID_PHONE] };
   }
-  const rendered = renderTemplate(endpoint.mapping.text, source);
+  let selected: Awaited<ReturnType<typeof selectEndpointVariant>>;
+  try {
+    selected = await selectEndpointVariant(
+      endpoint.mapping,
+      endpoint.endpointId,
+      source.now,
+      dependencies,
+    );
+  } catch (error) {
+    const isSelectionError = error instanceof EndpointVariantSelectionError;
+    if (isSelectionError) {
+      return { matched: true, errors: [error.code] };
+    }
+    throw error;
+  }
+  const textTemplate = selected.variant?.text ?? endpoint.mapping.text;
+  const hasText = textTemplate !== undefined;
+  const isTextMissing = !hasText;
+  if (isTextMissing) {
+    await releaseReservation(dependencies, selected.reservation);
+    return { matched: true, errors: [ENDPOINT_TEXT_MISSING] };
+  }
+  let rendered: ReturnType<typeof renderTemplate>;
+  try {
+    rendered = renderTemplate(textTemplate, source);
+  } catch (error) {
+    await releaseReservation(dependencies, selected.reservation);
+    throw error;
+  }
   const hasMissingValues = rendered.missing.length > 0;
   if (hasMissingValues) {
+    await releaseReservation(dependencies, selected.reservation);
     return {
       matched: true,
       errors: rendered.missing.map(missingTemplateError),
@@ -65,16 +120,24 @@ export function mapEndpointPayload(
   }
   const isTextTooLong = rendered.text.length > ENDPOINT_TEXT_MAX_LENGTH;
   if (isTextTooLong) {
+    await releaseReservation(dependencies, selected.reservation);
     return { matched: true, errors: [TEXT_TOO_LONG] };
   }
   const idempotencyPath = endpoint.mapping.idempotencyKey;
   const idempotencyValue =
     idempotencyPath === undefined ? undefined : scalarText(readPath(source, idempotencyPath));
   const hasIdempotency = idempotencyValue !== undefined;
+  const variantId = selected.variant?.variantId;
+  const hasVariantId = variantId !== undefined;
+  const reservation = selected.reservation;
+  const hasReservation = reservation !== undefined;
   return {
     matched: true,
     to: phone,
     text: rendered.text,
+    strategy: selected.strategy,
+    ...(hasVariantId ? { variantId } : {}),
+    ...(hasReservation ? { reservation } : {}),
     ...(hasIdempotency ? { idempotencyKey: idempotencyValue } : {}),
     errors: [],
   };

@@ -2,6 +2,10 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { AuthShell } from '@/components/AuthShell';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Field, Input } from '@/components/ui/field';
+import { IconButton } from '@/components/ui/icon-button';
 import { NewPasswordRequiredError } from '@/lib/auth/errors';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { AUTH_MODE } from '@/lib/env';
@@ -74,19 +78,14 @@ export function LoginPage(): ReactNode {
             void handleNewPassword(event);
           }}
         >
-          <div className="alert alert-info">
-            <p className="text-xs leading-relaxed text-status-info">
-              Use no mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo.
-            </p>
-          </div>
+          <Alert tone="info">
+            Use no mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo.
+          </Alert>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="new-password">
-              Nova senha
-            </label>
+          <Field label="Nova senha" htmlFor="new-password" required>
             <div className="relative">
               <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <Input
                 id="new-password"
                 type={showNewPassword ? 'text' : 'password'}
                 value={newPassword}
@@ -96,37 +95,27 @@ export function LoginPage(): ReactNode {
                 required
                 minLength={12}
                 autoComplete="new-password"
-                className="field px-10"
+                className="px-10"
                 placeholder="Nova senha"
               />
-              <button
-                type="button"
+              <IconButton
+                label={showNewPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2"
                 onClick={() => {
                   setShowNewPassword((current) => !current);
                 }}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={showNewPassword ? 'Ocultar senha' : 'Mostrar senha'}
               >
                 {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+              </IconButton>
             </div>
-          </div>
+          </Field>
 
-          {error.length > 0 ? (
-            <div className="alert alert-error">
-              <p className="text-xs font-medium text-status-danger">{error}</p>
-            </div>
-          ) : null}
+          {error.length > 0 ? <Alert>{error}</Alert> : null}
 
-          <button type="submit" disabled={isSubmitting} className="btn btn-navy w-full">
-            {isSubmitting ? (
-              <span className="h-4 w-4 animate-spin border-2 border-white/30 border-t-white" />
-            ) : (
-              <>
-                <ArrowRight className="h-4 w-4" /> Definir senha e entrar
-              </>
-            )}
-          </button>
+          <Button type="submit" variant="navy" fullWidth isLoading={isSubmitting}>
+            {!isSubmitting && <ArrowRight className="h-4 w-4" />}
+            {isSubmitting ? 'Definindo...' : 'Definir senha e entrar'}
+          </Button>
         </form>
       ) : (
         <form
@@ -136,20 +125,15 @@ export function LoginPage(): ReactNode {
           }}
         >
           {IS_LOCAL ? (
-            <div className="alert alert-info">
-              <p className="text-xs leading-relaxed text-status-info">
-                Modo local: o token administrativo será usado automaticamente.
-              </p>
-            </div>
+            <Alert tone="info">
+              Modo local: o token administrativo será usado automaticamente.
+            </Alert>
           ) : (
             <>
-              <div className="form-group">
-                <label className="form-label" htmlFor="login-email">
-                  E-mail
-                </label>
+              <Field label="E-mail" htmlFor="login-email" required>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <input
+                  <Input
                     id="login-email"
                     type="email"
                     value={email}
@@ -158,19 +142,16 @@ export function LoginPage(): ReactNode {
                     }}
                     required
                     autoComplete="email"
-                    className="field pl-10"
+                    className="pl-10"
                     placeholder="seu@email.com.br"
                   />
                 </div>
-              </div>
+              </Field>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="login-password">
-                  Senha
-                </label>
+              <Field label="Senha" htmlFor="login-password" required>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <input
+                  <Input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
@@ -179,39 +160,29 @@ export function LoginPage(): ReactNode {
                     }}
                     required
                     autoComplete="current-password"
-                    className="field px-10"
+                    className="px-10"
                     placeholder="Sua senha"
                   />
-                  <button
-                    type="button"
+                  <IconButton
+                    label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2"
                     onClick={() => {
                       setShowPassword((current) => !current);
                     }}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+                  </IconButton>
                 </div>
-              </div>
+              </Field>
             </>
           )}
 
-          {error.length > 0 ? (
-            <div className="alert alert-error">
-              <p className="text-xs font-medium text-status-danger">{error}</p>
-            </div>
-          ) : null}
+          {error.length > 0 ? <Alert>{error}</Alert> : null}
 
-          <button type="submit" disabled={isSubmitting} className="btn btn-navy w-full">
-            {isSubmitting ? (
-              <span className="h-4 w-4 animate-spin border-2 border-white/30 border-t-white" />
-            ) : (
-              <>
-                <ArrowRight className="h-4 w-4" /> Entrar no painel
-              </>
-            )}
-          </button>
+          <Button type="submit" variant="navy" fullWidth isLoading={isSubmitting}>
+            {!isSubmitting && <ArrowRight className="h-4 w-4" />}
+            {isSubmitting ? 'Entrando...' : 'Entrar no painel'}
+          </Button>
         </form>
       )}
     </AuthShell>

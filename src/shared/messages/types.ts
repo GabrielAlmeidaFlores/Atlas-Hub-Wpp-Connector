@@ -9,6 +9,9 @@ export interface MessageJob {
   readonly apiKeyId: string;
   readonly text?: string | undefined;
   readonly idempotencyKey?: string | undefined;
+  readonly endpointId?: string | undefined;
+  readonly variantId?: string | undefined;
+  readonly strategy?: string | undefined;
   readonly attempts: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -27,6 +30,9 @@ export interface CreateQueuedJobInput {
   readonly createdAt: string;
   readonly ttl: number;
   readonly idempotencyKey?: string;
+  readonly endpointId?: string;
+  readonly variantId?: string;
+  readonly strategy?: string;
 }
 
 export interface JobError {

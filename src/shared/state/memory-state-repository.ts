@@ -1,4 +1,4 @@
-import { KEY_SEPARATOR } from '@/shared/core/constants';
+import { KEY_SEPARATOR, MILLISECONDS_PER_SECOND } from '@/shared/core/constants';
 import type { StateRepository } from '@/shared/state/state-repository';
 import type { AcquireLockInput, StateRecord } from '@/shared/state/types';
 
@@ -80,13 +80,45 @@ export class MemoryStateRepository implements StateRepository {
     const current = this.records.get(key);
     const currentCount = current?.value['count'];
     const count = (typeof currentCount === 'number' ? currentCount : 0) + 1;
+    const expiresAt = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + ttlSeconds;
     this.records.set(key, {
       pk,
       sk,
       value: { count },
-      ttl: ttlSeconds,
+      ttl: expiresAt,
     });
     return Promise.resolve(count);
+  }
+
+  releaseCounter(pk: string, sk: string, expectedCount: number): Promise<void> {
+    const key = mapKey(pk, sk);
+    const current = this.records.get(key);
+    const isMissing = current === undefined;
+    if (isMissing) {
+      return Promise.resolve();
+    }
+    const currentCount = current.value['count'];
+    const isNumber = typeof currentCount === 'number';
+    const isNotNumber = !isNumber;
+    if (isNotNumber) {
+      return Promise.resolve();
+    }
+    const isExpected = currentCount === expectedCount;
+    const isNotExpected = !isExpected;
+    if (isNotExpected) {
+      return Promise.resolve();
+    }
+    const nextCount = currentCount - 1;
+    const isZero = nextCount <= 0;
+    if (isZero) {
+      this.records.delete(key);
+      return Promise.resolve();
+    }
+    this.records.set(key, {
+      ...current,
+      value: { ...current.value, count: nextCount },
+    });
+    return Promise.resolve();
   }
 
   releaseLock(pk: string, sk: string, ownerId: string): Promise<void> {

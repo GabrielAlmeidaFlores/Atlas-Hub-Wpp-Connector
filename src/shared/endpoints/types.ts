@@ -1,6 +1,7 @@
-import type { ENDPOINT_OPERATORS } from '@/shared/core/constants';
+import type { ENDPOINT_OPERATORS, ENDPOINT_SELECTION_STRATEGIES } from '@/shared/core/constants';
 
 export type EndpointOperator = (typeof ENDPOINT_OPERATORS)[number];
+export type EndpointSelectionStrategy = (typeof ENDPOINT_SELECTION_STRATEGIES)[number];
 
 export interface EndpointCondition {
   readonly path: string;
@@ -8,9 +9,31 @@ export interface EndpointCondition {
   readonly value?: string | number | boolean | undefined;
 }
 
+export interface EndpointVariantSchedule {
+  readonly days: readonly number[];
+  readonly start: string;
+  readonly end: string;
+}
+
+export interface EndpointVariant {
+  readonly variantId: string;
+  readonly text: string;
+  readonly weight?: number | undefined;
+  readonly enabled?: boolean | undefined;
+  readonly schedule?: EndpointVariantSchedule | undefined;
+}
+
+export interface EndpointSelection {
+  readonly strategy: EndpointSelectionStrategy;
+  readonly timezone?: string | undefined;
+  readonly fallbackVariantId?: string | undefined;
+}
+
 export interface EndpointMapping {
   readonly to: string;
-  readonly text: string;
+  readonly text?: string | undefined;
+  readonly variants?: readonly EndpointVariant[] | undefined;
+  readonly selection?: EndpointSelection | undefined;
   readonly idempotencyKey?: string | undefined;
 }
 
@@ -96,11 +119,20 @@ export interface EndpointSource {
   readonly now: string;
 }
 
+export interface EndpointVariantReservation {
+  readonly pk: string;
+  readonly sk: string;
+  readonly count: number;
+}
+
 export interface EndpointMappingResult {
   readonly matched: boolean;
   readonly to?: string;
   readonly text?: string;
   readonly idempotencyKey?: string;
+  readonly variantId?: string;
+  readonly strategy?: EndpointSelectionStrategy;
+  readonly reservation?: EndpointVariantReservation;
   readonly errors: readonly string[];
 }
 

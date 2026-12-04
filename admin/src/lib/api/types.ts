@@ -72,6 +72,9 @@ export interface JobView {
   readonly textPreview: string;
   readonly textLength: number;
   readonly providerMessageId?: string;
+  readonly endpointId?: string;
+  readonly variantId?: string;
+  readonly strategy?: string;
 }
 
 export interface JobsResponse {
@@ -105,9 +108,34 @@ export interface EndpointCondition {
   readonly value?: string | number | boolean;
 }
 
+export type EndpointSelectionStrategy =
+  'fixed' | 'random' | 'weighted' | 'time_window' | 'round_robin';
+
+export interface EndpointVariantSchedule {
+  readonly days: readonly number[];
+  readonly start: string;
+  readonly end: string;
+}
+
+export interface EndpointVariant {
+  readonly variantId: string;
+  readonly text: string;
+  readonly weight?: number;
+  readonly enabled?: boolean;
+  readonly schedule?: EndpointVariantSchedule;
+}
+
+export interface EndpointSelection {
+  readonly strategy: EndpointSelectionStrategy;
+  readonly timezone?: string;
+  readonly fallbackVariantId?: string;
+}
+
 export interface EndpointMapping {
   readonly to: string;
-  readonly text: string;
+  readonly text?: string;
+  readonly variants?: readonly EndpointVariant[];
+  readonly selection?: EndpointSelection;
   readonly idempotencyKey?: string;
 }
 
@@ -161,5 +189,7 @@ export interface EndpointTestResponse {
   readonly to?: string;
   readonly text?: string;
   readonly idempotencyKey?: string;
+  readonly variantId?: string;
+  readonly strategy?: EndpointSelectionStrategy;
   readonly errors: readonly string[];
 }

@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { IconButton } from '@/components/ui/icon-button';
 
 interface ModalProps {
   readonly open: boolean;
@@ -44,12 +45,10 @@ export function Modal({
                   </Dialog.Description>
                 )}
               </div>
-              <Dialog.Close
-                type="button"
-                className="rounded-[8px] border border-border p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                aria-label="Fechar"
-              >
-                <X className="h-4 w-4" />
+              <Dialog.Close asChild>
+                <IconButton label="Fechar" variant="outline">
+                  <X className="h-4 w-4" />
+                </IconButton>
               </Dialog.Close>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">{children}</div>

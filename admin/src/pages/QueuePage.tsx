@@ -6,6 +6,8 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { DataTable } from '@/components/ui/data-table';
 import { SkeletonStats, SkeletonTable } from '@/components/ui/skeleton';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/utils';
 
 interface QueuePageProps {
@@ -52,25 +54,21 @@ export function QueuePage({ endpoint, title, description }: QueuePageProps): Rea
         title={title}
         description={description}
         action={
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             disabled={isLoading}
             onClick={() => {
               void load();
             }}
-            className="btn btn-outline btn-sm"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Atualizar
-          </button>
+          </Button>
         }
       />
 
       <div className="page-content space-y-5">
-        {error.length > 0 ? (
-          <div className="alert alert-error">
-            <p className="text-xs font-medium text-status-danger">{error}</p>
-          </div>
-        ) : null}
+        {error.length > 0 ? <Alert>{error}</Alert> : null}
 
         {isLoading ? (
           <>

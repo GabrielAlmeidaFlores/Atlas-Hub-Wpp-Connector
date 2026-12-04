@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/components/shared/logo';
 import { Tooltip } from '@/components/ui/tooltip';
+import { IconButton } from '@/components/ui/icon-button';
+import { NavButton } from '@/components/ui/nav-button';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { cn } from '@/lib/utils';
 
@@ -52,14 +54,9 @@ function Sidebar({ onClose }: { readonly onClose?: () => void }): ReactNode {
       <div className="flex h-[4.25rem] items-center justify-between border-b border-sidebar-border px-5">
         <Logo size="lg" />
         {onClose !== undefined ? (
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-[8px] border border-border p-1.5 text-muted-foreground hover:bg-muted lg:hidden"
-            aria-label="Fechar menu"
-          >
+          <IconButton label="Fechar menu" variant="outline" className="lg:hidden" onClick={onClose}>
             <X className="h-4 w-4" />
-          </button>
+          </IconButton>
         ) : null}
       </div>
 
@@ -96,16 +93,15 @@ function Sidebar({ onClose }: { readonly onClose?: () => void }): ReactNode {
             <p className="text-[10px] font-medium text-muted-foreground">Administrador</p>
           </div>
         </div>
-        <button
-          type="button"
+        <NavButton
+          tone="danger"
+          icon={<LogOut className="h-4 w-4" />}
           onClick={() => {
             void handleLogout();
           }}
-          className="nav-item w-full text-destructive hover:bg-status-danger-subtle hover:text-destructive"
         >
-          <LogOut className="h-4 w-4" />
           Sair
-        </button>
+        </NavButton>
       </div>
     </div>
   );
@@ -143,16 +139,16 @@ export function Layout(): ReactNode {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="shrink-0 border-b border-border bg-card/95 backdrop-blur-sm">
           <div className="page-rail flex h-14 items-center gap-3">
-            <button
-              type="button"
+            <IconButton
+              label="Abrir menu"
+              variant="outline"
+              className="min-[1000px]:hidden"
               onClick={() => {
                 setMobileOpen(true);
               }}
-              className="rounded-[8px] border border-border p-1.5 text-muted-foreground hover:bg-muted min-[1000px]:hidden"
-              aria-label="Abrir menu"
             >
               <Menu className="h-4 w-4" />
-            </button>
+            </IconButton>
             <div className="flex items-center gap-2 text-xs">
               <span className="font-medium uppercase tracking-widest text-muted-foreground">
                 Admin

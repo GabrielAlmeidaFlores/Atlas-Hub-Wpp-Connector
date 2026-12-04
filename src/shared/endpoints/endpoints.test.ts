@@ -89,8 +89,9 @@ describe('dynamic endpoints domain', () => {
     ).toBe(false);
   });
 
-  it('maps the Atlas Hub payload to a WhatsApp message', () => {
-    const result = mapEndpointPayload(endpoint(), source());
+  it('maps the Atlas Hub payload to a WhatsApp message', async () => {
+    const state = new MemoryStateRepository();
+    const result = await mapEndpointPayload(endpoint(), source(), { state });
     expect(result.matched).toBe(true);
     expect(result.to).toBe('+5515997582881');
     expect(result.text).toBe('Olá, Renato!');

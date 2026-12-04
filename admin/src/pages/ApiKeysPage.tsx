@@ -7,10 +7,14 @@ import { DataTable } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Modal } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
+import { Alert } from '@/components/ui/alert';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Field, Input } from '@/components/ui/field';
 import { SkeletonPage } from '@/components/ui/skeleton';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToastStore } from '@/stores/toast';
-import { cn, formatDate, formatDateTime } from '@/lib/utils';
+import { formatDate, formatDateTime } from '@/lib/utils';
 
 const COLUMNS = [
   { label: 'Nome' },
@@ -43,17 +47,17 @@ function permissionLabel(permission: Permission): string {
   return isWrite ? 'Leitura e escrita' : 'Leitura';
 }
 
-function tokenStatus(item: ApiKeySummary): { readonly label: string; readonly className: string } {
+function tokenStatus(item: ApiKeySummary): { readonly label: string; readonly tone: BadgeTone } {
   const isRevoked = item.revokedAt !== undefined;
   if (isRevoked) {
-    return { label: 'Revogada', className: 'text-muted-foreground' };
+    return { label: 'Revogada', tone: 'neutral' };
   }
   const hasExpiry = item.expiresAt !== undefined;
   const isExpired = hasExpiry && Date.parse(item.expiresAt ?? '') <= Date.now();
   if (isExpired) {
-    return { label: 'Expirada', className: 'text-status-warning' };
+    return { label: 'Expirada', tone: 'warning' };
   }
-  return { label: 'Ativa', className: 'text-status-success' };
+  return { label: 'Ativa', tone: 'success' };
 }
 
 export function ApiKeysPage(): ReactNode {
@@ -193,24 +197,20 @@ export function ApiKeysPage(): ReactNode {
         title="API keys"
         description="Chaves de integração entre o Atlas Hub e o conector de WhatsApp."
         action={
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => {
               setShowCreate(true);
             }}
           >
             <Plus className="h-3.5 w-3.5" /> Nova API key
-          </button>
+          </Button>
         }
       />
 
       <div className="page-content space-y-5">
-        {error.length > 0 ? (
-          <div className="alert alert-error">
-            <p className="text-xs font-medium text-status-danger">{error}</p>
-          </div>
-        ) : null}
+        {error.length > 0 ? <Alert>{error}</Alert> : null}
 
         {error.length > 0 ? null : items.length === 0 ? (
           <EmptyState
@@ -218,15 +218,15 @@ export function ApiKeysPage(): ReactNode {
             title="Nenhuma API key criada"
             description="Crie uma chave para liberar o acesso programático ao conector."
             action={
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => {
                   setShowCreate(true);
                 }}
               >
                 <Plus className="h-3.5 w-3.5" /> Criar API key
-              </button>
+              </Button>
             }
           />
         ) : (
@@ -244,18 +244,21 @@ export function ApiKeysPage(): ReactNode {
                   <td className="text-muted-foreground">
                     {item.lastUsedAt === undefined ? 'Nunca' : formatDateTime(item.lastUsedAt)}
                   </td>
-                  <td className={cn('font-medium', status.className)}>{status.label}</td>
+                  <td>
+                    <Badge tone={status.tone}>{status.label}</Badge>
+                  </td>
                   <td className="text-right">
                     {item.revokedAt === undefined ? (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-status-danger"
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-status-danger"
                         onClick={() => {
                           void handleRevoke(item);
                         }}
                       >
                         <Trash2 className="h-3.5 w-3.5" /> Revogar
-                      </button>
+                      </Button>
                     ) : null}
                   </td>
                 </tr>
@@ -282,9 +285,9 @@ export function ApiKeysPage(): ReactNode {
       >
         {createdToken !== null ? (
           <div className="space-y-5">
-            <div className="rounded-[8px] border border-status-warning-border bg-status-warning-subtle p-3.5 text-xs leading-relaxed text-status-warning">
+            <Alert tone="warning">
               Guarde esta chave em um local seguro. Ela não poderá ser exibida novamente.
-            </div>
+            </Alert>
             <div className="space-y-3 rounded-[8px] border border-border bg-muted/20 p-4">
               <div className="grid gap-1 text-sm sm:grid-cols-[110px_minmax(0,1fr)]">
                 <span className="text-muted-foreground">Nome</span>
@@ -297,21 +300,22 @@ export function ApiKeysPage(): ReactNode {
               <p className="break-all rounded-[6px] border border-border bg-card px-3 py-2 font-mono text-xs font-semibold text-foreground">
                 {createdToken.token}
               </p>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm w-full"
+              <Button
+                variant="outline"
+                size="sm"
+                fullWidth
                 onClick={() => {
                   void copyToken();
                 }}
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Chave copiada' : 'Copiar chave'}
-              </button>
+              </Button>
             </div>
             <div className="flex justify-end">
-              <button type="button" className="btn btn-primary" onClick={closeForm}>
+              <Button variant="primary" onClick={closeForm}>
                 Fechar
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
@@ -321,13 +325,9 @@ export function ApiKeysPage(): ReactNode {
             }}
             className="space-y-5"
           >
-            <div className="form-group">
-              <label className="form-label" htmlFor="api-key-name">
-                Nome da chave
-              </label>
-              <input
+            <Field label="Nome da chave" htmlFor="api-key-name" required>
+              <Input
                 id="api-key-name"
-                className="input-base"
                 value={form.name}
                 onChange={(event) => {
                   setForm((current) => ({ ...current, name: event.target.value }));
@@ -337,10 +337,10 @@ export function ApiKeysPage(): ReactNode {
                 required
                 autoFocus
               />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Permissão</label>
+            </Field>
+            <Field label="Permissão" htmlFor="api-key-permission">
               <Select
+                id="api-key-permission"
                 value={form.permission}
                 onValueChange={(value) => {
                   setForm((current) => ({
@@ -351,10 +351,10 @@ export function ApiKeysPage(): ReactNode {
                 options={PERMISSION_OPTIONS}
                 ariaLabel="Permissão"
               />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Expiração</label>
+            </Field>
+            <Field label="Expiração" htmlFor="api-key-expiry">
               <Select
+                id="api-key-expiry"
                 value={form.expires}
                 onValueChange={(value) => {
                   setForm((current) => ({ ...current, expires: value }));
@@ -362,14 +362,14 @@ export function ApiKeysPage(): ReactNode {
                 options={EXPIRY_OPTIONS}
                 ariaLabel="Expiração"
               />
-            </div>
+            </Field>
             <div className="flex justify-end gap-2">
-              <button type="button" className="btn btn-secondary" onClick={closeForm}>
+              <Button variant="secondary" onClick={closeForm}>
                 Cancelar
-              </button>
-              <button type="submit" disabled={isSaving} className="btn btn-primary">
+              </Button>
+              <Button type="submit" variant="primary" isLoading={isSaving}>
                 {isSaving ? 'Criando...' : 'Criar API key'}
-              </button>
+              </Button>
             </div>
           </form>
         )}

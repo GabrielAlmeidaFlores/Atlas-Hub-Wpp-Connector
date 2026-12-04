@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export interface ConfirmOptions {
@@ -63,23 +64,15 @@ export function ConfirmProvider({ children }: { readonly children: ReactNode }):
             <p className="text-sm leading-relaxed text-foreground">{options?.description}</p>
           </div>
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="btn btn-secondary rounded-[8px]"
-              onClick={() => close(false)}
-            >
+            <Button variant="secondary" onClick={() => close(false)}>
               {options?.cancelLabel ?? 'Cancelar'}
-            </button>
-            <button
-              type="button"
-              className={cn(
-                'btn rounded-[8px]',
-                options?.destructive === false ? 'btn-primary' : 'btn-danger',
-              )}
+            </Button>
+            <Button
+              variant={options?.destructive === false ? 'primary' : 'danger'}
               onClick={() => close(true)}
             >
               {options?.confirmLabel ?? 'Confirmar'}
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

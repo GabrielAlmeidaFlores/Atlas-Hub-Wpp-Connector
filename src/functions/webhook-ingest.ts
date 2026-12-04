@@ -214,7 +214,27 @@ export function createWebhookIngestHandler(
         endpoint: currentEndpoint,
         now: new Date(now()).toISOString(),
       };
-      const mapping = dependencies.endpoints.map(currentEndpoint, source);
+      const isReady = await dependencies.connections.isReady();
+      const isNotReady = !isReady;
+      if (isNotReady) {
+        await recordSafely(
+          dependencies,
+          requestRecord({
+            endpoint: currentEndpoint,
+            requestId,
+            requestStatus: ENDPOINT_REQUEST_STATUS_REJECTED,
+            httpStatus: HTTP_CONFLICT,
+            raw,
+            startedAt,
+            now: now(),
+            errorCode: WHATSAPP_UNPAIRED_CODE,
+            errorMessage: UNPAIRED,
+          }),
+        );
+        return conflict(event, UNPAIRED);
+      }
+
+      const mapping = await dependencies.endpoints.map(currentEndpoint, source);
       const isNotMatched = !mapping.matched;
       if (isNotMatched) {
         await recordSafely(
@@ -235,40 +255,42 @@ export function createWebhookIngestHandler(
       if (hasMappingErrors) {
         throw new ValidationError(mapping.errors.map(toFieldError));
       }
-      const isReady = await dependencies.connections.isReady();
-      const isNotReady = !isReady;
-      if (isNotReady) {
-        await recordSafely(
-          dependencies,
-          requestRecord({
-            endpoint: currentEndpoint,
-            requestId,
-            requestStatus: ENDPOINT_REQUEST_STATUS_REJECTED,
-            httpStatus: HTTP_CONFLICT,
-            raw,
-            startedAt,
-            now: now(),
-            errorCode: WHATSAPP_UNPAIRED_CODE,
-            errorMessage: UNPAIRED,
-          }),
-        );
-        return conflict(event, UNPAIRED);
-      }
       const headerIdempotency = headers[ENDPOINT_IDEMPOTENCY_HEADER];
       const rawIdempotencyKey = mapping.idempotencyKey ?? headerIdempotency;
       const hasIdempotencyKey =
         rawIdempotencyKey !== undefined && rawIdempotencyKey.trim().length > 0;
       const idempotencyKey = hasIdempotencyKey ? rawIdempotencyKey.trim() : undefined;
-      const enqueued = await enqueueMessage({
-        jobs: dependencies.jobs,
-        queue: dependencies.queue,
-        apiKeyId: `${ENDPOINT_IDEMPOTENCY_API_KEY_PREFIX}${currentEndpoint.endpointId}`,
-        to: mapping.to ?? EMPTY_STRING,
-        text: mapping.text ?? EMPTY_STRING,
-        ...(hasIdempotencyKey ? { idempotencyKey } : {}),
-        now: now(),
-      });
+      const variantId = mapping.variantId;
+      const hasVariantId = variantId !== undefined;
+      const strategy = mapping.strategy;
+      const hasStrategy = strategy !== undefined;
+      const reservation = mapping.reservation;
+      const hasReservation = reservation !== undefined;
+      let enqueued: Awaited<ReturnType<typeof enqueueMessage>>;
+      try {
+        enqueued = await enqueueMessage({
+          jobs: dependencies.jobs,
+          queue: dependencies.queue,
+          apiKeyId: `${ENDPOINT_IDEMPOTENCY_API_KEY_PREFIX}${currentEndpoint.endpointId}`,
+          to: mapping.to ?? EMPTY_STRING,
+          text: mapping.text ?? EMPTY_STRING,
+          endpointId: currentEndpoint.endpointId,
+          ...(hasVariantId ? { variantId } : {}),
+          ...(hasStrategy ? { strategy } : {}),
+          ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+          now: now(),
+        });
+      } catch (error) {
+        if (hasReservation) {
+          await dependencies.endpoints.releaseReservation(reservation);
+        }
+        throw error;
+      }
       const isDuplicate = enqueued.duplicate;
+      const shouldReleaseReservation = isDuplicate && hasReservation;
+      if (shouldReleaseReservation) {
+        await dependencies.endpoints.releaseReservation(reservation);
+      }
       const status = isDuplicate
         ? ENDPOINT_REQUEST_STATUS_DUPLICATE
         : ENDPOINT_REQUEST_STATUS_QUEUED;

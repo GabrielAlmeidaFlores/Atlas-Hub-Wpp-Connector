@@ -19,6 +19,9 @@ export interface EnqueueMessageInput {
   readonly to: string;
   readonly text: string;
   readonly idempotencyKey?: string | undefined;
+  readonly endpointId?: string | undefined;
+  readonly variantId?: string | undefined;
+  readonly strategy?: string | undefined;
   readonly now?: number;
 }
 
@@ -41,6 +44,12 @@ export async function enqueueMessage(input: EnqueueMessageInput): Promise<Enqueu
   const ttl = Math.floor(now / MILLISECONDS_PER_SECOND) + MESSAGE_TTL_SECONDS;
   const idempotencyKey = input.idempotencyKey;
   const hasIdempotencyKey = idempotencyKey !== undefined;
+  const endpointId = input.endpointId;
+  const hasEndpointId = endpointId !== undefined;
+  const variantId = input.variantId;
+  const hasVariantId = variantId !== undefined;
+  const strategy = input.strategy;
+  const hasStrategy = strategy !== undefined;
   const jobInput: CreateQueuedJobInput = {
     messageId,
     apiKeyId: input.apiKeyId,
@@ -49,6 +58,9 @@ export async function enqueueMessage(input: EnqueueMessageInput): Promise<Enqueu
     createdAt,
     ttl,
     ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+    ...(hasEndpointId ? { endpointId } : {}),
+    ...(hasVariantId ? { variantId } : {}),
+    ...(hasStrategy ? { strategy } : {}),
   };
   const job = await input.jobs.createQueued(jobInput);
   const isDuplicate = job.messageId !== messageId;

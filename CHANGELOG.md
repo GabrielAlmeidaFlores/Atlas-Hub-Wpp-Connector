@@ -8,6 +8,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Added
 
+- Padronização da UI do admin com componentes reutilizáveis (`Button`, `Field`, `Input`, `Textarea`, `Checkbox`, `Badge`, `Card`, `Alert`, `SegmentedControl`, `ToggleChip`).
+- Documentação do design system em `admin/DESIGN.md`.
+- Refinamento visual: empty states compactos, status de conexão traduzidos e hero de conexão rebalanceado.
+- Variantes de mensagem por endpoint com estratégias `fixed`, `random`, `weighted`, `time_window` e `round_robin`.
+- Editor de variantes no endpoint do admin, com peso, janela de horário, timezone e fallback.
+- Auditoria de `variantId`, `strategy` e `endpointId` nos jobs.
+- Teste dry-run de endpoint com horário simulado.
 - Links assinados de conexão (`/connect/{token}`) com validade configurável, uso único e revogação automática dos pendentes.
 - Tela **Conexão → Links de conexão** no admin, com geração, cópia, listagem e revogação.
 - Endpoints admin `POST/GET /admin/connection/links` e `DELETE /admin/connection/links/{linkId}`.
@@ -200,6 +207,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - duração aleatória entre 1 e 3 segundos por caractere;
   - teto de 120 segundos por envio;
   - atualização de presença `composing` durante todo o período.
+
+### Fixed
+
+- TTL dos contadores de state agora é gravado como epoch absoluto, evitando que o contador de rodízio expire prematuramente no DynamoDB.
+- Contador de rodízio é liberado em erro de renderização, falha de enfileiramento e requisição duplicada.
+- `time_window` não pode mais ser salvo sem variante ativa de fallback e sem ao menos uma janela de horário.
+- Endpoints não podem ser salvos sem nenhuma variante ativa.
+- Schedules só são enviados para endpoints com estratégia `time_window`.
+- Modal de QR exibe erro de pareamento em vez de loader indefinido.
+- Listagem de links ignora registros malformados em vez de falhar por completo.
 
 ## [Unreleased] — endpoints dinâmicos
 

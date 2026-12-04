@@ -1,3 +1,5 @@
+import { randomInt as cryptoRandomInt } from 'node:crypto';
+import { createLogger } from '@/shared/core/logger';
 import { ulid } from 'ulid';
 import {
   ENDPOINT_MAX_PER_ENVIRONMENT,
@@ -22,11 +24,15 @@ import type {
   EndpointRequestRecord,
   EndpointSource,
   EndpointUpdateInput,
+  EndpointVariantReservation,
   RotatedEndpointToken,
 } from '@/shared/endpoints/types';
 import type { StateRepository } from '@/shared/state/state-repository';
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
+const RESERVATION_RELEASE_FAILED = 'Falha ao liberar reserva de variante';
+const log = createLogger('endpointService');
+const DEFAULT_RANDOM_INT = (min: number, max: number): number => cryptoRandomInt(min, max + 1);
 
 interface EndpointRequestQueryResult {
   readonly endpoint: EndpointRecord;
@@ -45,6 +51,7 @@ export class EndpointService {
   constructor(
     private readonly repository: EndpointRepository,
     private readonly state: StateRepository,
+    private readonly randomInt: (min: number, max: number) => number = DEFAULT_RANDOM_INT,
   ) {}
 
   async create(
@@ -143,8 +150,26 @@ export class EndpointService {
     if (isOverLimit) throw new EndpointRateLimitError();
   }
 
-  map(endpoint: EndpointRecord, source: EndpointSource): EndpointMappingResult {
-    return mapEndpointPayload(endpoint, source);
+  async map(
+    endpoint: EndpointRecord,
+    source: EndpointSource,
+    options: { readonly preview?: boolean } = {},
+  ): Promise<EndpointMappingResult> {
+    const preview = options.preview;
+    const hasPreview = preview !== undefined;
+    return mapEndpointPayload(endpoint, source, {
+      state: this.state,
+      randomInt: this.randomInt,
+      ...(hasPreview ? { preview } : {}),
+    });
+  }
+
+  async releaseReservation(reservation: EndpointVariantReservation): Promise<void> {
+    try {
+      await this.state.releaseCounter(reservation.pk, reservation.sk, reservation.count);
+    } catch {
+      log.warn(RESERVATION_RELEASE_FAILED, { reservationPk: reservation.pk });
+    }
   }
 
   async recordRequest(record: EndpointRequestRecord): Promise<void> {

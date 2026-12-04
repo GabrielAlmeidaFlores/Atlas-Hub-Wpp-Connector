@@ -9,6 +9,7 @@ export interface StateRepository {
   acquireLock(input: AcquireLockInput): Promise<boolean>;
   releaseLock(pk: string, sk: string, ownerId: string): Promise<void>;
   incrementCounter(pk: string, sk: string, ttlSeconds: number): Promise<number>;
+  releaseCounter(pk: string, sk: string, expectedCount: number): Promise<void>;
 }
 
 export type { AcquireLockInput, StateRecord };

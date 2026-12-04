@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { CheckCircle, XCircle, AlertTriangle, Info, X } from 'lucide-react';
 import { useToastStore, type Toast } from '@/stores/toast';
 import { cn } from '@/lib/utils';
+import { IconButton } from '@/components/ui/icon-button';
 
 const TOAST_CONFIG = {
   success: {
@@ -44,13 +45,15 @@ function ToastItem({ toast }: { readonly toast: Toast }): ReactNode {
           <p className={cn('mt-0.5 text-xs opacity-90', c.text)}>{toast.description}</p>
         )}
       </div>
-      <button
-        type="button"
+      <IconButton
+        label="Fechar notificação"
+        variant="ghost"
+        size="icon"
+        className={cn('mt-0.5 h-6 w-6 opacity-60 hover:opacity-100', c.text)}
         onClick={() => remove(toast.id)}
-        className={cn('mt-0.5 shrink-0 opacity-60 hover:opacity-100', c.text)}
       >
         <X className="h-4 w-4" />
-      </button>
+      </IconButton>
     </div>
   );
 }
