@@ -77,6 +77,9 @@ describe('worker handler', () => {
     });
     const deleteMessage = vi.fn().mockResolvedValue(undefined);
     const queue = { delete: deleteMessage } as unknown as OutboundQueue;
+    const socket = createSocket();
+    const saveCredentials = vi.fn().mockResolvedValue(undefined);
+    socket.saveCredentials = saveCredentials;
     const handler = createWorkerHandler({
       state,
       jobs,
@@ -84,7 +87,7 @@ describe('worker handler', () => {
       connections,
       unread: new UnreadTracker(),
       config: CONFIG,
-      provider: createProvider(createSocket()),
+      provider: createProvider(socket),
       now: () => 1_000,
       randomInt: (min: number): number => min,
       sleep: () => Promise.resolve(),
@@ -94,6 +97,7 @@ describe('worker handler', () => {
 
     expect(result.batchItemFailures).toHaveLength(0);
     expect(deleteMessage).toHaveBeenCalledWith('receipt-1');
+    expect(saveCredentials).toHaveBeenCalled();
     await expect(jobs.findById(job.messageId)).resolves.toMatchObject({
       status: 'SENT',
       providerMessageId: 'provider-worker',

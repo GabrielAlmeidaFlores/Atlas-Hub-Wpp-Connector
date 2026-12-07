@@ -38,6 +38,7 @@ const NOT_READY = 'WhatsApp não pareado para processar fila';
 const INVALID_PAYLOAD = 'Payload de fila inválido';
 const JOB_NOT_FOUND = 'Job não encontrado para mensagem da fila';
 const WORKER_CLOSE_FAILED = 'Falha ao fechar socket do worker';
+const WORKER_CREDENTIALS_SAVE_FAILED = 'Falha ao salvar credenciais do worker';
 const OUTCOME_RETRY = 'RETRY';
 const OUTCOME_SENT = 'SENT';
 
@@ -201,6 +202,11 @@ export function createWorkerHandler(
       log.error(WORKER_FAILED, error);
       return { batchItemFailures: allFailures(event) };
     } finally {
+      try {
+        await socket?.saveCredentials();
+      } catch (error) {
+        log.warn(WORKER_CREDENTIALS_SAVE_FAILED, { error: errorMessage(error) });
+      }
       try {
         await socket?.close();
       } catch (error) {
