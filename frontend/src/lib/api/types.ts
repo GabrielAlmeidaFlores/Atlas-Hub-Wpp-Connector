@@ -163,6 +163,7 @@ export interface EndpointWebhookInput {
 
 export interface EndpointMapping {
   readonly to: string;
+  readonly leadName?: string;
   readonly text?: string;
   readonly variants?: readonly EndpointVariant[];
   readonly selection?: EndpointSelection;

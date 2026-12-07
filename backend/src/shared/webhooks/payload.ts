@@ -2,6 +2,8 @@ import {
   EMPTY_STRING,
   ENDPOINT_WEBHOOK_EVENT_SENT,
   TEXT_PREVIEW_LENGTH,
+  WEBHOOK_STATUS_LABEL_FAILED,
+  WEBHOOK_STATUS_LABEL_SENT,
 } from '@/shared/core/constants';
 import type { BuildWebhookPayloadInput, EndpointWebhookPayload } from '@/shared/webhooks/types';
 
@@ -20,12 +22,15 @@ export function buildWebhookPayload(input: BuildWebhookPayloadInput): EndpointWe
   const hasVariantId = variantId !== undefined;
   const strategy = job.strategy;
   const hasStrategy = strategy !== undefined;
+  const leadName = job.leadName;
+  const hasLeadName = leadName !== undefined;
   const errorCode = job.errorCode;
   const errorMessage = job.errorMessage;
   const hasErrorCode = errorCode !== undefined;
   const hasErrorMessage = errorMessage !== undefined;
   const hasError = hasErrorCode || hasErrorMessage;
   const isSent = input.event === ENDPOINT_WEBHOOK_EVENT_SENT;
+  const statusLabel = isSent ? WEBHOOK_STATUS_LABEL_SENT : WEBHOOK_STATUS_LABEL_FAILED;
   return {
     event: input.event,
     deliveryId: input.deliveryId,
@@ -45,7 +50,9 @@ export function buildWebhookPayload(input: BuildWebhookPayloadInput): EndpointWe
       messageId: job.messageId,
       ...(hasProviderMessageId ? { providerMessageId } : {}),
       status: job.status,
+      statusLabel,
       ...(input.includeRecipient ? { to: job.to } : {}),
+      ...(hasLeadName ? { leadName } : {}),
       ...(input.includeText ? { text } : {}),
       textPreview,
       ...(hasVariantId ? { variantId } : {}),

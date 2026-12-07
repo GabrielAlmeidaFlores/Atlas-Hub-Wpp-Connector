@@ -6,6 +6,7 @@ export interface MessageJob {
   readonly messageId: string;
   readonly status: MessageStatus;
   readonly to: string;
+  readonly leadName?: string | undefined;
   readonly apiKeyId: string;
   readonly text?: string | undefined;
   readonly idempotencyKey?: string | undefined;
@@ -30,6 +31,7 @@ export interface CreateQueuedJobInput {
   readonly messageId: string;
   readonly apiKeyId: string;
   readonly to: string;
+  readonly leadName?: string;
   readonly text: string;
   readonly createdAt: string;
   readonly ttl: number;

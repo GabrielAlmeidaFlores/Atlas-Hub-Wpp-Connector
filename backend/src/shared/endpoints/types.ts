@@ -44,6 +44,7 @@ export interface EndpointSelection {
 
 export interface EndpointMapping {
   readonly to: string;
+  readonly leadName?: string | undefined;
   readonly text?: string | undefined;
   readonly variants?: readonly EndpointVariant[] | undefined;
   readonly selection?: EndpointSelection | undefined;
@@ -192,6 +193,7 @@ export interface EndpointVariantReservation {
 export interface EndpointMappingResult {
   readonly matched: boolean;
   readonly to?: string;
+  readonly leadName?: string;
   readonly text?: string;
   readonly idempotencyKey?: string;
   readonly variantId?: string;

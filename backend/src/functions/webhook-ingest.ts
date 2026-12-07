@@ -267,6 +267,8 @@ export function createWebhookIngestHandler(
       const hasIdempotencyKey =
         rawIdempotencyKey !== undefined && rawIdempotencyKey.trim().length > 0;
       const idempotencyKey = hasIdempotencyKey ? rawIdempotencyKey.trim() : undefined;
+      const leadName = mapping.leadName;
+      const hasLeadName = leadName !== undefined;
       const variantId = mapping.variantId;
       const hasVariantId = variantId !== undefined;
       const strategy = mapping.strategy;
@@ -285,6 +287,7 @@ export function createWebhookIngestHandler(
           to: mapping.to ?? EMPTY_STRING,
           text: mapping.text ?? EMPTY_STRING,
           endpointId: currentEndpoint.endpointId,
+          ...(hasLeadName ? { leadName } : {}),
           ...(hasVariantId ? { variantId } : {}),
           ...(hasStrategy ? { strategy } : {}),
           ...(hasIdempotencyKey ? { idempotencyKey } : {}),

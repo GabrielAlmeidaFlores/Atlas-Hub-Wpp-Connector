@@ -20,7 +20,9 @@ export interface EndpointWebhookPayload {
     readonly messageId: string;
     readonly providerMessageId?: string;
     readonly status: string;
+    readonly statusLabel?: string;
     readonly to?: string;
+    readonly leadName?: string;
     readonly text?: string;
     readonly textPreview: string;
     readonly variantId?: string;

@@ -61,6 +61,7 @@ function job(overrides: Partial<MessageJob> = {}): MessageJob {
     messageId: 'message-1',
     status: MESSAGE_STATUS_SENT,
     to: '+5511999999999',
+    leadName: 'Renato',
     apiKeyId: 'key-1',
     text: 'Mensagem de teste',
     attempts: 1,
@@ -102,6 +103,8 @@ describe('webhook payload', () => {
     expect(payload.event).toBe(ENDPOINT_WEBHOOK_EVENT_SENT);
     expect(payload.message.text).toBeUndefined();
     expect(payload.message.to).toBeUndefined();
+    expect(payload.message.leadName).toBe('Renato');
+    expect(payload.message.statusLabel).toBe('Mensagem enviada com sucesso');
     expect(payload.message.sentAt).toBe(OCCURRED_AT);
   });
 
@@ -117,6 +120,8 @@ describe('webhook payload', () => {
     });
     expect(payload.message.text).toBe('Mensagem de teste');
     expect(payload.message.to).toBe('+5511999999999');
+    expect(payload.message.leadName).toBe('Renato');
+    expect(payload.message.statusLabel).toBe('Falha no envio');
     expect(payload.message.sentAt).toBeUndefined();
     expect(payload.message.error).toEqual({ code: 'SEND_ERROR' });
   });

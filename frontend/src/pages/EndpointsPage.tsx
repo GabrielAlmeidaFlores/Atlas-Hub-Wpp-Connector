@@ -139,6 +139,7 @@ const EMPTY_FORM = {
   rateLimitPerMinute: '60',
   requiredPaths: '',
   to: '',
+  leadNamePath: '',
   text: '',
   idempotencyKey: '',
   conditions: '[]',
@@ -411,8 +412,11 @@ export function EndpointsPage(): ReactNode {
       const conditions = parseJson(form.conditions);
       const idempotencyKey = form.idempotencyKey.trim();
       const hasIdempotencyKey = idempotencyKey.length > 0;
+      const leadNamePath = form.leadNamePath.trim();
+      const hasLeadNamePath = leadNamePath.length > 0;
       const mappingBase = {
         to: form.to.trim(),
+        ...(hasLeadNamePath ? { leadName: leadNamePath } : {}),
         ...(hasIdempotencyKey ? { idempotencyKey } : {}),
       };
       const timezone = form.timezone.trim().length > 0 ? form.timezone.trim() : DEFAULT_TIMEZONE;
@@ -475,6 +479,7 @@ export function EndpointsPage(): ReactNode {
       rateLimitPerMinute: String(endpoint.rateLimitPerMinute),
       requiredPaths: endpoint.requiredPaths.join('\n'),
       to: endpoint.mapping.to,
+      leadNamePath: endpoint.mapping.leadName ?? '',
       text: endpoint.mapping.text ?? '',
       idempotencyKey: endpoint.mapping.idempotencyKey ?? '',
       conditions: JSON.stringify(endpoint.conditions, null, 2),
@@ -892,6 +897,14 @@ export function EndpointsPage(): ReactNode {
                 value={form.to}
                 onChange={(event) => setForm({ ...form, to: event.target.value })}
                 placeholder="body.telefone"
+              />
+            </Field>
+            <Field label="Caminho do nome do lead (opcional)" htmlFor="endpoint-lead-name">
+              <Input
+                id="endpoint-lead-name"
+                value={form.leadNamePath}
+                onChange={(event) => setForm({ ...form, leadNamePath: event.target.value })}
+                placeholder="body.nome"
               />
             </Field>
           </div>

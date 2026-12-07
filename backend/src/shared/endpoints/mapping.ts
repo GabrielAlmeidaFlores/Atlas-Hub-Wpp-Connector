@@ -77,6 +77,10 @@ export async function mapEndpointPayload(
   }
   const toValue = readPath(source, endpoint.mapping.to);
   const phone = resolveRecipient(toValue);
+  const leadNamePath = endpoint.mapping.leadName;
+  const leadNameValue =
+    leadNamePath === undefined ? undefined : scalarText(readPath(source, leadNamePath));
+  const hasLeadName = leadNameValue !== undefined;
   const isInvalidPhone = phone === null;
   if (isInvalidPhone) {
     return { matched: true, errors: [ENDPOINT_INVALID_PHONE] };
@@ -134,6 +138,7 @@ export async function mapEndpointPayload(
   return {
     matched: true,
     to: phone,
+    ...(hasLeadName ? { leadName: leadNameValue } : {}),
     text: rendered.text,
     strategy: selected.strategy,
     ...(hasVariantId ? { variantId } : {}),

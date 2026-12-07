@@ -681,6 +681,7 @@ const endpointEnvsSchema = z
 const endpointMappingBaseSchema = z
   .object({
     to: endpointPathSchema,
+    leadName: endpointPathSchema.optional(),
     text: z.string().trim().min(1).max(ENDPOINT_TEXT_MAX_LENGTH).optional(),
     variants: z.array(endpointVariantSchema).min(1).max(ENDPOINT_VARIANT_MAX).optional(),
     selection: endpointSelectionSchema.optional(),

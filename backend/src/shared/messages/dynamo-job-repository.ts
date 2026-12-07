@@ -71,6 +71,8 @@ function buildIdempotencySk(apiKeyId: string, idempotencyKey: string): string {
 function buildJobItem(input: CreateQueuedJobInput): Record<string, unknown> {
   const idempotencyKey = input.idempotencyKey;
   const hasIdempotencyKey = idempotencyKey !== undefined;
+  const leadName = input.leadName;
+  const hasLeadName = leadName !== undefined;
   const endpointId = input.endpointId;
   const hasEndpointId = endpointId !== undefined;
   const variantId = input.variantId;
@@ -89,6 +91,7 @@ function buildJobItem(input: CreateQueuedJobInput): Record<string, unknown> {
     messageId: input.messageId,
     status: MESSAGE_STATUS_QUEUED,
     to: input.to,
+    ...(hasLeadName ? { leadName } : {}),
     apiKeyId: input.apiKeyId,
     text: input.text,
     attempts: MESSAGE_INITIAL_ATTEMPTS,

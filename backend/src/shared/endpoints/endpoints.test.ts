@@ -144,6 +144,18 @@ describe('dynamic endpoints domain', () => {
     expect(result.text).toBe('Olá, Renato! — Atlas');
   });
 
+  it('maps the lead name from the configured path', async () => {
+    const record = endpoint();
+    const withLeadName: EndpointRecord = {
+      ...record,
+      mapping: { ...record.mapping, leadName: 'body.card.title' },
+    };
+    const result = await mapEndpointPayload(withLeadName, source(), {
+      state: new MemoryStateRepository(),
+    });
+    expect(result.leadName).toBe('Renato');
+  });
+
   it('maps the Atlas Hub payload to a WhatsApp message', async () => {
     const state = new MemoryStateRepository();
     const result = await mapEndpointPayload(endpoint(), source(), { state });

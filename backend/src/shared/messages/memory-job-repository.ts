@@ -56,6 +56,8 @@ export class MemoryJobRepository implements JobRepository {
       throw new Error(JOB_ALREADY_EXISTS);
     }
 
+    const leadName = input.leadName;
+    const hasLeadName = leadName !== undefined;
     const endpointId = input.endpointId;
     const hasEndpointId = endpointId !== undefined;
     const variantId = input.variantId;
@@ -74,6 +76,7 @@ export class MemoryJobRepository implements JobRepository {
       messageId: input.messageId,
       status: MESSAGE_STATUS_QUEUED,
       to: input.to,
+      ...(hasLeadName ? { leadName } : {}),
       apiKeyId: input.apiKeyId,
       text: input.text,
       attempts: MESSAGE_INITIAL_ATTEMPTS,
