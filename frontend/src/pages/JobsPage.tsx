@@ -12,6 +12,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const STATUS_OPTIONS = [
   { value: 'UNKNOWN', label: 'UNKNOWN' },
@@ -35,6 +36,7 @@ const STATUS_TONE: Record<MessageStatus, BadgeTone> = {
 
 export function JobsPage(): ReactNode {
   const addToast = useToastStore((state) => state.addToast);
+  const confirm = useConfirm();
   const [status, setStatus] = useState<MessageStatus>('UNKNOWN');
   const [jobs, setJobs] = useState<readonly JobView[]>([]);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
@@ -61,6 +63,15 @@ export function JobsPage(): ReactNode {
   }, [load]);
 
   const resolve = async (messageId: string, resolution: 'SENT' | 'FAILED'): Promise<void> => {
+    const confirmed = await confirm({
+      title: 'Alterar status do job',
+      description: `Marcar o job ${messageId} como ${resolution}? O status atual será substituído por uma decisão manual.`,
+      confirmLabel: `Marcar ${resolution}`,
+      destructive: resolution === 'FAILED',
+    });
+    if (!confirmed) {
+      return;
+    }
     try {
       await apiRequest(`/admin/jobs/${messageId}/resolve`, {
         method: 'POST',
@@ -76,6 +87,14 @@ export function JobsPage(): ReactNode {
   };
 
   const requeue = async (messageId: string): Promise<void> => {
+    const confirmed = await confirm({
+      title: 'Reenfileirar job',
+      description: `Reenfileirar o job ${messageId}? A mensagem voltará para a fila e será enviada novamente pelo WhatsApp.`,
+      confirmLabel: 'Reenfileirar',
+    });
+    if (!confirmed) {
+      return;
+    }
     try {
       await apiRequest(`/admin/jobs/${messageId}/requeue`, { method: 'POST' });
       addToast({ type: 'success', title: 'Job reenfileirado' });
@@ -88,6 +107,15 @@ export function JobsPage(): ReactNode {
   };
 
   const reveal = async (messageId: string): Promise<void> => {
+    const confirmed = await confirm({
+      title: 'Revelar conteúdo',
+      description: `Revelar o texto da mensagem ${messageId}? O conteúdo inclui dados do destinatário e ficará visível nesta tela.`,
+      confirmLabel: 'Revelar',
+      destructive: false,
+    });
+    if (!confirmed) {
+      return;
+    }
     try {
       const response = await apiRequest<{ text: string }>(`/admin/jobs/${messageId}/reveal`, {
         method: 'POST',

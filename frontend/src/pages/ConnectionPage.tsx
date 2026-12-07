@@ -273,6 +273,15 @@ export function ConnectionPage(): ReactNode {
   };
 
   const generateLink = async (): Promise<void> => {
+    const confirmed = await confirm({
+      title: 'Gerar link de conexão',
+      description: `Gerar um link válido por ${linkHours} hora(s)? Qualquer pessoa com o link poderá conectar um WhatsApp à sua conta até ele expirar.`,
+      confirmLabel: 'Gerar link',
+      destructive: false,
+    });
+    if (!confirmed) {
+      return;
+    }
     setIsLinkBusy(true);
     setError('');
     try {

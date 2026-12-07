@@ -23,6 +23,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Select } from '@/components/ui/select';
 import { ToggleChip } from '@/components/ui/toggle-chip';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { FormSection } from '@/components/ui/form-section';
 import { formatDateTime } from '@/lib/utils';
 import { useToastStore } from '@/stores/toast';
@@ -277,6 +278,7 @@ function toggleDay(days: readonly number[], day: number): readonly number[] {
 
 export function EndpointsPage(): ReactNode {
   const addToast = useToastStore((state) => state.addToast);
+  const confirm = useConfirm();
   const [items, setItems] = useState<readonly EndpointRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -593,6 +595,15 @@ export function EndpointsPage(): ReactNode {
   const testWebhook = async (webhook: WebhookRow): Promise<void> => {
     const hasEndpoint = editing !== null;
     if (!hasEndpoint) return;
+    const confirmed = await confirm({
+      title: 'Testar webhook',
+      description: `Enviar uma requisição real para ${webhook.url}? O sistema de destino receberá e processará essa chamada de teste.`,
+      confirmLabel: 'Enviar teste',
+      destructive: false,
+    });
+    if (!confirmed) {
+      return;
+    }
     setTestingWebhookId(webhook.webhookId);
     try {
       const response = await apiRequest<{ readonly ok: boolean; readonly httpStatus?: number }>(
@@ -616,6 +627,14 @@ export function EndpointsPage(): ReactNode {
   };
 
   const rotate = async (endpoint: EndpointRecord): Promise<void> => {
+    const confirmed = await confirm({
+      title: 'Rotacionar token',
+      description: `Rotacionar o token do endpoint “${endpoint.name}”? O token atual deixará de funcionar imediatamente e todas as integrações que o utilizam precisarão ser atualizadas com o novo token.`,
+      confirmLabel: 'Rotacionar token',
+    });
+    if (!confirmed) {
+      return;
+    }
     try {
       const response = await apiRequest<{ token: string; tokenPrefix: string }>(
         `/admin/endpoints/${endpoint.slug}/rotate-token`,
@@ -633,8 +652,14 @@ export function EndpointsPage(): ReactNode {
   };
 
   const remove = async (endpoint: EndpointRecord): Promise<void> => {
-    const confirmed = window.confirm(`Excluir o endpoint ${endpoint.slug}?`);
-    if (!confirmed) return;
+    const confirmed = await confirm({
+      title: 'Excluir endpoint',
+      description: `Excluir o endpoint “${endpoint.name}” (${endpoint.slug})? As integrações que enviam para esta URL deixarão de funcionar imediatamente.`,
+      confirmLabel: 'Excluir endpoint',
+    });
+    if (!confirmed) {
+      return;
+    }
     try {
       await apiRequest(`/admin/endpoints/${endpoint.slug}`, { method: 'DELETE' });
       await load();
