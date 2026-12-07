@@ -87,12 +87,24 @@ describe('SendPolicyService', () => {
     expect(decision.reason).toBe('QUOTA_MINUTE');
   });
 
-  it('does nothing when the policy is disabled', async () => {
+  it('does nothing when the policy is disabled and shadow is off', async () => {
     const state = new MemoryStateRepository();
     const policy = new SendPolicyService(state, limits(), false, false);
     const decision = await policy.reserve(connection(), NOW);
     expect(decision.allowed).toBe(true);
     expect(decision.reservation).toBeUndefined();
+    expect(decision.shadow).toBe(false);
+  });
+
+  it('evaluates and reports blocks when disabled but shadow is on', async () => {
+    const state = new MemoryStateRepository();
+    const policy = new SendPolicyService(state, limits({ warmupColdMs: 60_000 }), false, true);
+    const pairedAt = new Date(NOW - 1_000).toISOString();
+    const decision = await policy.reserve(connection({ pairedAt }), NOW);
+    expect(decision.allowed).toBe(true);
+    expect(decision.shadow).toBe(true);
+    expect(decision.wouldBlock).toBe(true);
+    expect(decision.reason).toBe('WARMUP');
   });
 
   it('exposes the minute bucket key for diagnostics', async () => {

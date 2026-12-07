@@ -90,7 +90,7 @@ async function scheduleCooldown(
   sentCount: number,
   nowMs: number,
 ): Promise<void> {
-  const cooldown = sampleCooldown(randomInt, sentCount);
+  const cooldown = Math.ceil(sampleCooldown(randomInt, sentCount));
   await saveNextAllowedAt(state, nowMs + cooldown);
 }
 

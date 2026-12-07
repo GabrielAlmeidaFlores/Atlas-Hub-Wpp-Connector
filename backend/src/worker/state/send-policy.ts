@@ -158,8 +158,9 @@ export class SendPolicyService {
   ) {}
 
   async reserve(connection: ConnectionSnapshot, nowMs: number): Promise<SendPolicyDecision> {
-    const isDisabled = !this.enabled;
-    if (isDisabled) {
+    const shouldEvaluate = this.enabled || this.shadow;
+    const shouldSkip = !shouldEvaluate;
+    if (shouldSkip) {
       return { allowed: true, shadow: false, wouldBlock: false };
     }
 
