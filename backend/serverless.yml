@@ -1339,14 +1339,14 @@ resources:
                     - dynamodb:PutItem
                   Resource: !GetAtt AuditTable.Arn
 
-outputs:
-  UserPoolId:
-    Value: !Ref CognitoUserPool
-  UserPoolClientId:
-    Value: !Ref CognitoUserPoolClient
-  OutboundQueueUrl:
-    Value: !Ref OutboundQueue
-  DlqUrl:
-    Value: !Ref OutboundDlq
-  OpsAlarmTopicArn:
-    Value: !Ref OpsAlarmTopic
+  Outputs:
+    UserPoolId:
+      Value: !Ref CognitoUserPool
+    UserPoolClientId:
+      Value: !Ref CognitoUserPoolClient
+    OutboundQueueUrl:
+      Value: !Ref OutboundQueue
+    DlqUrl:
+      Value: !Ref OutboundDlq
+    OpsAlarmTopicArn:
+      Value: !Ref OpsAlarmTopic
