@@ -17,6 +17,7 @@ export interface EnqueueMessageInput {
   readonly queue: Pick<OutboundQueue, 'publish'>;
   readonly apiKeyId: string;
   readonly to: string;
+  readonly leadName?: string | undefined;
   readonly text: string;
   readonly idempotencyKey?: string | undefined;
   readonly endpointId?: string | undefined;
@@ -48,6 +49,8 @@ export async function enqueueMessage(input: EnqueueMessageInput): Promise<Enqueu
   const ttl = Math.floor(now / MILLISECONDS_PER_SECOND) + MESSAGE_TTL_SECONDS;
   const idempotencyKey = input.idempotencyKey;
   const hasIdempotencyKey = idempotencyKey !== undefined;
+  const leadName = input.leadName;
+  const hasLeadName = leadName !== undefined;
   const endpointId = input.endpointId;
   const hasEndpointId = endpointId !== undefined;
   const variantId = input.variantId;
@@ -66,6 +69,7 @@ export async function enqueueMessage(input: EnqueueMessageInput): Promise<Enqueu
     messageId,
     apiKeyId: input.apiKeyId,
     to: input.to,
+    ...(hasLeadName ? { leadName } : {}),
     text: input.text,
     createdAt,
     ttl,
