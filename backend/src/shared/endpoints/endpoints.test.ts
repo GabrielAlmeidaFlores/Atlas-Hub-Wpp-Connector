@@ -29,6 +29,7 @@ function source(): EndpointSource {
     headers: { 'x-idempotency-key': 'header-key' },
     query: {},
     endpoint: {} as EndpointRecord,
+    env: {},
     now: '2026-12-03T00:00:00.000Z',
   };
 }
@@ -87,6 +88,21 @@ describe('dynamic endpoints domain', () => {
         body: { ...wrongEvent.body, event: 'CARD_UPDATED' },
       }),
     ).toBe(false);
+  });
+
+  it('reads endpoint envs in paths and templates', async () => {
+    const record = endpoint();
+    const withEnv: EndpointRecord = {
+      ...record,
+      envs: { SENDER: 'Atlas' },
+      mapping: { ...record.mapping, text: 'Olá, {{body.card.title}}! — {{env.SENDER}}' },
+    };
+    const envSource = { ...source(), env: withEnv.envs ?? {} };
+    expect(readPath(envSource, 'env.SENDER')).toBe('Atlas');
+    const result = await mapEndpointPayload(withEnv, envSource, {
+      state: new MemoryStateRepository(),
+    });
+    expect(result.text).toBe('Olá, Renato! — Atlas');
   });
 
   it('maps the Atlas Hub payload to a WhatsApp message', async () => {

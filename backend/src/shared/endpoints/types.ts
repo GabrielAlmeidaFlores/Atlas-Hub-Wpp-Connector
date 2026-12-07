@@ -48,6 +48,7 @@ export interface EndpointRecord {
   readonly rateLimitPerMinute: number;
   readonly requiredPaths: readonly string[];
   readonly mapping: EndpointMapping;
+  readonly envs?: Readonly<Record<string, string>> | undefined;
   readonly conditions: readonly EndpointCondition[];
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -61,6 +62,7 @@ export interface EndpointInput {
   readonly rateLimitPerMinute?: number | undefined;
   readonly requiredPaths?: readonly string[] | undefined;
   readonly mapping: EndpointMapping;
+  readonly envs?: Readonly<Record<string, string>> | undefined;
   readonly conditions?: readonly EndpointCondition[] | undefined;
 }
 
@@ -70,6 +72,7 @@ export interface EndpointUpdateInput {
   readonly rateLimitPerMinute?: number | undefined;
   readonly requiredPaths?: readonly string[] | undefined;
   readonly mapping?: EndpointMapping | undefined;
+  readonly envs?: Readonly<Record<string, string>> | undefined;
   readonly conditions?: readonly EndpointCondition[] | undefined;
 }
 
@@ -126,6 +129,7 @@ export interface EndpointSource {
   readonly headers: Readonly<Record<string, string>>;
   readonly query: Readonly<Record<string, string>>;
   readonly endpoint: EndpointRecord;
+  readonly env: Readonly<Record<string, string>>;
   readonly now: string;
 }
 

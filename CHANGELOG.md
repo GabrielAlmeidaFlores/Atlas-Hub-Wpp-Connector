@@ -12,6 +12,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Documentação do design system em `admin/DESIGN.md`.
 - Refinamento visual: empty states compactos, status de conexão traduzidos e hero de conexão rebalanceado.
 - Variantes de mensagem por endpoint com estratégias `fixed`, `random`, `weighted`, `time_window` e `round_robin`.
+- Variáveis dinâmicas (`envs`) por endpoint, editáveis no admin e utilizáveis em paths/templates via `env.CHAVE`.
 - Editor de variantes no endpoint do admin, com peso, janela de horário, timezone e fallback.
 - Auditoria de `variantId`, `strategy` e `endpointId` nos jobs.
 - Teste dry-run de endpoint com horário simulado.

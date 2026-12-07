@@ -26,6 +26,11 @@ import { FormSection } from '@/components/ui/form-section';
 import { formatDateTime } from '@/lib/utils';
 import { useToastStore } from '@/stores/toast';
 
+interface EnvRow {
+  readonly key: string;
+  readonly value: string;
+}
+
 interface VariantForm {
   readonly variantId: string;
   readonly text: string;
@@ -108,6 +113,7 @@ const EMPTY_FORM = {
   timezone: DEFAULT_TIMEZONE,
   fallbackVariantId: '',
   variants: [] as readonly VariantForm[],
+  envs: [] as readonly EnvRow[],
 };
 
 function parseJson(value: string): unknown {
@@ -251,6 +257,22 @@ export function EndpointsPage(): ReactNode {
       if (isVariantsMode && isTimeWindow && !hasScheduledVariant) {
         throw new Error('Ative a janela de horário em ao menos uma variante.');
       }
+      const envRows = form.envs.map((row) => ({
+        key: row.key.trim().toUpperCase(),
+        value: row.value,
+      }));
+      const hasEmptyEnvKey = envRows.some((row) => row.key.length === 0 && row.value.length > 0);
+      if (hasEmptyEnvKey) {
+        throw new Error('Preencha a chave de todas as variáveis.');
+      }
+      const envKeys = envRows.map((row) => row.key).filter((key) => key.length > 0);
+      const hasDuplicateEnvKey = new Set(envKeys).size !== envKeys.length;
+      if (hasDuplicateEnvKey) {
+        throw new Error('Não repita a chave de variável.');
+      }
+      const envs = Object.fromEntries(
+        envRows.filter((row) => row.key.length > 0).map((row) => [row.key, row.value]),
+      );
       const conditions = parseJson(form.conditions);
       const idempotencyKey = form.idempotencyKey.trim();
       const hasIdempotencyKey = idempotencyKey.length > 0;
@@ -277,6 +299,7 @@ export function EndpointsPage(): ReactNode {
         requiredPaths,
         conditions,
         mapping,
+        envs,
       };
       if (editing === null) {
         const response = await apiRequest<CreatedEndpointResponse>('/admin/endpoints', {
@@ -324,6 +347,7 @@ export function EndpointsPage(): ReactNode {
       timezone: selection?.timezone ?? DEFAULT_TIMEZONE,
       fallbackVariantId: selection?.fallbackVariantId ?? '',
       variants: variants.map(toVariantForm),
+      envs: Object.entries(endpoint.envs ?? {}).map(([key, value]) => ({ key, value })),
     });
     setShowCreate(true);
   };
@@ -381,6 +405,27 @@ export function EndpointsPage(): ReactNode {
       return;
     }
     updateVariant(index, { days: toggleDay(variant.days, day) });
+  };
+
+  const addEnv = (): void => {
+    setForm((current) => ({
+      ...current,
+      envs: [...current.envs, { key: '', value: '' }],
+    }));
+  };
+
+  const updateEnv = (index: number, patch: Partial<EnvRow>): void => {
+    setForm((current) => ({
+      ...current,
+      envs: current.envs.map((row, position) => (position === index ? { ...row, ...patch } : row)),
+    }));
+  };
+
+  const removeEnv = (index: number): void => {
+    setForm((current) => ({
+      ...current,
+      envs: current.envs.filter((_row, position) => position !== index),
+    }));
   };
 
   const rotate = async (endpoint: EndpointRecord): Promise<void> => {
@@ -689,6 +734,67 @@ export function EndpointsPage(): ReactNode {
               placeholder="body.deliveryId"
             />
           </Field>
+          <FormSection
+            title="Variáveis do endpoint"
+            action={
+              <Button variant="outline" size="sm" onClick={addEnv}>
+                <Plus className="h-3.5 w-3.5" /> Adicionar
+              </Button>
+            }
+          >
+            {form.envs.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Nenhuma variável cadastrada. Use para JIDs, nomes e outros valores operacionais.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {form.envs.map((env, index) => (
+                  <div key={index} className="flex flex-wrap items-end gap-2">
+                    <Field
+                      label="Chave"
+                      htmlFor={`endpoint-env-key-${index}`}
+                      className="min-w-[160px] flex-1"
+                    >
+                      <Input
+                        id={`endpoint-env-key-${index}`}
+                        value={env.key}
+                        onChange={(event) =>
+                          updateEnv(index, {
+                            key: event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''),
+                          })
+                        }
+                        placeholder="NOTIFICATION_JID"
+                      />
+                    </Field>
+                    <Field
+                      label="Valor"
+                      htmlFor={`endpoint-env-value-${index}`}
+                      className="min-w-[220px] flex-[2]"
+                    >
+                      <Input
+                        id={`endpoint-env-value-${index}`}
+                        value={env.value}
+                        onChange={(event) => updateEnv(index, { value: event.target.value })}
+                        placeholder="120363...@g.us"
+                      />
+                    </Field>
+                    <IconButton
+                      label="Remover variável"
+                      variant="ghost"
+                      className="mb-1 text-status-danger"
+                      onClick={() => removeEnv(index)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              Os valores ficam salvos apenas no cadastro deste endpoint. Não armazene segredos.
+            </p>
+          </FormSection>
+
           <FormSection
             title="Mensagem"
             action={

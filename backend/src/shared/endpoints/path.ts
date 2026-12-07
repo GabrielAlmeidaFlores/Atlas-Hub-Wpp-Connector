@@ -1,6 +1,7 @@
 import {
   ENDPOINT_PATH_ROOT_BODY,
   ENDPOINT_PATH_ROOT_ENDPOINT,
+  ENDPOINT_PATH_ROOT_ENV,
   ENDPOINT_PATH_ROOT_HEADERS,
   ENDPOINT_PATH_ROOT_NOW,
   ENDPOINT_PATH_ROOT_QUERY,
@@ -29,6 +30,8 @@ function rootValue(source: EndpointSource, root: string): unknown {
       return source.headers;
     case ENDPOINT_PATH_ROOT_QUERY:
       return source.query;
+    case ENDPOINT_PATH_ROOT_ENV:
+      return source.env;
     case ENDPOINT_PATH_ROOT_ENDPOINT:
       return {
         endpointId: source.endpoint.endpointId,

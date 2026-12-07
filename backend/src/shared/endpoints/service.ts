@@ -75,6 +75,7 @@ export class EndpointService {
       rateLimitPerMinute: input.rateLimitPerMinute ?? ENDPOINT_RATE_LIMIT_DEFAULT_PER_MINUTE,
       requiredPaths: input.requiredPaths ?? [],
       mapping: input.mapping,
+      envs: input.envs ?? {},
       conditions: input.conditions ?? [],
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -111,6 +112,7 @@ export class EndpointService {
         : { rateLimitPerMinute: input.rateLimitPerMinute }),
       ...(input.requiredPaths === undefined ? {} : { requiredPaths: input.requiredPaths }),
       ...(input.mapping === undefined ? {} : { mapping: input.mapping }),
+      ...(input.envs === undefined ? {} : { envs: input.envs }),
       ...(input.conditions === undefined ? {} : { conditions: input.conditions }),
       updatedAt: nowIso(now),
     };

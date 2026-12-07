@@ -215,6 +215,7 @@ export function createWebhookIngestHandler(
         headers,
         query,
         endpoint: currentEndpoint,
+        env: currentEndpoint.envs ?? {},
         now: new Date(now()).toISOString(),
       };
       const isReady = await dependencies.connections.isReady();

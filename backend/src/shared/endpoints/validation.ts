@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import {
   EMPTY_STRING,
+  ENDPOINT_ENV_KEY_PATTERN,
+  ENDPOINT_ENV_MAX,
+  ENDPOINT_ENV_VALUE_MAX_LENGTH,
   ENDPOINT_FORBIDDEN_HEADER_PATHS,
   ENDPOINT_MAX_CONDITIONS,
   ENDPOINT_MAX_REQUIRED_PATHS,
@@ -67,6 +70,9 @@ const FALLBACK_REQUIRED = 'time_window exige fallbackVariantId';
 const FALLBACK_INVALID = 'fallbackVariantId inválido';
 const FALLBACK_UNEXPECTED = 'fallbackVariantId só é permitido com time_window';
 const TIME_WINDOW_SCHEDULE_REQUIRED = 'time_window exige ao menos uma variante com schedule';
+const ENV_KEY_INVALID = 'Chave de variável inválida';
+const ENV_VALUE_TOO_LONG = 'Valor da variável muito longo';
+const ENV_LIMIT_EXCEEDED = 'Limite de variáveis excedido';
 
 function isReservedSlug(value: string): boolean {
   return ENDPOINT_RESERVED_SLUGS.includes(value as (typeof ENDPOINT_RESERVED_SLUGS)[number]);
@@ -93,6 +99,12 @@ function isAllowedPath(value: string): boolean {
   const isForbidden = isForbiddenHeaderPath(value);
   const isAllowed = !isForbidden;
   return isAllowed;
+}
+
+function hasMaxEnvs(value: Record<string, string>): boolean {
+  const count = Object.keys(value).length;
+  const hasMax = count <= ENDPOINT_ENV_MAX;
+  return hasMax;
 }
 
 function validateCondition(condition: EndpointCondition, ctx: z.RefinementCtx): void {
@@ -395,6 +407,13 @@ const endpointSelectionSchema = z
   .strict()
   .superRefine(validateSelection);
 
+const endpointEnvsSchema = z
+  .record(
+    z.string().regex(ENDPOINT_ENV_KEY_PATTERN, ENV_KEY_INVALID),
+    z.string().max(ENDPOINT_ENV_VALUE_MAX_LENGTH, ENV_VALUE_TOO_LONG),
+  )
+  .refine(hasMaxEnvs, ENV_LIMIT_EXCEEDED);
+
 const endpointMappingBaseSchema = z
   .object({
     to: endpointPathSchema,
@@ -429,6 +448,7 @@ export const endpointCreateSchema = z
       .optional()
       .default([]),
     mapping: endpointMappingSchema,
+    envs: endpointEnvsSchema.optional().default({}),
     conditions: z
       .array(endpointConditionSchema)
       .max(ENDPOINT_MAX_CONDITIONS)
@@ -449,6 +469,7 @@ export const endpointUpdateSchema = z
       .optional(),
     requiredPaths: z.array(endpointPathSchema).max(ENDPOINT_MAX_REQUIRED_PATHS).optional(),
     mapping: endpointMappingSchema.optional(),
+    envs: endpointEnvsSchema.optional(),
     conditions: z.array(endpointConditionSchema).max(ENDPOINT_MAX_CONDITIONS).optional(),
   })
   .strict()

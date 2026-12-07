@@ -119,6 +119,7 @@ function sourceForTest(
     headers: {},
     query: {},
     endpoint,
+    env: endpoint.envs ?? {},
     now: new Date(now).toISOString(),
   };
 }

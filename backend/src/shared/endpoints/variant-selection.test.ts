@@ -15,6 +15,7 @@ function source(now = NOW_MORNING): EndpointSource {
     headers: {},
     query: {},
     endpoint: {} as EndpointRecord,
+    env: {},
     now,
   };
 }
@@ -135,6 +136,21 @@ describe('endpoint variant validation', () => {
       }),
     );
     expect(result.success).toBe(false);
+  });
+
+  it('accepts endpoint envs and rejects invalid env keys', () => {
+    const mapping = { to: PHONE_PATH, text: 'Olá, {{body.name}}!' };
+    const valid = endpointCreateSchema.safeParse({
+      ...createPayload(mapping),
+      envs: { NOTIFICATION_JID: '120363012345678901@g.us' },
+    });
+    expect(valid.success).toBe(true);
+
+    const invalid = endpointCreateSchema.safeParse({
+      ...createPayload(mapping),
+      envs: { 'invalid-key': 'value' },
+    });
+    expect(invalid.success).toBe(false);
   });
 
   it('rejects invalid timezone and missing fallback', () => {
