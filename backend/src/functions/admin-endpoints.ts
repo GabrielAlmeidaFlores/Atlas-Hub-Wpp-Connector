@@ -8,9 +8,12 @@ import {
   AUDIT_ACTION_ENDPOINT_ROTATE_TOKEN,
   AUDIT_ACTION_ENDPOINT_TEST,
   AUDIT_ACTION_ENDPOINT_UPDATE,
+  EMPTY_STRING,
   ENDPOINT_REQUEST_LIMIT_DEFAULT,
   ENDPOINT_REQUEST_LIMIT_MAX,
+  TEXT_PREVIEW_LENGTH,
 } from '@/shared/core/constants';
+import { maskPhone } from '@/shared/core/privacy';
 import { createLogger } from '@/shared/core/logger';
 import {
   AuthError,
@@ -129,9 +132,32 @@ function requestView(
   const messageError = job?.errorMessage;
   const hasProviderMessageId = providerMessageId !== undefined;
   const hasMessageError = messageError !== undefined;
+  const text = job?.text ?? EMPTY_STRING;
+  const textPreview = text.slice(0, TEXT_PREVIEW_LENGTH);
+  const textLength = text.length;
+  const to = job?.to;
+  const hasTo = to !== undefined;
+  const variantId = job?.variantId;
+  const hasVariantId = variantId !== undefined;
+  const strategy = job?.strategy;
+  const hasStrategy = strategy !== undefined;
+  const attempts = job?.attempts;
+  const hasAttempts = attempts !== undefined;
+  const createdAt = job?.createdAt;
+  const hasCreatedAt = createdAt !== undefined;
+  const updatedAt = job?.updatedAt;
+  const hasUpdatedAt = updatedAt !== undefined;
   return {
     ...record,
     messageStatus: jobStatus,
+    textPreview,
+    textLength,
+    ...(hasTo ? { to: maskPhone(to) } : {}),
+    ...(hasVariantId ? { variantId } : {}),
+    ...(hasStrategy ? { strategy } : {}),
+    ...(hasAttempts ? { attempts } : {}),
+    ...(hasCreatedAt ? { messageCreatedAt: createdAt } : {}),
+    ...(hasUpdatedAt ? { messageUpdatedAt: updatedAt } : {}),
     ...(hasProviderMessageId ? { providerMessageId } : {}),
     ...(hasMessageError ? { messageError } : {}),
   };

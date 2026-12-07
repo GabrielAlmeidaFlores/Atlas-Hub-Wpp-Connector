@@ -174,6 +174,14 @@ export interface EndpointRequestView {
   readonly errorCode?: string;
   readonly errorMessage?: string;
   readonly messageError?: string;
+  readonly to?: string;
+  readonly textPreview?: string;
+  readonly textLength?: number;
+  readonly variantId?: string;
+  readonly strategy?: string;
+  readonly attempts?: number;
+  readonly messageCreatedAt?: string;
+  readonly messageUpdatedAt?: string;
   readonly receivedAt: string;
   readonly durationMs: number;
   readonly payloadBytes: number;

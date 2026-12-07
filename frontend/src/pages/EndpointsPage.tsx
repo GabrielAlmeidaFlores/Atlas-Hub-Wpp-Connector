@@ -4,6 +4,7 @@ import { apiRequest } from '@/lib/api/client';
 import type {
   CreatedEndpointResponse,
   EndpointRecord,
+  EndpointRequestView,
   EndpointRequestsResponse,
   EndpointSelectionStrategy,
   EndpointTestResponse,
@@ -14,7 +15,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, Input, Textarea, Checkbox } from '@/components/ui/field';
@@ -23,6 +24,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Select } from '@/components/ui/select';
 import { ToggleChip } from '@/components/ui/toggle-chip';
 import { FormSection } from '@/components/ui/form-section';
+import { formatDateTime } from '@/lib/utils';
 import { useToastStore } from '@/stores/toast';
 
 interface VariantForm {
@@ -53,6 +55,24 @@ const STRATEGY_OPTIONS: ReadonlyArray<{ value: EndpointSelectionStrategy; label:
   { value: 'time_window', label: 'Por horário' },
   { value: 'round_robin', label: 'Rodízio' },
 ];
+
+const REQUEST_TONE: Record<string, BadgeTone> = {
+  QUEUED: 'info',
+  DUPLICATE: 'warning',
+  IGNORED: 'neutral',
+  REJECTED: 'danger',
+  ERROR: 'danger',
+};
+
+const MESSAGE_TONE: Record<string, BadgeTone> = {
+  SENT: 'success',
+  FAILED: 'danger',
+  RETRYING: 'warning',
+  QUEUED: 'neutral',
+  PROCESSING: 'info',
+  SENDING: 'info',
+  MISSING: 'neutral',
+};
 
 const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
 const DEFAULT_WEIGHT = '1';
@@ -162,6 +182,10 @@ export function EndpointsPage(): ReactNode {
   const [testResult, setTestResult] = useState<EndpointTestResponse | null>(null);
   const [requestsFor, setRequestsFor] = useState<EndpointRecord | null>(null);
   const [requests, setRequests] = useState<EndpointRequestsResponse | null>(null);
+  const [expandedRequestId, setExpandedRequestId] = useState<string | null>(null);
+  const [revealedRequests, setRevealedRequests] = useState<Record<string, string>>({});
+  const [revealingRequestId, setRevealingRequestId] = useState<string | null>(null);
+  const [isRequestsLoading, setIsRequestsLoading] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
 
   const load = async (): Promise<void> => {
@@ -420,18 +444,67 @@ export function EndpointsPage(): ReactNode {
   };
 
   const loadRequests = async (endpoint: EndpointRecord): Promise<void> => {
+    setRequestsFor(endpoint);
+    setRequests(null);
+    setExpandedRequestId(null);
+    setRevealedRequests({});
+    setIsRequestsLoading(true);
     try {
       const response = await apiRequest<EndpointRequestsResponse>(
         `/admin/endpoints/${endpoint.slug}/requests?limit=20`,
       );
       setRequests(response);
-      setRequestsFor(endpoint);
     } catch (caught) {
+      setRequestsFor(null);
       addToast({
         type: 'error',
         title: 'Falha ao carregar requests',
         description: caught instanceof Error ? caught.message : 'Erro inesperado',
       });
+    } finally {
+      setIsRequestsLoading(false);
+    }
+  };
+
+  const loadMoreRequests = async (): Promise<void> => {
+    const nextCursor = requests?.nextCursor;
+    if (requestsFor === null || nextCursor === undefined) return;
+    setIsRequestsLoading(true);
+    try {
+      const response = await apiRequest<EndpointRequestsResponse>(
+        `/admin/endpoints/${requestsFor.slug}/requests?limit=20&cursor=${encodeURIComponent(nextCursor)}`,
+      );
+      setRequests({
+        items: [...(requests?.items ?? []), ...response.items],
+        ...(response.nextCursor === undefined ? {} : { nextCursor: response.nextCursor }),
+      });
+    } catch (caught) {
+      addToast({
+        type: 'error',
+        title: 'Falha ao carregar mais requests',
+        description: caught instanceof Error ? caught.message : 'Erro inesperado',
+      });
+    } finally {
+      setIsRequestsLoading(false);
+    }
+  };
+
+  const revealRequestText = async (item: EndpointRequestView): Promise<void> => {
+    if (item.messageId === undefined) return;
+    setRevealingRequestId(item.requestId);
+    try {
+      const response = await apiRequest<{ text: string }>(`/admin/jobs/${item.messageId}/reveal`, {
+        method: 'POST',
+      });
+      setRevealedRequests((current) => ({ ...current, [item.requestId]: response.text }));
+    } catch (caught) {
+      addToast({
+        type: 'error',
+        title: 'Falha ao revelar mensagem',
+        description: caught instanceof Error ? caught.message : 'Erro inesperado',
+      });
+    } finally {
+      setRevealingRequestId(null);
     }
   };
 
@@ -893,32 +966,160 @@ export function EndpointsPage(): ReactNode {
           if (!open) setRequestsFor(null);
         }}
         title={`Histórico ${requestsFor?.slug ?? ''}`}
-        className="max-w-4xl"
+        className="max-w-5xl"
       >
         {requests === null ? (
-          <p className="text-sm text-muted-foreground">Carregando...</p>
+          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+            <RefreshCw className="h-4 w-4 animate-spin" /> Carregando histórico...
+          </div>
         ) : requests.items.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhum request registrado.</p>
         ) : (
-          <div className="space-y-2">
-            {requests.items.map((item) => (
-              <div key={item.requestId} className="rounded-[6px] border border-border p-3 text-xs">
-                <p className="font-mono text-muted-foreground">{item.requestId}</p>
-                <p>
-                  Ingresso: {item.requestStatus} · HTTP {item.httpStatus}
-                </p>
-                <p>
-                  Mensagem: {item.messageStatus ?? 'MISSING'} {item.providerMessageId ?? ''}
-                </p>
-                <p className="text-muted-foreground">
-                  {new Date(item.receivedAt).toLocaleString('pt-BR')} · {item.durationMs}ms ·{' '}
-                  {item.payloadBytes} bytes
-                </p>
-                {(item.messageError ?? item.errorMessage) ? (
-                  <p className="text-status-danger">{item.messageError ?? item.errorMessage}</p>
-                ) : null}
+          <div className="space-y-3">
+            {requests.items.map((item) => {
+              const isExpanded = expandedRequestId === item.requestId;
+              const revealedText = revealedRequests[item.requestId];
+              const hasRevealed = revealedText !== undefined;
+              const requestTone = REQUEST_TONE[item.requestStatus] ?? 'neutral';
+              const messageTone = MESSAGE_TONE[item.messageStatus ?? 'MISSING'] ?? 'neutral';
+              return (
+                <div key={item.requestId} className="rounded-[8px] border border-border bg-card">
+                  <button
+                    type="button"
+                    className="w-full p-4 text-left"
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpandedRequestId(isExpanded ? null : item.requestId)}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone={requestTone}>{item.requestStatus}</Badge>
+                          <Badge tone={messageTone}>{item.messageStatus ?? 'MISSING'}</Badge>
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {item.requestId}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDateTime(item.receivedAt)} · HTTP {item.httpStatus} ·{' '}
+                          {item.durationMs}ms · {item.payloadBytes} bytes
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-medium text-navy">
+                        {isExpanded ? 'Recolher' : 'Ver detalhes'}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-muted-foreground">
+                      <span>Para: {item.to ?? '—'}</span>
+                      <span>
+                        Variante: {item.variantId ?? '—'}
+                        {item.strategy === undefined ? '' : ` · ${item.strategy}`}
+                      </span>
+                      <span>Mensagem: {item.messageId ?? '—'}</span>
+                      <span>Tentativas: {item.attempts ?? '—'}</span>
+                    </div>
+                    {item.textPreview !== undefined && item.textPreview.length > 0 ? (
+                      <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-xs text-foreground">
+                        {item.textPreview}
+                        {(item.textLength ?? 0) > item.textPreview.length ? '…' : ''}
+                      </p>
+                    ) : null}
+                    {(item.messageError ?? item.errorMessage) !== undefined ? (
+                      <p className="mt-1 text-xs text-status-danger">
+                        {item.messageError ?? item.errorMessage}
+                      </p>
+                    ) : null}
+                  </button>
+
+                  {isExpanded ? (
+                    <div className="space-y-4 border-t border-border p-4">
+                      <dl className="grid gap-x-4 gap-y-2 text-xs sm:grid-cols-[160px_minmax(0,1fr)]">
+                        <dt className="text-muted-foreground">Request ID</dt>
+                        <dd className="break-all font-mono text-foreground">{item.requestId}</dd>
+                        <dt className="text-muted-foreground">Recebido em</dt>
+                        <dd className="text-foreground">{formatDateTime(item.receivedAt)}</dd>
+                        <dt className="text-muted-foreground">Ingresso</dt>
+                        <dd className="text-foreground">
+                          {item.requestStatus} · HTTP {item.httpStatus}
+                        </dd>
+                        <dt className="text-muted-foreground">Mensagem</dt>
+                        <dd className="text-foreground">{item.messageStatus ?? 'MISSING'}</dd>
+                        <dt className="text-muted-foreground">Message ID</dt>
+                        <dd className="break-all font-mono text-foreground">
+                          {item.messageId ?? '—'}
+                        </dd>
+                        <dt className="text-muted-foreground">Provider ID</dt>
+                        <dd className="break-all font-mono text-foreground">
+                          {item.providerMessageId ?? '—'}
+                        </dd>
+                        <dt className="text-muted-foreground">Destinatário</dt>
+                        <dd className="text-foreground">{item.to ?? '—'}</dd>
+                        <dt className="text-muted-foreground">Variante</dt>
+                        <dd className="text-foreground">
+                          {item.variantId ?? '—'}
+                          {item.strategy === undefined ? '' : ` · ${item.strategy}`}
+                        </dd>
+                        <dt className="text-muted-foreground">Tentativas</dt>
+                        <dd className="text-foreground">{item.attempts ?? '—'}</dd>
+                        <dt className="text-muted-foreground">Duração</dt>
+                        <dd className="text-foreground">{item.durationMs}ms</dd>
+                        <dt className="text-muted-foreground">Payload</dt>
+                        <dd className="text-foreground">{item.payloadBytes} bytes</dd>
+                        <dt className="text-muted-foreground">Mensagem criada</dt>
+                        <dd className="text-foreground">
+                          {item.messageCreatedAt === undefined
+                            ? '—'
+                            : formatDateTime(item.messageCreatedAt)}
+                        </dd>
+                        <dt className="text-muted-foreground">Mensagem atualizada</dt>
+                        <dd className="text-foreground">
+                          {item.messageUpdatedAt === undefined
+                            ? '—'
+                            : formatDateTime(item.messageUpdatedAt)}
+                        </dd>
+                        <dt className="text-muted-foreground">Erro de ingresso</dt>
+                        <dd className="text-foreground">
+                          {item.errorCode ?? '—'}
+                          {item.errorMessage === undefined ? '' : ` · ${item.errorMessage}`}
+                        </dd>
+                        <dt className="text-muted-foreground">Erro de mensagem</dt>
+                        <dd className="text-foreground">{item.messageError ?? '—'}</dd>
+                      </dl>
+
+                      {item.messageId !== undefined ? (
+                        <div className="space-y-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            isLoading={revealingRequestId === item.requestId}
+                            onClick={() => void revealRequestText(item)}
+                          >
+                            {hasRevealed ? 'Mensagem revelada' : 'Revelar mensagem completa'}
+                          </Button>
+                          {hasRevealed ? (
+                            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-[6px] border border-border bg-muted/30 p-3 text-xs text-foreground">
+                              {revealedText}
+                            </pre>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+
+            {requests.nextCursor !== undefined ? (
+              <div className="flex justify-center pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  isLoading={isRequestsLoading}
+                  onClick={() => void loadMoreRequests()}
+                >
+                  Carregar mais
+                </Button>
               </div>
-            ))}
+            ) : null}
           </div>
         )}
       </Modal>

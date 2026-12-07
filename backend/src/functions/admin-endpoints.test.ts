@@ -32,11 +32,34 @@ interface Harness {
   readonly handler: ReturnType<typeof createAdminEndpointsHandler>;
   readonly state: MemoryStateRepository;
   readonly endpointId: string;
+  readonly endpoints: EndpointService;
+  readonly jobs: MemoryJobRepository;
+}
+
+function buildRequestEvent(): APIGatewayProxyEvent {
+  return {
+    resource: '/admin/endpoints/{slug}/requests',
+    path: '/admin/endpoints/leads/requests',
+    httpMethod: 'GET',
+    headers: {},
+    body: null,
+    pathParameters: { slug: 'leads' },
+    queryStringParameters: { limit: '10' },
+    requestContext: {
+      authorizer: {
+        authType: 'cognito',
+        userId: 'admin-1',
+        email: 'admin@atlas.local',
+        groups: 'ADMIN_MASTER',
+      },
+    },
+  } as unknown as APIGatewayProxyEvent;
 }
 
 async function setup(strategy: 'fixed' | 'round_robin' = 'fixed'): Promise<Harness> {
   const state = new MemoryStateRepository();
   const endpoints = new EndpointService(new MemoryEndpointRepository(), state);
+  const jobs = new MemoryJobRepository();
   const created = await endpoints.create(
     {
       slug: 'leads',
@@ -56,11 +79,13 @@ async function setup(strategy: 'fixed' | 'round_robin' = 'fixed'): Promise<Harne
   return {
     handler: createAdminEndpointsHandler({
       endpoints,
-      jobs: new MemoryJobRepository(),
+      jobs,
       audit: new AuditService(new MemoryAuditRepository()),
     }),
     state,
     endpointId: created.endpoint.endpointId,
+    endpoints,
+    jobs,
   };
 }
 
@@ -91,6 +116,49 @@ describe('adminEndpoints test route', () => {
       }),
     );
     expect(response.statusCode).toBe(400);
+  });
+
+  it('returns detailed request history with message metadata', async () => {
+    const { handler, endpoints, jobs, endpointId } = await setup();
+    const job = await jobs.createQueued({
+      messageId: '01TESTMESSAGE0000000000000',
+      apiKeyId: 'key-1',
+      to: '+5515997582881',
+      text: 'Olá, Renato!',
+      createdAt: '2026-12-03T12:00:00.000Z',
+      ttl: 123,
+      endpointId,
+      variantId: 'a',
+      strategy: 'fixed',
+    });
+    await endpoints.recordRequest({
+      endpointId,
+      endpointSlug: 'leads',
+      requestId: '01TESTREQUEST000000000000',
+      requestStatus: 'QUEUED',
+      httpStatus: 202,
+      messageId: job.messageId,
+      receivedAt: '2026-12-03T12:00:00.000Z',
+      durationMs: 120,
+      payloadHash: 'hash',
+      payloadBytes: 42,
+      ttl: 123,
+    });
+
+    const response = await handler(buildRequestEvent());
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body) as { items: Record<string, unknown>[] };
+    expect(body.items[0]).toMatchObject({
+      requestId: '01TESTREQUEST000000000000',
+      messageStatus: 'QUEUED',
+      to: '***2881',
+      textPreview: 'Olá, Renato!',
+      textLength: 12,
+      variantId: 'a',
+      strategy: 'fixed',
+      attempts: 0,
+    });
   });
 
   it('does not advance the round-robin counter on dry-run', async () => {

@@ -104,6 +104,14 @@ export interface EndpointRequestView extends EndpointRequestRecord {
   readonly messageStatus?: string;
   readonly providerMessageId?: string;
   readonly messageError?: string;
+  readonly to?: string;
+  readonly textPreview?: string;
+  readonly textLength?: number;
+  readonly variantId?: string;
+  readonly strategy?: string;
+  readonly attempts?: number;
+  readonly messageCreatedAt?: string;
+  readonly messageUpdatedAt?: string;
 }
 
 export interface EndpointRequestPage {
