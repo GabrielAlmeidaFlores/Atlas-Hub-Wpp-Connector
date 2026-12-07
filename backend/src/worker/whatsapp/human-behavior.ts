@@ -1,12 +1,12 @@
 import { randomInt as cryptoRandomInt } from 'node:crypto';
 import {
-  HUMAN_TYPING_MAX_MS_PER_CHAR,
-  HUMAN_TYPING_MAX_TOTAL_MS,
-  HUMAN_TYPING_MIN_MS_PER_CHAR,
-  PRESENCE_REFRESH_MS,
-  READ_DELAY_MAX_MS,
-  READ_DELAY_MIN_MS,
-} from '@/shared/core/constants';
+  DEFAULT_HUMAN_TIMING_CONFIG,
+  TIMING_PRESENCE_COMPOSING,
+  buildTimingPlan,
+  sampleReadDelay,
+  type HumanTimingConfig,
+  type RandomInt,
+} from '@/worker/whatsapp/human-timing';
 import { sleep } from '@/shared/core/sleep';
 import type {
   WhatsAppMessageKey,
@@ -24,21 +24,20 @@ export interface HumanBehaviorOptions {
   readonly jid: string;
   readonly text: string;
   readonly unreadKeys: readonly WhatsAppMessageKey[];
-  readonly typingMinMsPerChar?: number;
-  readonly typingMaxMsPerChar?: number;
-  readonly typingMaxTotalMs?: number;
-  readonly readDelayMinMs?: number;
-  readonly readDelayMaxMs?: number;
-  readonly presenceRefreshMs?: number;
-  readonly randomInt?: (min: number, max: number) => number;
+  readonly typingMaxTotalMs?: number | undefined;
+  readonly readDelayMinMs?: number | undefined;
+  readonly readDelayMaxMs?: number | undefined;
+  readonly presenceRefreshMs?: number | undefined;
+  readonly timingConfig?: HumanTimingConfig | undefined;
+  readonly randomInt?: RandomInt | undefined;
   readonly sleep?: (ms: number) => Promise<void>;
 }
 
 const PRESENCE_AVAILABLE: WhatsAppPresence = 'available';
 const PRESENCE_COMPOSING: WhatsAppPresence = 'composing';
 const PRESENCE_PAUSED: WhatsAppPresence = 'paused';
-
-const DEFAULT_RANDOM_INT = (min: number, max: number): number => cryptoRandomInt(min, max + 1);
+const DEFAULT_RANDOM_INT: RandomInt = (min: number, max: number): number =>
+  cryptoRandomInt(min, max + 1);
 const DEFAULT_SLEEP = sleep;
 
 async function safePresence(
@@ -74,8 +73,19 @@ async function safeRead(
   }
 }
 
-function refreshDelay(presenceRefreshMs: number): number {
-  return presenceRefreshMs;
+function buildTimingConfig(options: HumanBehaviorOptions): HumanTimingConfig {
+  const base = options.timingConfig ?? DEFAULT_HUMAN_TIMING_CONFIG;
+  const maxTotalMs = options.typingMaxTotalMs ?? base.maxTotalMs;
+  const readDelayMinMs = options.readDelayMinMs ?? base.readDelayMinMs;
+  const readDelayMaxMs = options.readDelayMaxMs ?? base.readDelayMaxMs;
+  const presenceRefreshMs = options.presenceRefreshMs ?? base.presenceRefreshMs;
+  return {
+    ...base,
+    maxTotalMs,
+    readDelayMinMs,
+    readDelayMaxMs,
+    presenceRefreshMs,
+  };
 }
 
 export async function executeHumanSend(
@@ -83,40 +93,25 @@ export async function executeHumanSend(
   options: HumanBehaviorOptions,
 ): Promise<WhatsAppSendResult> {
   const randomInt = options.randomInt ?? DEFAULT_RANDOM_INT;
-  const sleep = options.sleep ?? DEFAULT_SLEEP;
-  const typingMinMsPerChar = options.typingMinMsPerChar ?? HUMAN_TYPING_MIN_MS_PER_CHAR;
-  const typingMaxMsPerChar = options.typingMaxMsPerChar ?? HUMAN_TYPING_MAX_MS_PER_CHAR;
-  const typingMaxTotalMs = options.typingMaxTotalMs ?? HUMAN_TYPING_MAX_TOTAL_MS;
-  const textLength = options.text.length;
-  const rawTypingMinMs = textLength * typingMinMsPerChar;
-  const rawTypingMaxMs = textLength * typingMaxMsPerChar;
-  const typingMinMs = Math.min(rawTypingMinMs, typingMaxTotalMs);
-  const typingMaxMs = Math.min(rawTypingMaxMs, typingMaxTotalMs);
-  const readDelayMinMs = options.readDelayMinMs ?? READ_DELAY_MIN_MS;
-  const readDelayMaxMs = options.readDelayMaxMs ?? READ_DELAY_MAX_MS;
-  const presenceRefreshMs = options.presenceRefreshMs ?? PRESENCE_REFRESH_MS;
+  const sleepFn = options.sleep ?? DEFAULT_SLEEP;
+  const timingConfig = buildTimingConfig(options);
 
   await safePresence(port, PRESENCE_AVAILABLE);
   await safeRead(port, options.unreadKeys);
 
-  const readDelay = randomInt(readDelayMinMs, readDelayMaxMs);
-  await sleep(readDelay);
+  const readDelay = sampleReadDelay(randomInt, timingConfig);
+  await sleepFn(readDelay);
 
-  await safePresence(port, PRESENCE_COMPOSING, options.jid);
-  const typingDuration = randomInt(typingMinMs, typingMaxMs);
-  const fullRefreshes = Math.floor(typingDuration / presenceRefreshMs);
-  const createRefreshDelay = (): number => refreshDelay(presenceRefreshMs);
-  const refreshDelays = Array.from({ length: fullRefreshes }, createRefreshDelay);
-  for (const waitMs of refreshDelays) {
-    await sleep(waitMs);
-    await safePresence(port, PRESENCE_COMPOSING, options.jid);
-  }
-  const remainder = typingDuration % presenceRefreshMs;
-  const hasRemainder = remainder > 0;
-  if (hasRemainder) {
-    await sleep(remainder);
+  const plan = buildTimingPlan(options.text.length, randomInt, timingConfig);
+  for (const segment of plan.segments) {
+    const presence =
+      segment.presence === TIMING_PRESENCE_COMPOSING ? PRESENCE_COMPOSING : PRESENCE_PAUSED;
+    await safePresence(port, presence, options.jid);
+    const hasDuration = segment.durationMs > 0;
+    if (hasDuration) {
+      await sleepFn(segment.durationMs);
+    }
   }
 
-  await safePresence(port, PRESENCE_PAUSED, options.jid);
   return port.sendText(options.jid, options.text);
 }

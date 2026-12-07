@@ -28,12 +28,27 @@ describe('ConnectionService', () => {
       lastConnectedAt: '2026-12-02T18:00:00.000Z',
     });
 
-    await expect(service.getStatus()).resolves.toEqual({
+    const status = await service.getStatus();
+    expect(status).toMatchObject({
       status: CONNECTION_STATUS_PAIRED,
       phone: '+5511999999999',
       lastConnectedAt: '2026-12-02T18:00:00.000Z',
     });
+    expect(status.pairedAt).toBeDefined();
+    expect(status.reconnectedAt).toBeDefined();
     await expect(service.isReady()).resolves.toBe(true);
+  });
+
+  it('records reconnectedAt only on the first ready transition', async () => {
+    const repository = new MemoryStateRepository();
+    const service = new ConnectionService(repository);
+    await service.setStatus(CONNECTION_STATUS_UNPAIRED);
+    await service.setStatus(CONNECTION_STATUS_PAIRED);
+    const first = await service.getStatus();
+    expect(first.reconnectedAt).toBeDefined();
+    await service.setStatus(CONNECTION_STATUS_PAIRED);
+    const second = await service.getStatus();
+    expect(second.reconnectedAt).toBe(first.reconnectedAt);
   });
 
   it('persists and reads a pairing QR', async () => {

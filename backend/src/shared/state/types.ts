@@ -12,3 +12,21 @@ export interface AcquireLockInput {
   readonly now: number;
   readonly expiresAt: number;
 }
+
+export interface CounterReservation {
+  readonly pk: string;
+  readonly sk: string;
+  readonly limit: number;
+  readonly ttlSeconds: number;
+}
+
+export interface CounterKey {
+  readonly pk: string;
+  readonly sk: string;
+}
+
+export interface CounterReservationResult {
+  readonly reserved: boolean;
+  readonly failedPk?: string;
+  readonly failedSk?: string;
+}

@@ -7,6 +7,11 @@ import { DynamoEndpointRepository } from '@/shared/endpoints/dynamo-repository';
 import { EndpointService } from '@/shared/endpoints/service';
 import { WebhookQueue } from '@/shared/webhooks/queue';
 import { WebhookService } from '@/shared/webhooks/service';
+import {
+  SEND_POLICY_PK,
+  SEND_POLICY_SEND_COUNT_SK,
+  SEND_POLICY_SEND_COUNT_TTL_SECONDS,
+} from '@/shared/core/constants';
 import { queuePayloadSchema } from '@/shared/messages/schemas';
 import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
 import type { JobRepository } from '@/shared/messages/job-repository';
@@ -24,6 +29,7 @@ import { workerConfig, type WorkerConfig } from '@/worker/config';
 import { isTerminalJob, processJob } from '@/worker/queue/processor';
 import { recordHeartbeat } from '@/worker/state/heartbeat';
 import { readNextAllowedAt, saveNextAllowedAt } from '@/worker/state/pacing';
+import { sampleCooldown } from '@/worker/whatsapp/human-timing';
 import { acquireWorkerLock, releaseWorkerLock } from '@/worker/state/worker-lock';
 
 const WORKER_NAME = 'worker';
@@ -76,6 +82,16 @@ function failure(record: SQSRecord): SQSBatchItemFailure {
 
 function allFailures(event: SQSEvent): SQSBatchItemFailure[] {
   return event.Records.map(failure);
+}
+
+async function scheduleCooldown(
+  state: StateRepository,
+  randomInt: (min: number, max: number) => number,
+  sentCount: number,
+  nowMs: number,
+): Promise<void> {
+  const cooldown = sampleCooldown(randomInt, sentCount);
+  await saveNextAllowedAt(state, nowMs + cooldown);
 }
 
 export function createWorkerHandler(
@@ -160,18 +176,22 @@ export function createWorkerHandler(
         );
         const shouldRetry = outcome === OUTCOME_RETRY;
         if (shouldRetry) {
+          await scheduleCooldown(dependencies.state, randomInt, 0, now());
           failures.push(failure(record));
           continue;
         }
 
         await dependencies.queue.delete(record.receiptHandle);
         const isSent = outcome === OUTCOME_SENT;
+        const sentCount = isSent
+          ? await dependencies.state.incrementCounter(
+              SEND_POLICY_PK,
+              SEND_POLICY_SEND_COUNT_SK,
+              SEND_POLICY_SEND_COUNT_TTL_SECONDS,
+            )
+          : 0;
+        await scheduleCooldown(dependencies.state, randomInt, sentCount, now());
         if (isSent) {
-          const cooldown = randomInt(
-            dependencies.config.cooldownMinMs,
-            dependencies.config.cooldownMaxMs,
-          );
-          await saveNextAllowedAt(dependencies.state, now() + cooldown);
           await recordHeartbeat(dependencies.state, now());
         }
       }

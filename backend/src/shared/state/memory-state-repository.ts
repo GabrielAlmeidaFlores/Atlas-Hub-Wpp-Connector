@@ -1,6 +1,12 @@
 import { KEY_SEPARATOR, MILLISECONDS_PER_SECOND } from '@/shared/core/constants';
 import type { StateRepository } from '@/shared/state/state-repository';
-import type { AcquireLockInput, StateRecord } from '@/shared/state/types';
+import type {
+  AcquireLockInput,
+  CounterKey,
+  CounterReservation,
+  CounterReservationResult,
+  StateRecord,
+} from '@/shared/state/types';
 
 function mapKey(pk: string, sk: string): string {
   return `${pk}${KEY_SEPARATOR}${sk}`;
@@ -88,6 +94,60 @@ export class MemoryStateRepository implements StateRepository {
       ttl: expiresAt,
     });
     return Promise.resolve(count);
+  }
+
+  reserveCounters(entries: readonly CounterReservation[]): Promise<CounterReservationResult> {
+    for (const entry of entries) {
+      const current = this.records.get(mapKey(entry.pk, entry.sk));
+      const currentCount = current?.value['count'];
+      const count = typeof currentCount === 'number' ? currentCount : 0;
+      const isAtLimit = count >= entry.limit;
+      if (isAtLimit) {
+        return Promise.resolve({ reserved: false, failedPk: entry.pk, failedSk: entry.sk });
+      }
+    }
+    for (const entry of entries) {
+      const key = mapKey(entry.pk, entry.sk);
+      const current = this.records.get(key);
+      const currentCount = current?.value['count'];
+      const count = (typeof currentCount === 'number' ? currentCount : 0) + 1;
+      const expiresAt = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + entry.ttlSeconds;
+      this.records.set(key, {
+        pk: entry.pk,
+        sk: entry.sk,
+        value: { count },
+        ttl: expiresAt,
+      });
+    }
+    return Promise.resolve({ reserved: true });
+  }
+
+  releaseCounters(entries: readonly CounterKey[]): Promise<void> {
+    for (const entry of entries) {
+      const key = mapKey(entry.pk, entry.sk);
+      const current = this.records.get(key);
+      const isMissing = current === undefined;
+      if (isMissing) {
+        continue;
+      }
+      const currentCount = current.value['count'];
+      const isNumber = typeof currentCount === 'number';
+      const isNotNumber = !isNumber;
+      if (isNotNumber) {
+        continue;
+      }
+      const nextCount = currentCount - 1;
+      const isZero = nextCount <= 0;
+      if (isZero) {
+        this.records.delete(key);
+        continue;
+      }
+      this.records.set(key, {
+        ...current,
+        value: { ...current.value, count: nextCount },
+      });
+    }
+    return Promise.resolve();
   }
 
   releaseCounter(pk: string, sk: string, expectedCount: number): Promise<void> {

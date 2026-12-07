@@ -82,6 +82,8 @@ provider:
   environment:
     STAGE: ${self:provider.stage}
     LOG_LEVEL: ${env:LOG_LEVEL, 'INFO'}
+    SEND_POLICY_ENABLED: ${env:SEND_POLICY_ENABLED, 'false'}
+    SEND_POLICY_SHADOW: ${env:SEND_POLICY_SHADOW, 'true'}
     CORS_ORIGINS: ${self:custom.corsOrigins.${self:provider.stage}}
     ATLAS_WEBHOOK_SECRET: ${env:ATLAS_WEBHOOK_SECRET, ''}
     AUTH_MODE: ${env:AUTH_MODE, 'cognito'}

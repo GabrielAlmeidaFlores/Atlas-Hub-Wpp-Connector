@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Added
 
+- Política de pacing do worker com warm-up, rampa diária e quotas por minuto, hora e dia.
+- Modelo de digitação com WPM, distribuições log-normal/Gaussiana e pausas de pensamento.
+- Cooldown aplicado também após falha terminal e retry.
+- Modo shadow e kill switch da política de envio.
+
 - Padronização da UI do admin com componentes reutilizáveis (`Button`, `Field`, `Input`, `Textarea`, `Checkbox`, `Badge`, `Card`, `Alert`, `SegmentedControl`, `ToggleChip`).
 - Documentação do design system em `admin/DESIGN.md`.
 - Refinamento visual: empty states compactos, status de conexão traduzidos e hero de conexão rebalanceado.

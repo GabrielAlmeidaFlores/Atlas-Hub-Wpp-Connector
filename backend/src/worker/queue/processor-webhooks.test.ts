@@ -15,11 +15,7 @@ import type { WebhookService } from '@/shared/webhooks/service';
 import type { WorkerConfig } from '@/worker/config';
 
 const CONFIG: WorkerConfig = {
-  typingMinMsPerChar: 0,
-  typingMaxMsPerChar: 0,
   typingMaxTotalMs: 0,
-  cooldownMinMs: 0,
-  cooldownMaxMs: 0,
   presenceRefreshMs: 1_000,
   readDelayMinMs: 0,
   readDelayMaxMs: 0,

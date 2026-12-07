@@ -6,6 +6,7 @@ import { MemoryEndpointRepository } from '@/shared/endpoints/memory-repository';
 import { EndpointService } from '@/shared/endpoints/service';
 import { MemoryJobRepository } from '@/shared/messages/memory-job-repository';
 import { MemoryStateRepository } from '@/shared/state/memory-state-repository';
+import { SendPolicyService } from '@/worker/state/send-policy';
 import { createWebhookIngestHandler } from '@/functions/webhook-ingest';
 
 const WHATSAPP_FIELD = '51bcf3d8-8ed3-43b6-bc72-e50a85677b3a';
@@ -71,6 +72,7 @@ async function setup(): Promise<{
       jobs,
       queue: { publish: vi.fn().mockResolvedValue(undefined) },
       connections,
+      policy: new SendPolicyService(state),
       now: () => 1_000,
     }),
     token: created.token,
@@ -137,6 +139,7 @@ describe('webhookIngest', () => {
       jobs: new MemoryJobRepository(),
       queue: { publish: vi.fn().mockResolvedValue(undefined) },
       connections,
+      policy: new SendPolicyService(state),
       now: () => 1_000,
     });
 
@@ -182,6 +185,7 @@ describe('webhookIngest', () => {
       jobs,
       queue: { publish: vi.fn().mockResolvedValue(undefined) },
       connections,
+      policy: new SendPolicyService(state),
       now: () => 1_000,
     });
 
@@ -225,6 +229,7 @@ describe('webhookIngest', () => {
       jobs: new MemoryJobRepository(),
       queue: { publish: vi.fn().mockRejectedValue(new Error('queue down')) },
       connections,
+      policy: new SendPolicyService(state),
       now: () => 1_000,
     });
 
@@ -268,6 +273,7 @@ describe('webhookIngest', () => {
       jobs: new MemoryJobRepository(),
       queue: { publish: vi.fn().mockResolvedValue(undefined) },
       connections,
+      policy: new SendPolicyService(state),
       now: () => 1_000,
     });
 

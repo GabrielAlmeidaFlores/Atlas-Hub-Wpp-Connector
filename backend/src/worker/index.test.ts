@@ -1,6 +1,11 @@
 import type { SQSEvent } from 'aws-lambda';
 import { describe, expect, it, vi } from 'vitest';
-import { CONNECTION_STATUS_PAIRED } from '@/shared/core/constants';
+import {
+  CONNECTION_STATUS_PAIRED,
+  STATE_ATTRIBUTE_NEXT_ALLOWED_AT,
+  STATE_PK_PACING,
+  STATE_SK_OUTBOUND,
+} from '@/shared/core/constants';
 import { ConnectionService } from '@/shared/connection/connection-service';
 import { MemoryJobRepository } from '@/shared/messages/memory-job-repository';
 import type { OutboundQueue } from '@/shared/queue/outbound-queue';
@@ -11,11 +16,7 @@ import { createWorkerHandler } from '@/worker/index';
 import type { WorkerConfig } from '@/worker/config';
 
 const CONFIG: WorkerConfig = {
-  typingMinMsPerChar: 0,
-  typingMaxMsPerChar: 0,
   typingMaxTotalMs: 0,
-  cooldownMinMs: 0,
-  cooldownMaxMs: 0,
   presenceRefreshMs: 1_000,
   readDelayMinMs: 0,
   readDelayMaxMs: 0,
@@ -97,6 +98,8 @@ describe('worker handler', () => {
       status: 'SENT',
       providerMessageId: 'provider-worker',
     });
+    const pacing = await state.get(STATE_PK_PACING, STATE_SK_OUTBOUND);
+    expect(pacing?.value[STATE_ATTRIBUTE_NEXT_ALLOWED_AT]).toBeGreaterThan(1_000);
   });
 
   it('returns the record as batch failure when sending fails', async () => {
@@ -135,5 +138,7 @@ describe('worker handler', () => {
     await expect(jobs.findById(job.messageId)).resolves.toMatchObject({
       status: 'RETRYING',
     });
+    const pacing = await state.get(STATE_PK_PACING, STATE_SK_OUTBOUND);
+    expect(pacing?.value[STATE_ATTRIBUTE_NEXT_ALLOWED_AT]).toBeGreaterThan(1_000);
   });
 });

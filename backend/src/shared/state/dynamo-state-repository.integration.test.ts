@@ -5,11 +5,13 @@ const PK = 'INTEGRATION_STATE';
 const SK = 'record';
 const OWNER = 'integration-owner';
 const LIST_PK = 'INTEGRATION_LIST';
+const RESERVE_PK = 'INTEGRATION_RESERVE';
 const repository = new DynamoStateRepository();
 
 afterAll(async () => {
   await repository.deleteByPk(PK);
   await repository.deleteByPk(LIST_PK);
+  await repository.deleteByPk(RESERVE_PK);
 });
 
 describe('DynamoStateRepository integration', () => {
@@ -65,5 +67,31 @@ describe('DynamoStateRepository integration', () => {
 
     const deleted = await repository.deleteByPk(PK);
     expect(deleted).toBeGreaterThanOrEqual(1);
+  });
+
+  it('reserves counters atomically and releases them', async () => {
+    const entries = [
+      { pk: RESERVE_PK, sk: 'minute', limit: 1, ttlSeconds: 120 },
+      { pk: RESERVE_PK, sk: 'hour', limit: 10, ttlSeconds: 120 },
+      { pk: RESERVE_PK, sk: 'day', limit: 10, ttlSeconds: 120 },
+    ];
+    await expect(repository.reserveCounters(entries)).resolves.toEqual({ reserved: true });
+    await expect(repository.reserveCounters(entries)).resolves.toEqual({ reserved: false });
+
+    await repository.releaseCounters(entries);
+    const minuteAfterRelease = await repository.get(RESERVE_PK, 'minute');
+    expect(minuteAfterRelease?.value['count']).toBe(0);
+    await expect(repository.reserveCounters(entries)).resolves.toEqual({ reserved: true });
+    await repository.deleteByPk(RESERVE_PK);
+
+    await repository.put({ pk: RESERVE_PK, sk: 'blocked', value: { count: 1 } });
+    const rollbackEntries = [
+      { pk: RESERVE_PK, sk: 'allowed', limit: 1, ttlSeconds: 120 },
+      { pk: RESERVE_PK, sk: 'blocked', limit: 1, ttlSeconds: 120 },
+    ];
+    await expect(repository.reserveCounters(rollbackEntries)).resolves.toEqual({
+      reserved: false,
+    });
+    await expect(repository.get(RESERVE_PK, 'allowed')).resolves.toBeNull();
   });
 });

@@ -1,11 +1,16 @@
-import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+import {
+  ConditionalCheckFailedException,
+  TransactionCanceledException,
+} from '@aws-sdk/client-dynamodb';
 import {
   DeleteCommand,
   GetCommand,
   PutCommand,
   QueryCommand,
+  TransactWriteCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
+import type { TransactWriteItem } from '@aws-sdk/lib-dynamodb';
 import {
   MILLISECONDS_PER_SECOND,
   STATE_ATTRIBUTE_CREATED_AT,
@@ -19,7 +24,13 @@ import {
 import { STATE_TABLE_NAME } from '@/shared/core/env';
 import { getDocumentClient } from '@/shared/db/client';
 import type { StateRepository } from '@/shared/state/state-repository';
-import type { AcquireLockInput, StateRecord } from '@/shared/state/types';
+import type {
+  AcquireLockInput,
+  CounterKey,
+  CounterReservation,
+  CounterReservationResult,
+  StateRecord,
+} from '@/shared/state/types';
 
 const LOCK_ACQUIRE_CONDITION = 'attribute_not_exists(pk) OR expiresAt < :now';
 const LOCK_RELEASE_CONDITION = 'ownerId = :ownerId';
@@ -38,6 +49,9 @@ const RELEASE_COUNTER_EXPRESSION = `ADD ${COUNTER_NAME} ${COUNTER_DECREMENT_VALU
 const RELEASE_COUNTER_CONDITION = `${COUNTER_NAME} = :expectedCount`;
 const TTL_VALUE = ':ttl';
 const INCREMENT_EXPRESSION = `SET ${TTL_NAME} = ${TTL_VALUE} ADD ${COUNTER_NAME} ${COUNTER_VALUE}`;
+const RESERVE_COUNTER_CONDITION = `attribute_not_exists(${COUNTER_NAME}) OR ${COUNTER_NAME} < :limit`;
+const LIMIT_VALUE = ':limit';
+const RELEASE_COUNTER_EXISTS_CONDITION = `attribute_exists(${COUNTER_NAME})`;
 const STATE_LIST_DEFAULT_LIMIT = 50;
 
 function toStateRecord(item: Record<string, unknown>): StateRecord {
@@ -60,6 +74,49 @@ function toStateRecord(item: Record<string, unknown>): StateRecord {
     sk,
     value,
     ...(hasTtl ? { ttl: resolvedTtl } : {}),
+  };
+}
+
+function toReserveCounterItem(entry: CounterReservation): TransactWriteItem {
+  return {
+    Update: {
+      TableName: STATE_TABLE_NAME,
+      Key: {
+        [STATE_ATTRIBUTE_PK]: entry.pk,
+        [STATE_ATTRIBUTE_SK]: entry.sk,
+      },
+      UpdateExpression: INCREMENT_EXPRESSION,
+      ConditionExpression: RESERVE_COUNTER_CONDITION,
+      ExpressionAttributeNames: {
+        [COUNTER_NAME]: COUNTER_ATTRIBUTE,
+        [TTL_NAME]: STATE_ATTRIBUTE_TTL,
+      },
+      ExpressionAttributeValues: {
+        [COUNTER_VALUE]: 1,
+        [LIMIT_VALUE]: entry.limit,
+        [TTL_VALUE]: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + entry.ttlSeconds,
+      },
+    },
+  };
+}
+
+function toReleaseCounterItem(entry: CounterKey): TransactWriteItem {
+  return {
+    Update: {
+      TableName: STATE_TABLE_NAME,
+      Key: {
+        [STATE_ATTRIBUTE_PK]: entry.pk,
+        [STATE_ATTRIBUTE_SK]: entry.sk,
+      },
+      UpdateExpression: RELEASE_COUNTER_EXPRESSION,
+      ConditionExpression: RELEASE_COUNTER_EXISTS_CONDITION,
+      ExpressionAttributeNames: {
+        [COUNTER_NAME]: COUNTER_ATTRIBUTE,
+      },
+      ExpressionAttributeValues: {
+        [COUNTER_DECREMENT_VALUE]: -1,
+      },
+    },
   };
 }
 
@@ -221,6 +278,41 @@ export class DynamoStateRepository implements StateRepository {
     const count = attributes?.[COUNTER_ATTRIBUTE];
     const isCountNumber = typeof count === TYPEOF_NUMBER;
     return isCountNumber ? Number(count) : 0;
+  }
+
+  async reserveCounters(entries: readonly CounterReservation[]): Promise<CounterReservationResult> {
+    const hasNoEntries = entries.length === 0;
+    if (hasNoEntries) {
+      return { reserved: true };
+    }
+    const transactItems = entries.map(toReserveCounterItem);
+    try {
+      await this.documentClient.send(new TransactWriteCommand({ TransactItems: transactItems }));
+      return { reserved: true };
+    } catch (error) {
+      const isCanceled = error instanceof TransactionCanceledException;
+      if (isCanceled) {
+        return { reserved: false };
+      }
+      throw error;
+    }
+  }
+
+  async releaseCounters(entries: readonly CounterKey[]): Promise<void> {
+    const hasNoEntries = entries.length === 0;
+    if (hasNoEntries) {
+      return;
+    }
+    const transactItems = entries.map(toReleaseCounterItem);
+    try {
+      await this.documentClient.send(new TransactWriteCommand({ TransactItems: transactItems }));
+    } catch (error) {
+      const isCanceled = error instanceof TransactionCanceledException;
+      const shouldRethrow = !isCanceled;
+      if (shouldRethrow) {
+        throw error;
+      }
+    }
   }
 
   async releaseCounter(pk: string, sk: string, expectedCount: number): Promise<void> {

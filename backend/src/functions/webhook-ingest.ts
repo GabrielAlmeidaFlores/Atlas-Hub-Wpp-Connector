@@ -52,6 +52,7 @@ import { DynamoEndpointRepository } from '@/shared/endpoints/dynamo-repository';
 import { EndpointNotFoundError, EndpointRateLimitError } from '@/shared/endpoints/errors';
 import { endpointTokenMatches } from '@/shared/endpoints/token';
 import { EndpointService } from '@/shared/endpoints/service';
+import { SendPolicyService } from '@/worker/state/send-policy';
 import type { EndpointRecord, EndpointRequestRecord } from '@/shared/endpoints/types';
 
 const HANDLER_NAME = 'webhookIngest';
@@ -69,6 +70,8 @@ const REQUEST_FIELD = 'body';
 const REQUEST_LOG_FAILED = 'Falha ao gravar request log';
 const WHATSAPP_UNPAIRED_CODE = 'WHATSAPP_UNPAIRED';
 const WEBHOOK_ORIGIN_HEADER = ENDPOINT_WEBHOOK_HEADER_INTERNAL_EVENT.toLowerCase();
+const POLICY_LIMIT = 'Limite de envio do WhatsApp';
+const POLICY_SHADOW_BLOCKED = 'Envio seria bloqueado pela política';
 
 const log = createLogger(HANDLER_NAME);
 
@@ -77,6 +80,7 @@ export interface WebhookIngestDependencies {
   readonly jobs: JobRepository;
   readonly queue: Pick<OutboundQueue, 'publish'>;
   readonly connections: ConnectionService;
+  readonly policy: SendPolicyService;
   readonly now?: () => number;
 }
 
@@ -278,12 +282,38 @@ export function createWebhookIngestHandler(
       const webhookOrigin = headers[WEBHOOK_ORIGIN_HEADER];
       const hasWebhookOrigin = webhookOrigin !== undefined;
       const requestPayloadBytes = Buffer.byteLength(raw, UTF8_ENCODING);
+      const endpointApiKeyId = `${ENDPOINT_IDEMPOTENCY_API_KEY_PREFIX}${currentEndpoint.endpointId}`;
+      const existingJob =
+        hasIdempotencyKey && idempotencyKey !== undefined
+          ? await dependencies.jobs.findByIdempotencyKey(endpointApiKeyId, idempotencyKey)
+          : null;
+      const hasExistingJob = existingJob !== null;
+      const connection = await dependencies.connections.getStatus();
+      const policyDecision = hasExistingJob
+        ? { allowed: true, shadow: false, wouldBlock: false }
+        : await dependencies.policy.reserve(connection, startedAt);
+      const isPolicyBlocked = !policyDecision.allowed;
+      if (isPolicyBlocked) {
+        log.warn(POLICY_SHADOW_BLOCKED, {
+          endpointId: currentEndpoint.endpointId,
+          reason: policyDecision.reason,
+          retryAfterSeconds: policyDecision.retryAfterSeconds,
+        });
+        return tooManyRequests(event, POLICY_LIMIT, policyDecision.retryAfterSeconds);
+      }
+      const isShadowBlocked = policyDecision.shadow && policyDecision.wouldBlock;
+      if (isShadowBlocked) {
+        log.warn(POLICY_SHADOW_BLOCKED, {
+          endpointId: currentEndpoint.endpointId,
+          reason: policyDecision.reason,
+        });
+      }
       let enqueued: Awaited<ReturnType<typeof enqueueMessage>>;
       try {
         enqueued = await enqueueMessage({
           jobs: dependencies.jobs,
           queue: dependencies.queue,
-          apiKeyId: `${ENDPOINT_IDEMPOTENCY_API_KEY_PREFIX}${currentEndpoint.endpointId}`,
+          apiKeyId: endpointApiKeyId,
           to: mapping.to ?? EMPTY_STRING,
           text: mapping.text ?? EMPTY_STRING,
           endpointId: currentEndpoint.endpointId,
@@ -298,6 +328,7 @@ export function createWebhookIngestHandler(
           now: now(),
         });
       } catch (error) {
+        await dependencies.policy.release(policyDecision.reservation);
         if (hasReservation) {
           await dependencies.endpoints.releaseReservation(reservation);
         }
@@ -307,6 +338,9 @@ export function createWebhookIngestHandler(
       const shouldReleaseReservation = isDuplicate && hasReservation;
       if (shouldReleaseReservation) {
         await dependencies.endpoints.releaseReservation(reservation);
+      }
+      if (isDuplicate) {
+        await dependencies.policy.release(policyDecision.reservation);
       }
       const status = isDuplicate
         ? ENDPOINT_REQUEST_STATUS_DUPLICATE
@@ -389,9 +423,12 @@ export function createWebhookIngestHandler(
   };
 }
 
+const stateRepository = new DynamoStateRepository();
+
 export const handler = createWebhookIngestHandler({
-  endpoints: new EndpointService(new DynamoEndpointRepository(), new DynamoStateRepository()),
+  endpoints: new EndpointService(new DynamoEndpointRepository(), stateRepository),
   jobs: new DynamoJobRepository(),
   queue: OutboundQueue.create(),
-  connections: new ConnectionService(new DynamoStateRepository()),
+  connections: new ConnectionService(stateRepository),
+  policy: new SendPolicyService(stateRepository),
 });

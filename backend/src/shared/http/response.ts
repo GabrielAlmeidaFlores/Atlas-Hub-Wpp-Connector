@@ -161,10 +161,17 @@ export function badGateway(event: APIGatewayProxyEvent, body: unknown): APIGatew
 export function tooManyRequests(
   event: APIGatewayProxyEvent,
   message: string,
+  retryAfterSeconds?: number,
 ): APIGatewayProxyResult {
+  const hasRetryAfter = retryAfterSeconds !== undefined;
   return build(
     HTTP_TOO_MANY_REQUESTS,
-    { code: CODE_TOO_MANY_REQUESTS, error: ERROR_TOO_MANY_REQUESTS, message },
+    {
+      code: CODE_TOO_MANY_REQUESTS,
+      error: ERROR_TOO_MANY_REQUESTS,
+      message,
+      ...(hasRetryAfter ? { retryAfterSeconds } : {}),
+    },
     event,
   );
 }

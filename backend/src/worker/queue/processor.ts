@@ -131,8 +131,6 @@ export async function processJob(
       jid,
       text,
       unreadKeys,
-      typingMinMsPerChar: dependencies.config.typingMinMsPerChar,
-      typingMaxMsPerChar: dependencies.config.typingMaxMsPerChar,
       typingMaxTotalMs: dependencies.config.typingMaxTotalMs,
       readDelayMinMs: dependencies.config.readDelayMinMs,
       readDelayMaxMs: dependencies.config.readDelayMaxMs,

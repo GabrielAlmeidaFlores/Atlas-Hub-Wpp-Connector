@@ -6,6 +6,7 @@ import { ConnectionService } from '@/shared/connection/connection-service';
 import { MemoryJobRepository } from '@/shared/messages/memory-job-repository';
 import type { OutboundQueue } from '@/shared/queue/outbound-queue';
 import { MemoryStateRepository } from '@/shared/state/memory-state-repository';
+import { DEFAULT_SEND_POLICY_LIMITS, SendPolicyService } from '@/worker/state/send-policy';
 
 const API_KEY_ID = 'key-1';
 const publish = vi.fn().mockResolvedValue(undefined);
@@ -34,9 +35,15 @@ describe('messagesCreate handler', () => {
 
   it('enqueues a message when WhatsApp is paired', async () => {
     const jobs = new MemoryJobRepository();
-    const connections = new ConnectionService(new MemoryStateRepository());
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
     await connections.setStatus(CONNECTION_STATUS_PAIRED);
-    const handler = createMessagesCreateHandler({ jobs, queue, connections });
+    const handler = createMessagesCreateHandler({
+      jobs,
+      queue,
+      connections,
+      policy: new SendPolicyService(state),
+    });
 
     const result = await handler(buildEvent());
 
@@ -50,8 +57,14 @@ describe('messagesCreate handler', () => {
 
   it('rejects when WhatsApp is not paired', async () => {
     const jobs = new MemoryJobRepository();
-    const connections = new ConnectionService(new MemoryStateRepository());
-    const handler = createMessagesCreateHandler({ jobs, queue, connections });
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    const handler = createMessagesCreateHandler({
+      jobs,
+      queue,
+      connections,
+      policy: new SendPolicyService(state),
+    });
 
     const result = await handler(buildEvent());
 
@@ -61,9 +74,15 @@ describe('messagesCreate handler', () => {
 
   it('rejects invalid payloads', async () => {
     const jobs = new MemoryJobRepository();
-    const connections = new ConnectionService(new MemoryStateRepository());
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
     await connections.setStatus(CONNECTION_STATUS_PAIRED);
-    const handler = createMessagesCreateHandler({ jobs, queue, connections });
+    const handler = createMessagesCreateHandler({
+      jobs,
+      queue,
+      connections,
+      policy: new SendPolicyService(state),
+    });
 
     const result = await handler(
       buildEvent({ body: JSON.stringify({ to: '11999999999', text: '' }) }),
@@ -72,11 +91,75 @@ describe('messagesCreate handler', () => {
     expect(result.statusCode).toBe(400);
   });
 
+  it('returns 429 during connection warm-up', async () => {
+    const jobs = new MemoryJobRepository();
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    await connections.setStatus(CONNECTION_STATUS_PAIRED);
+    const handler = createMessagesCreateHandler({
+      jobs,
+      queue,
+      connections,
+      policy: new SendPolicyService(state, DEFAULT_SEND_POLICY_LIMITS, true, false),
+    });
+
+    const result = await handler(buildEvent());
+
+    expect(result.statusCode).toBe(429);
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('does not consume quota for an idempotent duplicate', async () => {
+    const jobs = new MemoryJobRepository();
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    const oldPairedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1_000).toISOString();
+    await connections.setStatus(CONNECTION_STATUS_PAIRED, {
+      pairedAt: oldPairedAt,
+      reconnectedAt: oldPairedAt,
+      warmupCompletedAt: oldPairedAt,
+    });
+    const policy = new SendPolicyService(
+      state,
+      { ...DEFAULT_SEND_POLICY_LIMITS, maxPerMinute: 1 },
+      true,
+      false,
+    );
+    const handler = createMessagesCreateHandler({ jobs, queue, connections, policy });
+    const body = JSON.stringify({
+      to: '+5511999999999',
+      text: 'Olá',
+      idempotencyKey: 'delivery-1',
+    });
+
+    const first = await handler(buildEvent({ body }));
+    const second = await handler(buildEvent({ body }));
+    const third = await handler(
+      buildEvent({
+        body: JSON.stringify({
+          to: '+5511999999999',
+          text: 'Outra mensagem',
+          idempotencyKey: 'delivery-2',
+        }),
+      }),
+    );
+
+    expect(first.statusCode).toBe(202);
+    expect(second.statusCode).toBe(202);
+    expect(third.statusCode).toBe(429);
+  });
+
   it('rejects missing API key context', async () => {
     const jobs = new MemoryJobRepository();
-    const connections = new ConnectionService(new MemoryStateRepository());
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
     await connections.setStatus(CONNECTION_STATUS_PAIRED);
-    const handler = createMessagesCreateHandler({ jobs, queue, connections });
+    const handler = createMessagesCreateHandler({
+      jobs,
+      queue,
+      connections,
+      policy: new SendPolicyService(state),
+    });
 
     const result = await handler(buildEvent({ requestContext: { authorizer: {} } }));
 

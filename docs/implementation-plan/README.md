@@ -78,6 +78,9 @@ Construir uma API e um painel administrativo para:
 40. [`39-ENDPOINT-MESSAGE-VARIANTS-REREVIEW.md`](./39-ENDPOINT-MESSAGE-VARIANTS-REREVIEW.md) — re-revisão do plano de variantes de mensagem.
 41. [`40-ENDPOINT-MESSAGE-VARIANTS-IMPACT-ANALYSIS.md`](./40-ENDPOINT-MESSAGE-VARIANTS-IMPACT-ANALYSIS.md) — análise de impacto das variantes de mensagem.
 42. [`41-ENDPOINT-MESSAGE-VARIANTS-STANDARDS.md`](./41-ENDPOINT-MESSAGE-VARIANTS-STANDARDS.md) — contrato de padrões para implementação.
+43. [`42-HUMAN-BEHAVIOR-COMPLIANCE-PLAN.md`](./42-HUMAN-BEHAVIOR-COMPLIANCE-PLAN.md) — plano de comportamento humano, pacing e conformidade.
+44. [`43-HUMAN-BEHAVIOR-COMPLIANCE-PLAN-REVIEW.md`](./43-HUMAN-BEHAVIOR-COMPLIANCE-PLAN-REVIEW.md) — revisão independente do plano 42.
+45. [`44-HUMAN-BEHAVIOR-COMPLIANCE-REREVIEW.md`](./44-HUMAN-BEHAVIOR-COMPLIANCE-REREVIEW.md) — re-revisão do plano 42.
 
 ## Princípios
 

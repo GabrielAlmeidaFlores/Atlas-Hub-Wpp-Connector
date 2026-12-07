@@ -36,8 +36,6 @@ describe('executeHumanSend', () => {
       jid: JID,
       text: 'Mensagem teste 1',
       unreadKeys: [KEY],
-      typingMinMsPerChar: 1_000,
-      typingMaxMsPerChar: 1_000,
       typingMaxTotalMs: 120_000,
       readDelayMinMs: 0,
       readDelayMaxMs: 0,
@@ -48,15 +46,9 @@ describe('executeHumanSend', () => {
 
     expect(result).toBe(resultPayload);
     expect(read).toHaveBeenCalledWith([KEY]);
-    expect(presence.mock.calls).toEqual([
-      ['available'],
-      ['composing', JID],
-      ['composing', JID],
-      ['composing', JID],
-      ['paused', JID],
-    ]);
+    expect(presence.mock.calls).toEqual([['available'], ['composing', JID], ['paused', JID]]);
     expect(send).toHaveBeenCalledWith(JID, 'Mensagem teste 1');
-    expect(sleep).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
   });
 
   it('continues sending when presence or read fails', async () => {
@@ -71,8 +63,6 @@ describe('executeHumanSend', () => {
       jid: JID,
       text: 'Olá',
       unreadKeys: [KEY],
-      typingMinMsPerChar: 0,
-      typingMaxMsPerChar: 0,
       typingMaxTotalMs: 0,
       readDelayMinMs: 0,
       readDelayMaxMs: 0,

@@ -241,6 +241,8 @@ cp .env.example .env.local
 | `LOCAL_ADMIN_TOKEN`     | Local             | Token do admin no modo local                         |
 | `QR_ACCESS_TOKEN`       | Local             | Token local da rota pública de QR                    |
 | `QR_SSM_PARAMETER_NAME` | Não               | Parâmetro SSM `SecureString` do token público de QR  |
+| `SEND_POLICY_ENABLED`   | Não               | Ativa warm-up e quotas de envio; padrão `false`      |
+| `SEND_POLICY_SHADOW`    | Não               | Calcula bloqueios sem bloquear; padrão `true`       |
 
 Nunca commitar `.env.local` ou secrets reais.
 

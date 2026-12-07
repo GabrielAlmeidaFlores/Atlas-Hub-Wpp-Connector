@@ -1,4 +1,10 @@
-import type { AcquireLockInput, StateRecord } from '@/shared/state/types';
+import type {
+  AcquireLockInput,
+  CounterKey,
+  CounterReservation,
+  CounterReservationResult,
+  StateRecord,
+} from '@/shared/state/types';
 
 export interface StateRepository {
   get(pk: string, sk: string): Promise<StateRecord | null>;
@@ -9,7 +15,15 @@ export interface StateRepository {
   acquireLock(input: AcquireLockInput): Promise<boolean>;
   releaseLock(pk: string, sk: string, ownerId: string): Promise<void>;
   incrementCounter(pk: string, sk: string, ttlSeconds: number): Promise<number>;
+  reserveCounters(entries: readonly CounterReservation[]): Promise<CounterReservationResult>;
+  releaseCounters(entries: readonly CounterKey[]): Promise<void>;
   releaseCounter(pk: string, sk: string, expectedCount: number): Promise<void>;
 }
 
-export type { AcquireLockInput, StateRecord };
+export type {
+  AcquireLockInput,
+  CounterKey,
+  CounterReservation,
+  CounterReservationResult,
+  StateRecord,
+};
