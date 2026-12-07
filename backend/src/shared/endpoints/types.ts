@@ -93,6 +93,7 @@ export interface EndpointRequestRecord {
   readonly duplicate?: boolean;
   readonly errorCode?: string;
   readonly errorMessage?: string;
+  readonly text?: string;
   readonly receivedAt: string;
   readonly durationMs: number;
   readonly payloadHash: string;
@@ -105,6 +106,7 @@ export interface EndpointRequestView extends EndpointRequestRecord {
   readonly providerMessageId?: string;
   readonly messageError?: string;
   readonly to?: string;
+  readonly text?: string;
   readonly textPreview?: string;
   readonly textLength?: number;
   readonly variantId?: string;

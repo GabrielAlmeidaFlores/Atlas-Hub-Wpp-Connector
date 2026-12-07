@@ -175,6 +175,7 @@ export interface EndpointRequestView {
   readonly errorMessage?: string;
   readonly messageError?: string;
   readonly to?: string;
+  readonly text?: string;
   readonly textPreview?: string;
   readonly textLength?: number;
   readonly variantId?: string;

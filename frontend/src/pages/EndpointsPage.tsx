@@ -4,7 +4,6 @@ import { apiRequest } from '@/lib/api/client';
 import type {
   CreatedEndpointResponse,
   EndpointRecord,
-  EndpointRequestView,
   EndpointRequestsResponse,
   EndpointSelectionStrategy,
   EndpointTestResponse,
@@ -183,8 +182,6 @@ export function EndpointsPage(): ReactNode {
   const [requestsFor, setRequestsFor] = useState<EndpointRecord | null>(null);
   const [requests, setRequests] = useState<EndpointRequestsResponse | null>(null);
   const [expandedRequestId, setExpandedRequestId] = useState<string | null>(null);
-  const [revealedRequests, setRevealedRequests] = useState<Record<string, string>>({});
-  const [revealingRequestId, setRevealingRequestId] = useState<string | null>(null);
   const [isRequestsLoading, setIsRequestsLoading] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -447,7 +444,6 @@ export function EndpointsPage(): ReactNode {
     setRequestsFor(endpoint);
     setRequests(null);
     setExpandedRequestId(null);
-    setRevealedRequests({});
     setIsRequestsLoading(true);
     try {
       const response = await apiRequest<EndpointRequestsResponse>(
@@ -486,25 +482,6 @@ export function EndpointsPage(): ReactNode {
       });
     } finally {
       setIsRequestsLoading(false);
-    }
-  };
-
-  const revealRequestText = async (item: EndpointRequestView): Promise<void> => {
-    if (item.messageId === undefined) return;
-    setRevealingRequestId(item.requestId);
-    try {
-      const response = await apiRequest<{ text: string }>(`/admin/jobs/${item.messageId}/reveal`, {
-        method: 'POST',
-      });
-      setRevealedRequests((current) => ({ ...current, [item.requestId]: response.text }));
-    } catch (caught) {
-      addToast({
-        type: 'error',
-        title: 'Falha ao revelar mensagem',
-        description: caught instanceof Error ? caught.message : 'Erro inesperado',
-      });
-    } finally {
-      setRevealingRequestId(null);
     }
   };
 
@@ -978,8 +955,6 @@ export function EndpointsPage(): ReactNode {
           <div className="space-y-3">
             {requests.items.map((item) => {
               const isExpanded = expandedRequestId === item.requestId;
-              const revealedText = revealedRequests[item.requestId];
-              const hasRevealed = revealedText !== undefined;
               const requestTone = REQUEST_TONE[item.requestStatus] ?? 'neutral';
               const messageTone = MESSAGE_TONE[item.messageStatus ?? 'MISSING'] ?? 'neutral';
               return (
@@ -1085,23 +1060,20 @@ export function EndpointsPage(): ReactNode {
                         <dd className="text-foreground">{item.messageError ?? '—'}</dd>
                       </dl>
 
-                      {item.messageId !== undefined ? (
-                        <div className="space-y-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            isLoading={revealingRequestId === item.requestId}
-                            onClick={() => void revealRequestText(item)}
-                          >
-                            {hasRevealed ? 'Mensagem revelada' : 'Revelar mensagem completa'}
-                          </Button>
-                          {hasRevealed ? (
-                            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-[6px] border border-border bg-muted/30 p-3 text-xs text-foreground">
-                              {revealedText}
-                            </pre>
-                          ) : null}
-                        </div>
-                      ) : null}
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                          Mensagem enviada
+                        </p>
+                        {item.text !== undefined && item.text.length > 0 ? (
+                          <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-[6px] border border-border bg-muted/30 p-3 text-xs text-foreground">
+                            {item.text}
+                          </pre>
+                        ) : (
+                          <p className="rounded-[6px] border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+                            Conteúdo não disponível para esta entrega antiga.
+                          </p>
+                        )}
+                      </div>
                     </div>
                   ) : null}
                 </div>

@@ -141,11 +141,13 @@ function requestRecord(input: {
   readonly duplicate?: boolean | undefined;
   readonly errorCode?: string | undefined;
   readonly errorMessage?: string | undefined;
+  readonly text?: string | undefined;
 }): EndpointRequestRecord {
   const hasMessageId = input.messageId !== undefined;
   const hasDuplicate = input.duplicate !== undefined;
   const hasErrorCode = input.errorCode !== undefined;
   const hasErrorMessage = input.errorMessage !== undefined;
+  const hasText = input.text !== undefined;
   return {
     endpointId: input.endpoint.endpointId,
     endpointSlug: input.endpoint.slug,
@@ -156,6 +158,7 @@ function requestRecord(input: {
     ...(hasDuplicate ? { duplicate: input.duplicate } : {}),
     ...(hasErrorCode ? { errorCode: input.errorCode } : {}),
     ...(hasErrorMessage ? { errorMessage: input.errorMessage } : {}),
+    ...(hasText ? { text: input.text } : {}),
     receivedAt: new Date(input.startedAt).toISOString(),
     durationMs: input.now - input.startedAt,
     payloadHash: createHash(HASH_ALGORITHM).update(input.raw).digest(HEX_ENCODING),
@@ -294,6 +297,8 @@ export function createWebhookIngestHandler(
       const status = isDuplicate
         ? ENDPOINT_REQUEST_STATUS_DUPLICATE
         : ENDPOINT_REQUEST_STATUS_QUEUED;
+      const requestText = isDuplicate ? undefined : mapping.text;
+      const hasRequestText = requestText !== undefined;
       await recordSafely(
         dependencies,
         requestRecord({
@@ -306,6 +311,7 @@ export function createWebhookIngestHandler(
           now: now(),
           messageId: enqueued.job.messageId,
           duplicate: isDuplicate,
+          ...(hasRequestText ? { text: requestText } : {}),
         }),
       );
       return accepted(event, {

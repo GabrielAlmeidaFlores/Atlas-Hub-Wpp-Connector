@@ -132,7 +132,8 @@ function requestView(
   const messageError = job?.errorMessage;
   const hasProviderMessageId = providerMessageId !== undefined;
   const hasMessageError = messageError !== undefined;
-  const text = job?.text ?? EMPTY_STRING;
+  const text = record.text ?? job?.text ?? EMPTY_STRING;
+  const hasText = text.length > 0;
   const textPreview = text.slice(0, TEXT_PREVIEW_LENGTH);
   const textLength = text.length;
   const to = job?.to;
@@ -150,6 +151,7 @@ function requestView(
   return {
     ...record,
     messageStatus: jobStatus,
+    ...(hasText ? { text } : {}),
     textPreview,
     textLength,
     ...(hasTo ? { to: maskPhone(to) } : {}),
