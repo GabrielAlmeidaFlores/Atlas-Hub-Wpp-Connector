@@ -27,6 +27,7 @@ import {
   ERROR_TOO_MANY_REQUESTS,
   ERROR_UNAUTHORIZED,
   HTTP_ACCEPTED,
+  HTTP_BAD_GATEWAY,
   HTTP_BAD_REQUEST,
   HTTP_CONFLICT,
   HTTP_CREATED,
@@ -151,6 +152,10 @@ export function serverError(
     { code: CODE_INTERNAL_ERROR, error: ERROR_INTERNAL_SERVER, message },
     event,
   );
+}
+
+export function badGateway(event: APIGatewayProxyEvent, body: unknown): APIGatewayProxyResult {
+  return build(HTTP_BAD_GATEWAY, body, event);
 }
 
 export function tooManyRequests(

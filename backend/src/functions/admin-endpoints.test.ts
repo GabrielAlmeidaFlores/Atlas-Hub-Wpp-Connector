@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEvent } from 'aws-lambda';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAdminEndpointsHandler } from '@/functions/admin-endpoints';
 import { AuditService } from '@/shared/audit/service';
 import { MemoryAuditRepository } from '@/shared/audit/memory-repository';
@@ -7,6 +7,8 @@ import { EndpointService } from '@/shared/endpoints/service';
 import { MemoryEndpointRepository } from '@/shared/endpoints/memory-repository';
 import { MemoryJobRepository } from '@/shared/messages/memory-job-repository';
 import { MemoryStateRepository } from '@/shared/state/memory-state-repository';
+import { WebhookService } from '@/shared/webhooks/service';
+import type { WebhookQueue } from '@/shared/webhooks/queue';
 
 function buildEvent(body: unknown): APIGatewayProxyEvent {
   return {
@@ -34,6 +36,46 @@ interface Harness {
   readonly endpointId: string;
   readonly endpoints: EndpointService;
   readonly jobs: MemoryJobRepository;
+}
+
+function buildWebhookTestEvent(): APIGatewayProxyEvent {
+  return {
+    resource: '/admin/endpoints/{slug}/webhooks/{webhookId}/test',
+    path: '/admin/endpoints/leads/webhooks/w1/test',
+    httpMethod: 'POST',
+    headers: {},
+    body: null,
+    pathParameters: { slug: 'leads', webhookId: 'w1' },
+    queryStringParameters: null,
+    requestContext: {
+      authorizer: {
+        authType: 'cognito',
+        userId: 'admin-1',
+        email: 'admin@atlas.local',
+        groups: 'ADMIN_MASTER',
+      },
+    },
+  } as unknown as APIGatewayProxyEvent;
+}
+
+function buildGetEndpointEvent(): APIGatewayProxyEvent {
+  return {
+    resource: '/admin/endpoints/{slug}',
+    path: '/admin/endpoints/leads',
+    httpMethod: 'GET',
+    headers: {},
+    body: null,
+    pathParameters: { slug: 'leads' },
+    queryStringParameters: null,
+    requestContext: {
+      authorizer: {
+        authType: 'cognito',
+        userId: 'admin-1',
+        email: 'admin@atlas.local',
+        groups: 'ADMIN_MASTER',
+      },
+    },
+  } as unknown as APIGatewayProxyEvent;
 }
 
 function buildRequestEvent(): APIGatewayProxyEvent {
@@ -81,6 +123,7 @@ async function setup(strategy: 'fixed' | 'round_robin' = 'fixed'): Promise<Harne
       endpoints,
       jobs,
       audit: new AuditService(new MemoryAuditRepository()),
+      webhooks: new WebhookService(endpoints, { publish: vi.fn() } as unknown as WebhookQueue),
     }),
     state,
     endpointId: created.endpoint.endpointId,
@@ -88,6 +131,10 @@ async function setup(strategy: 'fixed' | 'round_robin' = 'fixed'): Promise<Harne
     jobs,
   };
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('adminEndpoints test route', () => {
   it('returns the selected variant and rendered text', async () => {
@@ -175,5 +222,71 @@ describe('adminEndpoints test route', () => {
     expect(response.statusCode).toBe(200);
     const counter = await state.get(`ENDPOINT_VARIANT_COUNTER#${endpointId}`, 'counter');
     expect(counter).toBeNull();
+  });
+
+  it('masks webhook secrets in endpoint responses', async () => {
+    const { handler, endpoints } = await setup();
+    await endpoints.update('leads', {
+      webhooks: [
+        {
+          webhookId: 'w1',
+          url: 'https://example.com/hook',
+          secret: '1234567890123456',
+          events: ['message.sent'],
+        },
+      ],
+    });
+
+    const response = await handler(buildGetEndpointEvent());
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body) as {
+      endpoint: { webhooks: readonly Record<string, unknown>[] };
+    };
+    expect(body.endpoint.webhooks[0]?.['secret']).toBeUndefined();
+    expect(body.endpoint.webhooks[0]?.['hasSecret']).toBe(true);
+  });
+
+  it('tests a webhook and returns the destination status', async () => {
+    const { handler, endpoints } = await setup();
+    await endpoints.update('leads', {
+      webhooks: [
+        {
+          webhookId: 'w1',
+          url: 'https://example.com/hook',
+          secret: '1234567890123456',
+          events: ['message.sent'],
+        },
+      ],
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 204 }));
+
+    const response = await handler(buildWebhookTestEvent());
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body) as Record<string, unknown>;
+    expect(body['ok']).toBe(true);
+    expect(body['httpStatus']).toBe(204);
+  });
+
+  it('returns 502 when the webhook destination fails', async () => {
+    const { handler, endpoints } = await setup();
+    await endpoints.update('leads', {
+      webhooks: [
+        {
+          webhookId: 'w1',
+          url: 'https://example.com/hook',
+          secret: '1234567890123456',
+          events: ['message.sent'],
+        },
+      ],
+    });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
+
+    const response = await handler(buildWebhookTestEvent());
+
+    expect(response.statusCode).toBe(502);
+    const body = JSON.parse(response.body) as Record<string, unknown>;
+    expect(body['ok']).toBe(false);
   });
 });

@@ -35,6 +35,9 @@ import {
   SQS_TRUE,
   SQS_VISIBILITY_ATTRIBUTE,
   SQS_VISIBILITY_TIMEOUT_SECONDS,
+  WEBHOOK_DLQ_QUEUE_PREFIX,
+  WEBHOOK_MAX_RECEIVE_COUNT,
+  WEBHOOK_QUEUE_PREFIX,
 } from '@/shared/core/constants';
 import {
   API_KEYS_TABLE_NAME,
@@ -45,6 +48,8 @@ import {
   JOBS_TABLE_NAME,
   OUTBOUND_QUEUE_URL,
   STATE_TABLE_NAME,
+  WEBHOOK_DLQ_URL,
+  WEBHOOK_QUEUE_URL,
   queueName,
 } from '@/shared/core/env';
 import { getDynamoDbClient } from '@/shared/db/client';
@@ -256,7 +261,11 @@ async function ensureQueue(name: string): Promise<string> {
   return queueUrl;
 }
 
-async function configureRedrive(outboundUrl: string, dlqUrl: string): Promise<void> {
+async function configureRedrive(
+  outboundUrl: string,
+  dlqUrl: string,
+  maxReceiveCount: number = SQS_MAX_RECEIVE_COUNT,
+): Promise<void> {
   const attributesResult = await sqs.send(
     new GetQueueAttributesCommand({
       QueueUrl: dlqUrl,
@@ -270,7 +279,7 @@ async function configureRedrive(outboundUrl: string, dlqUrl: string): Promise<vo
   }
   const redrivePolicy = JSON.stringify({
     deadLetterTargetArn: queueArn,
-    maxReceiveCount: SQS_MAX_RECEIVE_COUNT,
+    maxReceiveCount,
   });
   await sqs.send(
     new SetQueueAttributesCommand({
@@ -297,6 +306,12 @@ async function main(): Promise<void> {
   const outboundUrl = OUTBOUND_QUEUE_URL.length > 0 ? OUTBOUND_QUEUE_URL : createdOutboundUrl;
   const dlqUrl = DLQ_URL.length > 0 ? DLQ_URL : createdDlqUrl;
   await configureRedrive(outboundUrl, dlqUrl);
+
+  const createdWebhookUrl = await ensureQueue(queueName(WEBHOOK_QUEUE_PREFIX));
+  const createdWebhookDlqUrl = await ensureQueue(queueName(WEBHOOK_DLQ_QUEUE_PREFIX));
+  const webhookUrl = WEBHOOK_QUEUE_URL.length > 0 ? WEBHOOK_QUEUE_URL : createdWebhookUrl;
+  const webhookDlqUrl = WEBHOOK_DLQ_URL.length > 0 ? WEBHOOK_DLQ_URL : createdWebhookDlqUrl;
+  await configureRedrive(webhookUrl, webhookDlqUrl, WEBHOOK_MAX_RECEIVE_COUNT);
 
   console.log(READY_MESSAGE);
 }

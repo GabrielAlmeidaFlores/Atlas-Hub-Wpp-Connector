@@ -77,6 +77,14 @@ function buildJobItem(input: CreateQueuedJobInput): Record<string, unknown> {
   const hasVariantId = variantId !== undefined;
   const strategy = input.strategy;
   const hasStrategy = strategy !== undefined;
+  const origin = input.origin;
+  const hasOrigin = origin !== undefined;
+  const requestId = input.requestId;
+  const hasRequestId = requestId !== undefined;
+  const requestReceivedAt = input.requestReceivedAt;
+  const hasRequestReceivedAt = requestReceivedAt !== undefined;
+  const requestPayloadBytes = input.requestPayloadBytes;
+  const hasRequestPayloadBytes = requestPayloadBytes !== undefined;
   return {
     messageId: input.messageId,
     status: MESSAGE_STATUS_QUEUED,
@@ -91,6 +99,10 @@ function buildJobItem(input: CreateQueuedJobInput): Record<string, unknown> {
     ...(hasEndpointId ? { endpointId } : {}),
     ...(hasVariantId ? { variantId } : {}),
     ...(hasStrategy ? { strategy } : {}),
+    ...(hasOrigin ? { origin } : {}),
+    ...(hasRequestId ? { requestId } : {}),
+    ...(hasRequestReceivedAt ? { requestReceivedAt } : {}),
+    ...(hasRequestPayloadBytes ? { requestPayloadBytes } : {}),
   };
 }
 
@@ -208,10 +220,11 @@ export class DynamoJobRepository implements JobRepository {
   }
 
   async findMany(messageIds: readonly string[]): Promise<readonly MessageJob[]> {
-    const isMissing = messageIds.length === 0;
+    const uniqueIds = [...new Set(messageIds)];
+    const isMissing = uniqueIds.length === 0;
     if (isMissing) return [];
     const items = new Map<string, MessageJob>();
-    let pendingKeys = messageIds.map(toJobKey);
+    let pendingKeys = uniqueIds.map(toJobKey);
     let attempts = 0;
     const hasInitialKeys = pendingKeys.length > 0;
     let shouldFetch = hasInitialKeys;

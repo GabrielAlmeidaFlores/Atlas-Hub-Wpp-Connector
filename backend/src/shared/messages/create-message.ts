@@ -22,6 +22,10 @@ export interface EnqueueMessageInput {
   readonly endpointId?: string | undefined;
   readonly variantId?: string | undefined;
   readonly strategy?: string | undefined;
+  readonly origin?: string | undefined;
+  readonly requestId?: string | undefined;
+  readonly requestReceivedAt?: string | undefined;
+  readonly requestPayloadBytes?: number | undefined;
   readonly now?: number;
 }
 
@@ -50,6 +54,14 @@ export async function enqueueMessage(input: EnqueueMessageInput): Promise<Enqueu
   const hasVariantId = variantId !== undefined;
   const strategy = input.strategy;
   const hasStrategy = strategy !== undefined;
+  const origin = input.origin;
+  const hasOrigin = origin !== undefined;
+  const requestId = input.requestId;
+  const hasRequestId = requestId !== undefined;
+  const requestReceivedAt = input.requestReceivedAt;
+  const hasRequestReceivedAt = requestReceivedAt !== undefined;
+  const requestPayloadBytes = input.requestPayloadBytes;
+  const hasRequestPayloadBytes = requestPayloadBytes !== undefined;
   const jobInput: CreateQueuedJobInput = {
     messageId,
     apiKeyId: input.apiKeyId,
@@ -61,6 +73,10 @@ export async function enqueueMessage(input: EnqueueMessageInput): Promise<Enqueu
     ...(hasEndpointId ? { endpointId } : {}),
     ...(hasVariantId ? { variantId } : {}),
     ...(hasStrategy ? { strategy } : {}),
+    ...(hasOrigin ? { origin } : {}),
+    ...(hasRequestId ? { requestId } : {}),
+    ...(hasRequestReceivedAt ? { requestReceivedAt } : {}),
+    ...(hasRequestPayloadBytes ? { requestPayloadBytes } : {}),
   };
   const job = await input.jobs.createQueued(jobInput);
   const isDuplicate = job.messageId !== messageId;

@@ -7,6 +7,7 @@ import type {
   EndpointRequestsResponse,
   EndpointSelectionStrategy,
   EndpointTestResponse,
+  EndpointWebhookEvent,
   EndpointsResponse,
 } from '@/lib/api/types';
 import { PageHeader } from '@/components/ui/page-header';
@@ -26,10 +27,43 @@ import { FormSection } from '@/components/ui/form-section';
 import { formatDateTime } from '@/lib/utils';
 import { useToastStore } from '@/stores/toast';
 
+type EnvType = 'string' | 'number' | 'boolean' | 'json';
+
 interface EnvRow {
   readonly key: string;
+  readonly type: EnvType;
   readonly value: string;
 }
+
+const ENV_KEY_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/;
+const ENV_TYPE_OPTIONS: ReadonlyArray<{ value: EnvType; label: string }> = [
+  { value: 'string', label: 'Texto' },
+  { value: 'number', label: 'Número' },
+  { value: 'boolean', label: 'Booleano' },
+  { value: 'json', label: 'JSON' },
+];
+const ENV_BOOLEAN_OPTIONS = [
+  { value: 'true', label: 'true' },
+  { value: 'false', label: 'false' },
+];
+
+interface WebhookRow {
+  readonly webhookId: string;
+  readonly url: string;
+  readonly secret: string;
+  readonly enabled: boolean;
+  readonly events: readonly EndpointWebhookEvent[];
+  readonly includeText: boolean;
+  readonly includeRecipient: boolean;
+  readonly hasSecret: boolean;
+}
+
+const WEBHOOK_EVENT_OPTIONS: ReadonlyArray<{ value: EndpointWebhookEvent; label: string }> = [
+  { value: 'message.sent', label: 'message.sent' },
+  { value: 'message.failed', label: 'message.failed' },
+];
+
+const WEBHOOK_SECRET_MIN_LENGTH = 16;
 
 interface VariantForm {
   readonly variantId: string;
@@ -114,10 +148,78 @@ const EMPTY_FORM = {
   fallbackVariantId: '',
   variants: [] as readonly VariantForm[],
   envs: [] as readonly EnvRow[],
+  webhooks: [] as readonly WebhookRow[],
 };
 
 function parseJson(value: string): unknown {
   return JSON.parse(value) as unknown;
+}
+
+function toEnvRow(key: string, value: unknown): EnvRow {
+  const isString = typeof value === 'string';
+  if (isString) return { key, type: 'string', value };
+  const isNumber = typeof value === 'number';
+  if (isNumber) return { key, type: 'number', value: String(value) };
+  const isBoolean = typeof value === 'boolean';
+  if (isBoolean) return { key, type: 'boolean', value: String(value) };
+  return { key, type: 'json', value: JSON.stringify(value, null, 2) };
+}
+
+function parseEnvValue(row: EnvRow): unknown {
+  if (row.type === 'string') return row.value;
+  if (row.type === 'number') {
+    const parsed = Number(row.value);
+    const isFiniteNumber = Number.isFinite(parsed);
+    if (!isFiniteNumber) throw new Error(`Número inválido na variável ${row.key}.`);
+    return parsed;
+  }
+  if (row.type === 'boolean') return row.value === 'true';
+  return parseJson(row.value);
+}
+
+function newWebhookRow(): WebhookRow {
+  return {
+    webhookId: crypto.randomUUID(),
+    url: '',
+    secret: '',
+    enabled: true,
+    events: ['message.sent'],
+    includeText: false,
+    includeRecipient: false,
+    hasSecret: false,
+  };
+}
+
+function toWebhookRow(webhook: {
+  readonly webhookId: string;
+  readonly url: string;
+  readonly enabled: boolean;
+  readonly events: readonly EndpointWebhookEvent[];
+  readonly includeText: boolean;
+  readonly includeRecipient: boolean;
+  readonly hasSecret: boolean;
+}): WebhookRow {
+  return {
+    webhookId: webhook.webhookId,
+    url: webhook.url,
+    secret: '',
+    enabled: webhook.enabled,
+    events: webhook.events,
+    includeText: webhook.includeText,
+    includeRecipient: webhook.includeRecipient,
+    hasSecret: webhook.hasSecret,
+  };
+}
+
+function toggleWebhookEvent(
+  events: readonly EndpointWebhookEvent[],
+  event: EndpointWebhookEvent,
+): readonly EndpointWebhookEvent[] {
+  const hasEvent = events.includes(event);
+  if (hasEvent) {
+    return events.filter((item) => item !== event);
+  }
+  return [...events, event];
 }
 
 function toVariantForm(variant: {
@@ -190,6 +292,7 @@ export function EndpointsPage(): ReactNode {
   const [expandedRequestId, setExpandedRequestId] = useState<string | null>(null);
   const [isRequestsLoading, setIsRequestsLoading] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
 
   const load = async (): Promise<void> => {
     const response = await apiRequest<EndpointsResponse>('/admin/endpoints');
@@ -258,8 +361,8 @@ export function EndpointsPage(): ReactNode {
         throw new Error('Ative a janela de horário em ao menos uma variante.');
       }
       const envRows = form.envs.map((row) => ({
+        ...row,
         key: row.key.trim().toUpperCase(),
-        value: row.value,
       }));
       const hasEmptyEnvKey = envRows.some((row) => row.key.length === 0 && row.value.length > 0);
       if (hasEmptyEnvKey) {
@@ -270,9 +373,41 @@ export function EndpointsPage(): ReactNode {
       if (hasDuplicateEnvKey) {
         throw new Error('Não repita a chave de variável.');
       }
-      const envs = Object.fromEntries(
-        envRows.filter((row) => row.key.length > 0).map((row) => [row.key, row.value]),
+      const invalidEnvKey = envRows.find(
+        (row) => row.key.length > 0 && !ENV_KEY_PATTERN.test(row.key),
       );
+      if (invalidEnvKey !== undefined) {
+        throw new Error(`Chave de variável inválida: ${invalidEnvKey.key}.`);
+      }
+      const envs = Object.fromEntries(
+        envRows.filter((row) => row.key.length > 0).map((row) => [row.key, parseEnvValue(row)]),
+      );
+      const hasEmptyWebhookUrl = form.webhooks.some((row) => row.url.trim().length === 0);
+      if (hasEmptyWebhookUrl) {
+        throw new Error('Preencha a URL de todos os webhooks.');
+      }
+      const hasEmptyWebhookEvents = form.webhooks.some((row) => row.events.length === 0);
+      if (hasEmptyWebhookEvents) {
+        throw new Error('Selecione ao menos um evento por webhook.');
+      }
+      const hasInvalidSecret = form.webhooks.some((row) => {
+        const hasNewSecret = row.secret.length > 0;
+        const isTooShort = hasNewSecret && row.secret.length < WEBHOOK_SECRET_MIN_LENGTH;
+        const isMissingSecret = !row.hasSecret && !hasNewSecret;
+        return isTooShort || isMissingSecret;
+      });
+      if (hasInvalidSecret) {
+        throw new Error(`Informe um secret de ao menos ${WEBHOOK_SECRET_MIN_LENGTH} caracteres.`);
+      }
+      const webhooks = form.webhooks.map((row) => ({
+        webhookId: row.webhookId,
+        url: row.url.trim(),
+        enabled: row.enabled,
+        events: row.events,
+        includeText: row.includeText,
+        includeRecipient: row.includeRecipient,
+        ...(row.secret.length > 0 ? { secret: row.secret } : {}),
+      }));
       const conditions = parseJson(form.conditions);
       const idempotencyKey = form.idempotencyKey.trim();
       const hasIdempotencyKey = idempotencyKey.length > 0;
@@ -300,6 +435,7 @@ export function EndpointsPage(): ReactNode {
         conditions,
         mapping,
         envs,
+        webhooks,
       };
       if (editing === null) {
         const response = await apiRequest<CreatedEndpointResponse>('/admin/endpoints', {
@@ -347,7 +483,8 @@ export function EndpointsPage(): ReactNode {
       timezone: selection?.timezone ?? DEFAULT_TIMEZONE,
       fallbackVariantId: selection?.fallbackVariantId ?? '',
       variants: variants.map(toVariantForm),
-      envs: Object.entries(endpoint.envs ?? {}).map(([key, value]) => ({ key, value })),
+      envs: Object.entries(endpoint.envs ?? {}).map(([key, value]) => toEnvRow(key, value)),
+      webhooks: (endpoint.webhooks ?? []).map(toWebhookRow),
     });
     setShowCreate(true);
   };
@@ -410,7 +547,7 @@ export function EndpointsPage(): ReactNode {
   const addEnv = (): void => {
     setForm((current) => ({
       ...current,
-      envs: [...current.envs, { key: '', value: '' }],
+      envs: [...current.envs, { key: '', type: 'string', value: '' }],
     }));
   };
 
@@ -426,6 +563,51 @@ export function EndpointsPage(): ReactNode {
       ...current,
       envs: current.envs.filter((_row, position) => position !== index),
     }));
+  };
+
+  const addWebhook = (): void => {
+    setForm((current) => ({ ...current, webhooks: [...current.webhooks, newWebhookRow()] }));
+  };
+
+  const updateWebhook = (index: number, patch: Partial<WebhookRow>): void => {
+    setForm((current) => ({
+      ...current,
+      webhooks: current.webhooks.map((row, position) =>
+        position === index ? { ...row, ...patch } : row,
+      ),
+    }));
+  };
+
+  const removeWebhook = (index: number): void => {
+    setForm((current) => ({
+      ...current,
+      webhooks: current.webhooks.filter((_row, position) => position !== index),
+    }));
+  };
+
+  const testWebhook = async (webhook: WebhookRow): Promise<void> => {
+    const hasEndpoint = editing !== null;
+    if (!hasEndpoint) return;
+    setTestingWebhookId(webhook.webhookId);
+    try {
+      const response = await apiRequest<{ readonly ok: boolean; readonly httpStatus?: number }>(
+        `/admin/endpoints/${editing.slug}/webhooks/${webhook.webhookId}/test`,
+        { method: 'POST' },
+      );
+      addToast({
+        type: 'success',
+        title: 'Webhook respondeu',
+        description: `HTTP ${response.httpStatus ?? 200}`,
+      });
+    } catch (caught) {
+      addToast({
+        type: 'error',
+        title: 'Falha ao testar webhook',
+        description: caught instanceof Error ? caught.message : 'Erro inesperado',
+      });
+    } finally {
+      setTestingWebhookId(null);
+    }
   };
 
   const rotate = async (endpoint: EndpointRecord): Promise<void> => {
@@ -763,7 +945,25 @@ export function EndpointsPage(): ReactNode {
                             key: event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''),
                           })
                         }
-                        placeholder="NOTIFICATION_JID"
+                        placeholder="MINHA_VARIAVEL"
+                      />
+                    </Field>
+                    <Field label="Tipo" htmlFor={`endpoint-env-type-${index}`} className="w-32">
+                      <Select
+                        id={`endpoint-env-type-${index}`}
+                        value={env.type}
+                        onValueChange={(value) => {
+                          const nextType = value as EnvType;
+                          const nextValue =
+                            nextType === 'boolean'
+                              ? 'true'
+                              : nextType === 'json' && env.type !== 'json'
+                                ? '{}'
+                                : env.value;
+                          updateEnv(index, { type: nextType, value: nextValue });
+                        }}
+                        options={ENV_TYPE_OPTIONS}
+                        ariaLabel="Tipo da variável"
                       />
                     </Field>
                     <Field
@@ -771,12 +971,31 @@ export function EndpointsPage(): ReactNode {
                       htmlFor={`endpoint-env-value-${index}`}
                       className="min-w-[220px] flex-[2]"
                     >
-                      <Input
-                        id={`endpoint-env-value-${index}`}
-                        value={env.value}
-                        onChange={(event) => updateEnv(index, { value: event.target.value })}
-                        placeholder="120363...@g.us"
-                      />
+                      {env.type === 'boolean' ? (
+                        <Select
+                          id={`endpoint-env-value-${index}`}
+                          value={env.value === 'false' ? 'false' : 'true'}
+                          onValueChange={(value) => updateEnv(index, { value })}
+                          options={ENV_BOOLEAN_OPTIONS}
+                          ariaLabel="Valor booleano"
+                        />
+                      ) : env.type === 'json' ? (
+                        <Textarea
+                          id={`endpoint-env-value-${index}`}
+                          rows={1}
+                          className="!min-h-[2.75rem] max-h-40 resize-y font-mono text-xs"
+                          value={env.value}
+                          onChange={(event) => updateEnv(index, { value: event.target.value })}
+                          placeholder='{"jid":"120363...@g.us"}'
+                        />
+                      ) : (
+                        <Input
+                          id={`endpoint-env-value-${index}`}
+                          value={env.value}
+                          onChange={(event) => updateEnv(index, { value: event.target.value })}
+                          placeholder={env.type === 'number' ? '3' : '120363...@g.us'}
+                        />
+                      )}
                     </Field>
                     <IconButton
                       label="Remover variável"
@@ -792,6 +1011,128 @@ export function EndpointsPage(): ReactNode {
             )}
             <p className="text-[11px] text-muted-foreground">
               Os valores ficam salvos apenas no cadastro deste endpoint. Não armazene segredos.
+            </p>
+          </FormSection>
+
+          <FormSection
+            title="Webhooks de saída"
+            action={
+              <Button variant="outline" size="sm" onClick={addWebhook}>
+                <Plus className="h-3.5 w-3.5" /> Adicionar
+              </Button>
+            }
+          >
+            {form.webhooks.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Nenhum webhook cadastrado. Receba eventos de envio e falha neste endpoint.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {form.webhooks.map((webhook, index) => (
+                  <div
+                    key={webhook.webhookId}
+                    className="space-y-3 rounded-[8px] border border-border bg-muted/20 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {webhook.webhookId}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={editing === null || !webhook.hasSecret}
+                          isLoading={testingWebhookId === webhook.webhookId}
+                          onClick={() => void testWebhook(webhook)}
+                        >
+                          Testar
+                        </Button>
+                        <IconButton
+                          label="Remover webhook"
+                          className="text-status-danger"
+                          onClick={() => removeWebhook(index)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </IconButton>
+                      </div>
+                    </div>
+                    <Field label="URL" htmlFor={`webhook-url-${index}`} required>
+                      <Input
+                        id={`webhook-url-${index}`}
+                        value={webhook.url}
+                        onChange={(event) => updateWebhook(index, { url: event.target.value })}
+                        placeholder="https://exemplo.com/webhooks/wpp"
+                      />
+                    </Field>
+                    <Field
+                      label="Secret (Bearer)"
+                      htmlFor={`webhook-secret-${index}`}
+                      className="max-w-md"
+                    >
+                      <Input
+                        id={`webhook-secret-${index}`}
+                        type="password"
+                        value={webhook.secret}
+                        onChange={(event) => updateWebhook(index, { secret: event.target.value })}
+                        placeholder={
+                          webhook.hasSecret
+                            ? 'Secret salvo — deixe vazio para manter'
+                            : 'Mínimo 16 caracteres'
+                        }
+                      />
+                    </Field>
+                    <div className="space-y-2">
+                      <span className="text-xs font-medium text-foreground">Eventos</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {WEBHOOK_EVENT_OPTIONS.map((option) => (
+                          <ToggleChip
+                            key={option.value}
+                            active={webhook.events.includes(option.value)}
+                            ariaLabel={option.label}
+                            onClick={() =>
+                              updateWebhook(index, {
+                                events: toggleWebhookEvent(webhook.events, option.value),
+                              })
+                            }
+                          >
+                            {option.label}
+                          </ToggleChip>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-4">
+                      <Checkbox
+                        label="Ativo"
+                        className="text-xs"
+                        checked={webhook.enabled}
+                        onChange={(event) =>
+                          updateWebhook(index, { enabled: event.target.checked })
+                        }
+                      />
+                      <Checkbox
+                        label="Incluir texto"
+                        className="text-xs"
+                        checked={webhook.includeText}
+                        onChange={(event) =>
+                          updateWebhook(index, { includeText: event.target.checked })
+                        }
+                      />
+                      <Checkbox
+                        label="Incluir destinatário"
+                        className="text-xs"
+                        checked={webhook.includeRecipient}
+                        onChange={(event) =>
+                          updateWebhook(index, { includeRecipient: event.target.checked })
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              O secret é write-only: a API não retorna o valor salvo. Webhooks são best-effort e não
+              bloqueiam o envio principal.
             </p>
           </FormSection>
 

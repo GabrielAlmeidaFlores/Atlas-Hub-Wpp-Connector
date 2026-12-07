@@ -15,8 +15,10 @@ import {
   ENDPOINT_REQUEST_STATUS_REJECTED,
   ENDPOINT_REQUEST_TTL_SECONDS,
   ENDPOINT_TOKEN_HEADER,
+  ENDPOINT_WEBHOOK_HEADER_INTERNAL_EVENT,
   HASH_ALGORITHM,
   HEX_ENCODING,
+  MESSAGE_ORIGIN_WEBHOOK,
   HTTP_ACCEPTED,
   HTTP_BAD_REQUEST,
   HTTP_CONFLICT,
@@ -66,6 +68,7 @@ const PAYLOAD_TOO_LARGE = 'Payload muito grande';
 const REQUEST_FIELD = 'body';
 const REQUEST_LOG_FAILED = 'Falha ao gravar request log';
 const WHATSAPP_UNPAIRED_CODE = 'WHATSAPP_UNPAIRED';
+const WEBHOOK_ORIGIN_HEADER = ENDPOINT_WEBHOOK_HEADER_INTERNAL_EVENT.toLowerCase();
 
 const log = createLogger(HANDLER_NAME);
 
@@ -270,6 +273,9 @@ export function createWebhookIngestHandler(
       const hasStrategy = strategy !== undefined;
       const reservation = mapping.reservation;
       const hasReservation = reservation !== undefined;
+      const webhookOrigin = headers[WEBHOOK_ORIGIN_HEADER];
+      const hasWebhookOrigin = webhookOrigin !== undefined;
+      const requestPayloadBytes = Buffer.byteLength(raw, UTF8_ENCODING);
       let enqueued: Awaited<ReturnType<typeof enqueueMessage>>;
       try {
         enqueued = await enqueueMessage({
@@ -282,6 +288,10 @@ export function createWebhookIngestHandler(
           ...(hasVariantId ? { variantId } : {}),
           ...(hasStrategy ? { strategy } : {}),
           ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+          ...(hasWebhookOrigin ? { origin: MESSAGE_ORIGIN_WEBHOOK } : {}),
+          requestId,
+          requestReceivedAt: new Date(startedAt).toISOString(),
+          requestPayloadBytes,
           now: now(),
         });
       } catch (error) {

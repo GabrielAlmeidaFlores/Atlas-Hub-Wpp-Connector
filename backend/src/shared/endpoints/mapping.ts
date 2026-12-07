@@ -6,7 +6,7 @@ import {
   TYPEOF_STRING,
 } from '@/shared/core/constants';
 import { conditionsMatch } from '@/shared/endpoints/conditions';
-import { normalizePhone } from '@/shared/endpoints/phone';
+import { resolveRecipient } from '@/shared/endpoints/phone';
 import { readPath } from '@/shared/endpoints/path';
 import { renderTemplate } from '@/shared/endpoints/template';
 import {
@@ -76,7 +76,7 @@ export async function mapEndpointPayload(
     return { matched: true, errors };
   }
   const toValue = readPath(source, endpoint.mapping.to);
-  const phone = normalizePhone(toValue);
+  const phone = resolveRecipient(toValue);
   const isInvalidPhone = phone === null;
   if (isInvalidPhone) {
     return { matched: true, errors: [ENDPOINT_INVALID_PHONE] };

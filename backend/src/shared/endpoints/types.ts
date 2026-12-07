@@ -1,7 +1,20 @@
-import type { ENDPOINT_OPERATORS, ENDPOINT_SELECTION_STRATEGIES } from '@/shared/core/constants';
+import type {
+  ENDPOINT_OPERATORS,
+  ENDPOINT_SELECTION_STRATEGIES,
+  ENDPOINT_WEBHOOK_EVENTS,
+} from '@/shared/core/constants';
 
 export type EndpointOperator = (typeof ENDPOINT_OPERATORS)[number];
 export type EndpointSelectionStrategy = (typeof ENDPOINT_SELECTION_STRATEGIES)[number];
+export type EndpointWebhookEvent = (typeof ENDPOINT_WEBHOOK_EVENTS)[number];
+
+export type EndpointEnvValue =
+  | string
+  | number
+  | boolean
+  | null
+  | { readonly [key: string]: EndpointEnvValue }
+  | readonly EndpointEnvValue[];
 
 export interface EndpointCondition {
   readonly path: string;
@@ -37,6 +50,36 @@ export interface EndpointMapping {
   readonly idempotencyKey?: string | undefined;
 }
 
+export interface EndpointWebhook {
+  readonly webhookId: string;
+  readonly url: string;
+  readonly secret: string;
+  readonly enabled: boolean;
+  readonly events: readonly EndpointWebhookEvent[];
+  readonly includeText: boolean;
+  readonly includeRecipient: boolean;
+}
+
+export interface EndpointWebhookInput {
+  readonly webhookId: string;
+  readonly url: string;
+  readonly secret?: string | undefined;
+  readonly enabled?: boolean | undefined;
+  readonly events: readonly EndpointWebhookEvent[];
+  readonly includeText?: boolean | undefined;
+  readonly includeRecipient?: boolean | undefined;
+}
+
+export interface EndpointWebhookView {
+  readonly webhookId: string;
+  readonly url: string;
+  readonly enabled: boolean;
+  readonly events: readonly EndpointWebhookEvent[];
+  readonly includeText: boolean;
+  readonly includeRecipient: boolean;
+  readonly hasSecret: boolean;
+}
+
 export interface EndpointRecord {
   readonly endpointId: string;
   readonly slug: string;
@@ -48,7 +91,8 @@ export interface EndpointRecord {
   readonly rateLimitPerMinute: number;
   readonly requiredPaths: readonly string[];
   readonly mapping: EndpointMapping;
-  readonly envs?: Readonly<Record<string, string>> | undefined;
+  readonly envs?: Readonly<Record<string, EndpointEnvValue>> | undefined;
+  readonly webhooks?: readonly EndpointWebhook[] | undefined;
   readonly conditions: readonly EndpointCondition[];
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -62,7 +106,8 @@ export interface EndpointInput {
   readonly rateLimitPerMinute?: number | undefined;
   readonly requiredPaths?: readonly string[] | undefined;
   readonly mapping: EndpointMapping;
-  readonly envs?: Readonly<Record<string, string>> | undefined;
+  readonly envs?: Readonly<Record<string, EndpointEnvValue>> | undefined;
+  readonly webhooks?: readonly EndpointWebhookInput[] | undefined;
   readonly conditions?: readonly EndpointCondition[] | undefined;
 }
 
@@ -72,8 +117,13 @@ export interface EndpointUpdateInput {
   readonly rateLimitPerMinute?: number | undefined;
   readonly requiredPaths?: readonly string[] | undefined;
   readonly mapping?: EndpointMapping | undefined;
-  readonly envs?: Readonly<Record<string, string>> | undefined;
+  readonly envs?: Readonly<Record<string, EndpointEnvValue>> | undefined;
+  readonly webhooks?: readonly EndpointWebhookInput[] | undefined;
   readonly conditions?: readonly EndpointCondition[] | undefined;
+}
+
+export interface PublicEndpoint extends Omit<EndpointRecord, 'authTokenHash' | 'webhooks'> {
+  readonly webhooks?: readonly EndpointWebhookView[] | undefined;
 }
 
 export interface CreatedEndpoint {
@@ -129,7 +179,7 @@ export interface EndpointSource {
   readonly headers: Readonly<Record<string, string>>;
   readonly query: Readonly<Record<string, string>>;
   readonly endpoint: EndpointRecord;
-  readonly env: Readonly<Record<string, string>>;
+  readonly env: Readonly<Record<string, EndpointEnvValue>>;
   readonly now: string;
 }
 

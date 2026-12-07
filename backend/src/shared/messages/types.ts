@@ -12,6 +12,10 @@ export interface MessageJob {
   readonly endpointId?: string | undefined;
   readonly variantId?: string | undefined;
   readonly strategy?: string | undefined;
+  readonly origin?: string | undefined;
+  readonly requestId?: string | undefined;
+  readonly requestReceivedAt?: string | undefined;
+  readonly requestPayloadBytes?: number | undefined;
   readonly attempts: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -33,6 +37,10 @@ export interface CreateQueuedJobInput {
   readonly endpointId?: string;
   readonly variantId?: string;
   readonly strategy?: string;
+  readonly origin?: string;
+  readonly requestId?: string;
+  readonly requestReceivedAt?: string;
+  readonly requestPayloadBytes?: number;
 }
 
 export interface JobError {

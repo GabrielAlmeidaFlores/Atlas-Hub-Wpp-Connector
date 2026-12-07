@@ -8,10 +8,12 @@ import {
   AUDIT_ACTION_ENDPOINT_ROTATE_TOKEN,
   AUDIT_ACTION_ENDPOINT_TEST,
   AUDIT_ACTION_ENDPOINT_UPDATE,
+  AUDIT_ACTION_ENDPOINT_WEBHOOK_TEST,
   EMPTY_STRING,
   ENDPOINT_REQUEST_LIMIT_DEFAULT,
   ENDPOINT_REQUEST_LIMIT_MAX,
   TEXT_PREVIEW_LENGTH,
+  WEBHOOK_OUTCOME_SUCCESS,
 } from '@/shared/core/constants';
 import { maskPhone } from '@/shared/core/privacy';
 import { createLogger } from '@/shared/core/logger';
@@ -24,6 +26,7 @@ import {
   requireCognito,
 } from '@/shared/http/auth';
 import {
+  badGateway,
   badRequest,
   conflict,
   created,
@@ -46,6 +49,9 @@ import type {
   EndpointRequestRecord,
   EndpointRequestView,
   EndpointSource,
+  EndpointWebhook,
+  EndpointWebhookView,
+  PublicEndpoint,
 } from '@/shared/endpoints/types';
 import {
   endpointCreateSchema,
@@ -55,6 +61,8 @@ import {
 import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
 import type { JobRepository } from '@/shared/messages/job-repository';
 import { DynamoStateRepository } from '@/shared/state/dynamo-state-repository';
+import { WebhookQueue } from '@/shared/webhooks/queue';
+import { WebhookService } from '@/shared/webhooks/service';
 
 const ADMIN_ENDPOINTS_NAME = 'adminEndpoints';
 const ROUTE_LIST = 'GET /admin/endpoints';
@@ -65,16 +73,22 @@ const ROUTE_DELETE = 'DELETE /admin/endpoints/{slug}';
 const ROUTE_ROTATE = 'POST /admin/endpoints/{slug}/rotate-token';
 const ROUTE_REQUESTS = 'GET /admin/endpoints/{slug}/requests';
 const ROUTE_TEST = 'POST /admin/endpoints/{slug}/test';
+const ROUTE_WEBHOOK_TEST = 'POST /admin/endpoints/{slug}/webhooks/{webhookId}/test';
 const SLUG_FIELD = 'slug';
+const WEBHOOK_ID_FIELD = 'webhookId';
 const LIMIT_FIELD = 'limit';
 const CURSOR_FIELD = 'cursor';
 const REQUEST_NOT_FOUND = 'Endpoint não encontrado';
+const WEBHOOK_ID_REQUIRED = 'Parâmetro obrigatório';
+const WEBHOOK_NOT_FOUND = 'Webhook não encontrado';
+const WEBHOOK_TEST_FAILED = 'Falha ao testar webhook';
 const INVALID_LIMIT = 'Limit inválido';
 const ROUTE_NOT_FOUND = 'Rota não encontrada';
 const SLUG_REQUIRED = 'Parâmetro obrigatório';
 const UNEXPECTED_ERROR = 'Unexpected error';
 const MESSAGE_STATUS_MISSING = 'MISSING';
 const AUTH_TOKEN_HASH_FIELD = 'authTokenHash';
+const WEBHOOKS_FIELD = 'webhooks';
 
 function routeKey(event: APIGatewayProxyEvent): string {
   return `${event.httpMethod} ${event.resource}`;
@@ -82,15 +96,49 @@ function routeKey(event: APIGatewayProxyEvent): string {
 
 function isPublicEndpointField([key]: [string, unknown]): boolean {
   const isAuthHash = key === AUTH_TOKEN_HASH_FIELD;
-  const isPublic = !isAuthHash;
+  const isWebhooks = key === WEBHOOKS_FIELD;
+  const isPublic = !isAuthHash && !isWebhooks;
   return isPublic;
 }
 
-function publicEndpoint(endpoint: EndpointRecord): Omit<EndpointRecord, 'authTokenHash'> {
-  return Object.fromEntries(Object.entries(endpoint).filter(isPublicEndpointField)) as Omit<
-    EndpointRecord,
-    'authTokenHash'
+function toPublicWebhook(webhook: EndpointWebhook): EndpointWebhookView {
+  const hasSecret = webhook.secret.length > 0;
+  return {
+    webhookId: webhook.webhookId,
+    url: webhook.url,
+    enabled: webhook.enabled,
+    events: webhook.events,
+    includeText: webhook.includeText,
+    includeRecipient: webhook.includeRecipient,
+    hasSecret,
+  };
+}
+
+function findWebhook(
+  webhooks: readonly EndpointWebhook[] | undefined,
+  webhookId: string,
+): EndpointWebhook | undefined {
+  const hasWebhooks = webhooks !== undefined;
+  const hasNoWebhooks = !hasWebhooks;
+  if (hasNoWebhooks) return undefined;
+  const hasSameId = (webhook: EndpointWebhook): boolean => {
+    const isSame = webhook.webhookId === webhookId;
+    return isSame;
+  };
+  return webhooks.find(hasSameId);
+}
+
+function publicEndpoint(endpoint: EndpointRecord): PublicEndpoint {
+  const fields = Object.fromEntries(Object.entries(endpoint).filter(isPublicEndpointField)) as Omit<
+    PublicEndpoint,
+    'webhooks'
   >;
+  const webhooks = endpoint.webhooks;
+  const hasWebhooks = webhooks !== undefined;
+  return {
+    ...fields,
+    ...(hasWebhooks ? { webhooks: webhooks.map(toPublicWebhook) } : {}),
+  };
 }
 
 function slugFromEvent(event: APIGatewayProxyEvent): string {
@@ -170,6 +218,7 @@ export interface AdminEndpointsDependencies {
   readonly endpoints: EndpointService;
   readonly jobs: JobRepository;
   readonly audit: AuditService;
+  readonly webhooks: WebhookService;
 }
 
 export function createAdminEndpointsHandler(
@@ -252,6 +301,23 @@ export function createAdminEndpointsHandler(
           const hasNextCursor = nextCursor !== undefined;
           return ok(event, { items, ...(hasNextCursor ? { nextCursor } : {}) });
         }
+        case ROUTE_WEBHOOK_TEST: {
+          const slug = slugFromEvent(event);
+          const webhookId = event.pathParameters?.[WEBHOOK_ID_FIELD];
+          const isWebhookIdMissing = webhookId === undefined || webhookId.length === 0;
+          if (isWebhookIdMissing) {
+            throw new ValidationError([{ field: WEBHOOK_ID_FIELD, message: WEBHOOK_ID_REQUIRED }]);
+          }
+          const endpoint = await dependencies.endpoints.getBySlug(slug);
+          const webhook = findWebhook(endpoint.webhooks, webhookId);
+          const isWebhookMissing = webhook === undefined;
+          if (isWebhookMissing) return notFound(event, WEBHOOK_NOT_FOUND);
+          const result = await dependencies.webhooks.test(endpoint, webhook);
+          await audit(AUDIT_ACTION_ENDPOINT_WEBHOOK_TEST, slug);
+          const isSuccess = result.outcome === WEBHOOK_OUTCOME_SUCCESS;
+          if (isSuccess) return ok(event, { ok: true, httpStatus: result.httpStatus });
+          return badGateway(event, { ok: false, error: WEBHOOK_TEST_FAILED });
+        }
         case ROUTE_TEST: {
           const slug = slugFromEvent(event);
           const endpoint = await dependencies.endpoints.getBySlug(slug);
@@ -287,8 +353,14 @@ export function createAdminEndpointsHandler(
   };
 }
 
+const endpointService = new EndpointService(
+  new DynamoEndpointRepository(),
+  new DynamoStateRepository(),
+);
+
 export const handler = createAdminEndpointsHandler({
-  endpoints: new EndpointService(new DynamoEndpointRepository(), new DynamoStateRepository()),
+  endpoints: endpointService,
   jobs: new DynamoJobRepository(),
   audit: new AuditService(new DynamoAuditRepository()),
+  webhooks: new WebhookService(endpointService, WebhookQueue.create()),
 });

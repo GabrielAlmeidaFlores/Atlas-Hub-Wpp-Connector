@@ -111,6 +111,14 @@ export interface EndpointCondition {
 export type EndpointSelectionStrategy =
   'fixed' | 'random' | 'weighted' | 'time_window' | 'round_robin';
 
+export type EndpointEnvValue =
+  | string
+  | number
+  | boolean
+  | null
+  | { readonly [key: string]: EndpointEnvValue }
+  | readonly EndpointEnvValue[];
+
 export interface EndpointVariantSchedule {
   readonly days: readonly number[];
   readonly start: string;
@@ -131,6 +139,28 @@ export interface EndpointSelection {
   readonly fallbackVariantId?: string;
 }
 
+export type EndpointWebhookEvent = 'message.sent' | 'message.failed';
+
+export interface EndpointWebhookView {
+  readonly webhookId: string;
+  readonly url: string;
+  readonly enabled: boolean;
+  readonly events: readonly EndpointWebhookEvent[];
+  readonly includeText: boolean;
+  readonly includeRecipient: boolean;
+  readonly hasSecret: boolean;
+}
+
+export interface EndpointWebhookInput {
+  readonly webhookId: string;
+  readonly url: string;
+  readonly secret?: string;
+  readonly enabled?: boolean;
+  readonly events: readonly EndpointWebhookEvent[];
+  readonly includeText?: boolean;
+  readonly includeRecipient?: boolean;
+}
+
 export interface EndpointMapping {
   readonly to: string;
   readonly text?: string;
@@ -149,7 +179,8 @@ export interface EndpointRecord {
   readonly rateLimitPerMinute: number;
   readonly requiredPaths: readonly string[];
   readonly mapping: EndpointMapping;
-  readonly envs?: Readonly<Record<string, string>>;
+  readonly envs?: Readonly<Record<string, EndpointEnvValue>>;
+  readonly webhooks?: readonly EndpointWebhookView[];
   readonly conditions: readonly EndpointCondition[];
   readonly createdAt: string;
   readonly updatedAt: string;

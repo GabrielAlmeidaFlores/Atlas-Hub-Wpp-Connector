@@ -88,5 +88,9 @@ describe('DynamoJobRepository integration', () => {
 
     const listed = await repository.listByStatus({ status: 'SENT', limit: 50 });
     expect(listed.items.some((item) => item.messageId === messageId)).toBe(true);
+
+    const found = await repository.findMany([messageId, messageId]);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.messageId).toBe(messageId);
   });
 });

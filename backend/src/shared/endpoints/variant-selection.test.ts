@@ -39,7 +39,7 @@ function endpointWithMapping(mapping: EndpointMapping): EndpointRecord {
   };
 }
 
-function createPayload(mapping: unknown): unknown {
+function createPayload(mapping: unknown): Record<string, unknown> {
   return { slug: 'leads', name: 'Leads', mapping };
 }
 
@@ -151,6 +151,102 @@ describe('endpoint variant validation', () => {
       envs: { 'invalid-key': 'value' },
     });
     expect(invalid.success).toBe(false);
+  });
+
+  it('accepts typed env values and rejects excessive depth', () => {
+    const mapping = { to: PHONE_PATH, text: 'Olá, {{body.name}}!' };
+    const valid = endpointCreateSchema.safeParse({
+      ...createPayload(mapping),
+      envs: {
+        NAME: 'Atlas',
+        LIMIT: 3,
+        ENABLED: true,
+        CONFIG: { jid: '120363012345678901@g.us' },
+        LIST: [1, 'a'],
+      },
+    });
+    expect(valid.success).toBe(true);
+
+    const tooDeep = endpointCreateSchema.safeParse({
+      ...createPayload(mapping),
+      envs: { DEEP: { a: { b: { c: { d: { e: 1 } } } } } },
+    });
+    expect(tooDeep.success).toBe(false);
+  });
+
+  it('accepts env paths in mapping, requiredPaths and conditions', () => {
+    const result = endpointCreateSchema.safeParse({
+      ...createPayload({
+        to: 'env.NOTIFICATION_JID',
+        text: 'Olá, {{env.NAME}}!',
+        idempotencyKey: 'env.DELIVERY_ID',
+      }),
+      requiredPaths: ['env.NAME', 'env.CONFIG.jid'],
+      conditions: [{ path: 'env.ENABLED', operator: 'equals', value: true }],
+      envs: {
+        NOTIFICATION_JID: '120363012345678901@g.us',
+        NAME: 'Atlas',
+        DELIVERY_ID: 'delivery-1',
+        ENABLED: true,
+        CONFIG: { jid: '120363012345678901@g.us' },
+      },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('validates outbound webhooks', () => {
+    const mapping = { to: PHONE_PATH, text: 'Olá' };
+    const webhook = {
+      webhookId: 'w1',
+      url: 'https://example.com/hook',
+      secret: '1234567890123456',
+      events: ['message.sent'],
+    };
+    expect(
+      endpointCreateSchema.safeParse({ ...createPayload(mapping), webhooks: [webhook] }).success,
+    ).toBe(true);
+    expect(
+      endpointCreateSchema.safeParse({
+        ...createPayload(mapping),
+        webhooks: [{ ...webhook, url: 'http://example.com/hook' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      endpointCreateSchema.safeParse({
+        ...createPayload(mapping),
+        webhooks: [{ ...webhook, url: 'https://10.0.0.1/hook' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      endpointCreateSchema.safeParse({
+        ...createPayload(mapping),
+        webhooks: [{ ...webhook, url: 'https://10.example.com/hook' }],
+      }).success,
+    ).toBe(true);
+    expect(
+      endpointCreateSchema.safeParse({
+        ...createPayload(mapping),
+        webhooks: [{ ...webhook, url: 'https://127.0.0.2/hook' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      endpointCreateSchema.safeParse({
+        ...createPayload(mapping),
+        webhooks: [{ ...webhook, url: 'https://[::1]/hook' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      endpointCreateSchema.safeParse({
+        ...createPayload(mapping),
+        webhooks: [webhook, { ...webhook, webhookId: 'w2' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      endpointCreateSchema.safeParse({
+        ...createPayload(mapping),
+        webhooks: [{ ...webhook, events: ['message.sent', 'message.sent'] }],
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects invalid timezone and missing fallback', () => {

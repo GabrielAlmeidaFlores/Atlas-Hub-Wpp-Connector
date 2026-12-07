@@ -97,6 +97,7 @@ provider:
     ENDPOINT_REQUESTS_TABLE_NAME: !Ref EndpointRequestsTable
     OUTBOUND_QUEUE_URL: !Ref OutboundQueue
     DLQ_URL: !Ref OutboundDlq
+    WEBHOOK_QUEUE_URL: !Ref WebhookQueue
     COGNITO_USER_POOL_ID: !Ref CognitoUserPool
     COGNITO_CLIENT_ID: !Ref CognitoUserPoolClient
 
@@ -454,6 +455,15 @@ functions:
             type: request
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
+      - http:
+          path: admin/endpoints/{slug}/webhooks/{webhookId}/test
+          method: post
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
 
   pairingWorker:
     handler: src/functions/pairing-worker.handler
@@ -473,6 +483,20 @@ functions:
     events:
       - sqs:
           arn: !GetAtt OutboundQueue.Arn
+          batchSize: 3
+          maximumConcurrency: 2
+          functionResponseType: ReportBatchItemFailures
+
+  webhookWorker:
+    handler: src/functions/webhook-worker.handler
+    name: ${self:service}-${self:provider.stage}-webhookWorker
+    role: !GetAtt WebhookWorkerLambdaRole.Arn
+    timeout: 60
+    memorySize: 512
+    description: Deliver endpoint webhooks
+    events:
+      - sqs:
+          arn: !GetAtt WebhookQueue.Arn
           batchSize: 3
           maximumConcurrency: 2
           functionResponseType: ReportBatchItemFailures
@@ -637,6 +661,27 @@ resources:
           deadLetterTargetArn: !GetAtt OutboundDlq.Arn
           maxReceiveCount: 20
 
+    WebhookDlq:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-webhook-dlq-${self:provider.stage}.fifo
+        FifoQueue: true
+        ContentBasedDeduplication: false
+        MessageRetentionPeriod: 345600
+        VisibilityTimeout: 60
+
+    WebhookQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-webhook-${self:provider.stage}.fifo
+        FifoQueue: true
+        ContentBasedDeduplication: false
+        MessageRetentionPeriod: 345600
+        VisibilityTimeout: 60
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt WebhookDlq.Arn
+          maxReceiveCount: 10
+
     CognitoUserPool:
       Type: AWS::Cognito::UserPool
       Properties:
@@ -706,6 +751,25 @@ resources:
         Dimensions:
           - Name: QueueName
             Value: !GetAtt OutboundDlq.QueueName
+        Statistic: Maximum
+        Period: 60
+        EvaluationPeriods: 1
+        Threshold: 1
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+        AlarmActions:
+          - !Ref OpsAlarmTopic
+
+    WebhookDlqVisibleAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-webhook-dlq-visible-${self:provider.stage}
+        AlarmDescription: Messages in the webhook DLQ
+        Namespace: AWS/SQS
+        MetricName: ApproximateNumberOfMessagesVisible
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt WebhookDlq.QueueName
         Statistic: Maximum
         Period: 60
         EvaluationPeriods: 1
@@ -1144,11 +1208,48 @@ resources:
                     - !GetAtt StateTable.Arn
                 - Effect: Allow
                   Action:
+                    - dynamodb:GetItem
+                  Resource: !GetAtt EndpointsTable.Arn
+                - Effect: Allow
+                  Action:
                     - sqs:ReceiveMessage
                     - sqs:DeleteMessage
                     - sqs:ChangeMessageVisibility
                     - sqs:GetQueueAttributes
                   Resource: !GetAtt OutboundQueue.Arn
+                - Effect: Allow
+                  Action:
+                    - sqs:SendMessage
+                  Resource: !GetAtt WebhookQueue.Arn
+
+    WebhookWorkerLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-webhookWorker-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: WebhookWorker
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                  Resource: !GetAtt EndpointsTable.Arn
+                - Effect: Allow
+                  Action:
+                    - sqs:ReceiveMessage
+                    - sqs:DeleteMessage
+                    - sqs:ChangeMessageVisibility
+                    - sqs:GetQueueAttributes
+                  Resource: !GetAtt WebhookQueue.Arn
 
     WebhookIngestLambdaRole:
       Type: AWS::IAM::Role

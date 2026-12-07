@@ -3,6 +3,10 @@ import { randomInt as cryptoRandomInt } from 'node:crypto';
 import { createLogger } from '@/shared/core/logger';
 import { sleep } from '@/shared/core/sleep';
 import { ConnectionService } from '@/shared/connection/connection-service';
+import { DynamoEndpointRepository } from '@/shared/endpoints/dynamo-repository';
+import { EndpointService } from '@/shared/endpoints/service';
+import { WebhookQueue } from '@/shared/webhooks/queue';
+import { WebhookService } from '@/shared/webhooks/service';
 import { queuePayloadSchema } from '@/shared/messages/schemas';
 import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
 import type { JobRepository } from '@/shared/messages/job-repository';
@@ -50,6 +54,7 @@ export interface WorkerDependencies {
   readonly unread: UnreadTracker;
   readonly config: WorkerConfig;
   readonly provider: WhatsAppProvider;
+  readonly webhooks?: WebhookService;
   readonly now?: () => number;
   readonly randomInt?: (min: number, max: number) => number;
   readonly sleep?: (ms: number) => Promise<void>;
@@ -145,6 +150,7 @@ export function createWorkerHandler(
             connections: dependencies.connections,
             unread: dependencies.unread,
             config: dependencies.config,
+            ...(dependencies.webhooks === undefined ? {} : { webhooks: dependencies.webhooks }),
             now,
             randomInt,
             sleep,
@@ -185,12 +191,17 @@ export function createWorkerHandler(
   };
 }
 
+const stateRepository = new DynamoStateRepository();
+const endpointService = new EndpointService(new DynamoEndpointRepository(), stateRepository);
+const webhookService = new WebhookService(endpointService, WebhookQueue.create());
+
 export const handler = createWorkerHandler({
-  state: new DynamoStateRepository(),
+  state: stateRepository,
   jobs: new DynamoJobRepository(),
   queue: OutboundQueue.create(),
-  connections: new ConnectionService(new DynamoStateRepository()),
+  connections: new ConnectionService(stateRepository),
   unread: new UnreadTracker(),
   config: workerConfig,
   provider: whatsAppProvider,
+  webhooks: webhookService,
 });

@@ -44,12 +44,15 @@ export const HTTP_OK = 200;
 export const HTTP_CREATED = 201;
 export const HTTP_ACCEPTED = 202;
 export const HTTP_BAD_REQUEST = 400;
+export const HTTP_REQUEST_TIMEOUT = 408;
 export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_FORBIDDEN = 403;
 export const HTTP_NOT_FOUND = 404;
 export const HTTP_CONFLICT = 409;
 export const HTTP_GONE = 410;
 export const HTTP_INTERNAL_SERVER_ERROR = 500;
+export const HTTP_BAD_GATEWAY = 502;
+export const HTTP_TOO_EARLY = 425;
 export const HTTP_TOO_MANY_REQUESTS = 429;
 export const HTTP_SERVICE_UNAVAILABLE = 503;
 
@@ -90,6 +93,8 @@ export const ENV_STATE_TABLE_NAME = 'STATE_TABLE_NAME';
 export const ENV_API_KEYS_TABLE_NAME = 'API_KEYS_TABLE_NAME';
 export const ENV_AUDIT_TABLE_NAME = 'AUDIT_TABLE_NAME';
 export const ENV_OUTBOUND_QUEUE_URL = 'OUTBOUND_QUEUE_URL';
+export const ENV_WEBHOOK_QUEUE_URL = 'WEBHOOK_QUEUE_URL';
+export const ENV_WEBHOOK_DLQ_URL = 'WEBHOOK_DLQ_URL';
 export const ENV_DLQ_URL = 'DLQ_URL';
 export const ENV_PAIRING_FUNCTION_NAME = 'PAIRING_FUNCTION_NAME';
 export const ENV_QR_ACCESS_TOKEN = 'QR_ACCESS_TOKEN';
@@ -146,6 +151,8 @@ export const ENDPOINTS_TABLE_PREFIX = 'atlas-hub-wpp-connector-endpoints';
 export const ENDPOINT_REQUESTS_TABLE_PREFIX = 'atlas-hub-wpp-connector-endpoint-requests';
 export const OUTBOUND_QUEUE_PREFIX = 'atlas-hub-wpp-connector-outbound';
 export const DLQ_QUEUE_PREFIX = 'atlas-hub-wpp-connector-outbound-dlq';
+export const WEBHOOK_QUEUE_PREFIX = 'atlas-hub-wpp-connector-webhook';
+export const WEBHOOK_DLQ_QUEUE_PREFIX = 'atlas-hub-wpp-connector-webhook-dlq';
 export const QUEUE_FIFO_SUFFIX = '.fifo';
 export const JOBS_STATUS_CREATED_AT_INDEX = 'status-createdAt-index';
 export const API_KEYS_OWNER_CREATED_AT_INDEX = 'ownerId-createdAt-index';
@@ -274,6 +281,7 @@ export const AUDIT_ACTION_ENDPOINT_UPDATE = 'ENDPOINT_UPDATE';
 export const AUDIT_ACTION_ENDPOINT_DELETE = 'ENDPOINT_DELETE';
 export const AUDIT_ACTION_ENDPOINT_ROTATE_TOKEN = 'ENDPOINT_ROTATE_TOKEN';
 export const AUDIT_ACTION_ENDPOINT_TEST = 'ENDPOINT_TEST';
+export const AUDIT_ACTION_ENDPOINT_WEBHOOK_TEST = 'ENDPOINT_WEBHOOK_TEST';
 export const AUDIT_ACTION_CONNECTION_LINK_CREATE = 'CONNECTION_LINK_CREATE';
 export const AUDIT_ACTION_CONNECTION_LINK_REVOKE = 'CONNECTION_LINK_REVOKE';
 
@@ -373,6 +381,7 @@ export const WORKER_LOCK_OWNER = 'wpp-worker';
 export const WORKER_LOCK_TTL_SECONDS = 960;
 
 export const WHATSAPP_JID_SUFFIX = '@s.whatsapp.net';
+export const WHATSAPP_GROUP_JID_SUFFIX = '@g.us';
 export const DIGITS_PATTERN = /\D/g;
 export const EMPTY_MESSAGE_ID = 'provider-message-id-empty';
 
@@ -430,7 +439,7 @@ export const ENDPOINT_RESERVED_SLUGS = [
   'messages',
   'connection',
 ] as const;
-export const ENDPOINT_PATH_PATTERN = /^(body|headers|query|endpoint|now)(\.[A-Za-z0-9_-]+)*$/;
+export const ENDPOINT_PATH_PATTERN = /^(body|headers|query|endpoint|now|env)(\.[A-Za-z0-9_-]+)*$/;
 export const ENDPOINT_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{2,63}$/;
 export const ENDPOINT_FORBIDDEN_HEADER_PATHS = [
   'authorization',
@@ -475,6 +484,35 @@ export const ENDPOINT_TEXT_MISSING = 'ENDPOINT_TEXT_MISSING';
 export const ENDPOINT_ENV_MAX = 50;
 export const ENDPOINT_ENV_KEY_MAX_LENGTH = 64;
 export const ENDPOINT_ENV_VALUE_MAX_LENGTH = 4096;
+export const ENDPOINT_ENV_MAX_DEPTH = 5;
+export const ENDPOINT_MAX_WEBHOOKS = 5;
+export const ENDPOINT_WEBHOOK_SECRET_MIN_LENGTH = 16;
+export const ENDPOINT_WEBHOOK_SECRET_MAX_LENGTH = 256;
+export const ENDPOINT_WEBHOOK_URL_MAX_LENGTH = 2048;
+export const ENDPOINT_WEBHOOK_EVENT_SENT = 'message.sent';
+export const ENDPOINT_WEBHOOK_EVENT_FAILED = 'message.failed';
+export const ENDPOINT_WEBHOOK_EVENTS = [
+  ENDPOINT_WEBHOOK_EVENT_SENT,
+  ENDPOINT_WEBHOOK_EVENT_FAILED,
+] as const;
+export const ENDPOINT_WEBHOOK_HEADER_EVENT = 'X-WPP-Event';
+export const ENDPOINT_WEBHOOK_HEADER_DELIVERY = 'X-WPP-Delivery';
+export const ENDPOINT_WEBHOOK_HEADER_WEBHOOK_ID = 'X-WPP-Webhook-Id';
+export const ENDPOINT_WEBHOOK_HEADER_TIMESTAMP = 'X-WPP-Timestamp';
+export const ENDPOINT_WEBHOOK_HEADER_INTERNAL_EVENT = 'X-WPP-Webhook-Event';
+export const WEBHOOK_DELIVERY_TIMEOUT_MS = 10_000;
+export const WEBHOOK_MAX_RECEIVE_COUNT = 10;
+export const OUTBOUND_MAX_ATTEMPTS = 20;
+export const MESSAGE_ORIGIN_ENDPOINT = 'endpoint';
+export const MESSAGE_ORIGIN_WEBHOOK = 'webhook';
+export const WEBHOOK_OUTCOME_SUCCESS = 'success';
+export const WEBHOOK_OUTCOME_RETRY = 'retry';
+export const WEBHOOK_OUTCOME_PERMANENT = 'permanent';
+export const ENDPOINT_WEBHOOK_FIELD_URL = 'url';
+export const ENDPOINT_WEBHOOK_FIELD_EVENTS = 'events';
+export const ENDPOINT_FIELD_WEBHOOKS = 'webhooks';
+export const HTTP_SUCCESS_MIN = 200;
+export const HTTP_SUCCESS_MAX_EXCLUSIVE = 300;
 export const ENDPOINT_ENV_KEY_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/;
 export const ENDPOINT_PATH_ROOT_ENDPOINT = 'endpoint';
 export const ENDPOINT_PATH_ROOT_NOW = 'now';

@@ -33,5 +33,5 @@
     "noEmit": true,
     "types": ["node", "aws-lambda"]
   },
-  "include": ["src", "local", "vitest.config.ts", "vitest.integration.config.ts"]
+  "include": ["src", "local", "scripts", "vitest.config.ts", "vitest.integration.config.ts"]
 }

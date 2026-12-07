@@ -9,17 +9,18 @@ import {
 } from '@/shared/core/constants';
 import type { EndpointSource } from '@/shared/endpoints/types';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+type PathContainer = Record<string, unknown> | readonly unknown[];
+
+function isContainer(value: unknown): value is PathContainer {
   const isObject = typeof value === 'object';
   const isNotNull = value !== null;
-  const isArray = Array.isArray(value);
-  const isRecordValue = isObject && isNotNull && !isArray;
-  return isRecordValue;
+  const isContainerValue = isObject && isNotNull;
+  return isContainerValue;
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  const isRecordValue = isRecord(value);
-  return isRecordValue ? value : undefined;
+function asContainer(value: unknown): PathContainer | undefined {
+  const isContainerValue = isContainer(value);
+  return isContainerValue ? value : undefined;
 }
 
 function rootValue(source: EndpointSource, root: string): unknown {
@@ -50,7 +51,7 @@ export function readPath(source: EndpointSource, path: string): unknown {
   const initial = root === undefined ? undefined : rootValue(source, root);
   let current: unknown = initial;
   for (const segment of segments) {
-    const currentRecord = asRecord(current);
+    const currentRecord = asContainer(current);
     const isCurrentRecordMissing = currentRecord === undefined;
     if (isCurrentRecordMissing) {
       return undefined;
@@ -60,7 +61,7 @@ export function readPath(source: EndpointSource, path: string): unknown {
     if (isSegmentMissing) {
       return undefined;
     }
-    current = currentRecord[segment];
+    current = (currentRecord as Record<string, unknown>)[segment];
   }
   return current;
 }

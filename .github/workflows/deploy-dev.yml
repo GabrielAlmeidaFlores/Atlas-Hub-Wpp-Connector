@@ -1,0 +1,357 @@
+name: Deploy — Dev
+
+on:
+  push:
+    branches:
+      - develop
+
+jobs:
+  typecheck-backend:
+    name: Typecheck backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+      - name: TypeScript typecheck
+        working-directory: backend
+        run: npm run build
+
+  deploy-backend:
+    name: Deploy backend
+    runs-on: ubuntu-latest
+    needs: typecheck-backend
+    outputs:
+      api_url: ${{ steps.cf.outputs.api_url }}
+      user_pool_id: ${{ steps.cf.outputs.user_pool_id }}
+      client_id: ${{ steps.cf.outputs.client_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Deploy with Serverless Framework
+        working-directory: backend
+        env:
+          CORS_ORIGINS: ${{ vars.CORS_ORIGINS_DEV }}
+          OPS_ALERT_EMAIL: ${{ vars.OPS_ALERT_EMAIL }}
+        run: npx serverless@3 deploy --stage dev
+      - name: Read CloudFormation outputs
+        id: cf
+        run: |
+          STACK="atlas-hub-wpp-connector-dev"
+          REGION="${{ vars.AWS_REGION }}"
+          get_output() {
+            aws cloudformation describe-stacks \
+              --stack-name "$STACK" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" \
+              --output text --region "$REGION"
+          }
+          API_ID=$(aws cloudformation describe-stack-resource \
+            --stack-name "$STACK" \
+            --logical-resource-id ApiGatewayRestApi \
+            --query 'StackResourceDetail.PhysicalResourceId' \
+            --output text --region "$REGION")
+          echo "api_url=https://${API_ID}.execute-api.${REGION}.amazonaws.com/dev" >> "$GITHUB_OUTPUT"
+          echo "user_pool_id=$(get_output UserPoolId)" >> "$GITHUB_OUTPUT"
+          echo "client_id=$(get_output UserPoolClientId)" >> "$GITHUB_OUTPUT"
+
+  health-check:
+    name: Health check
+    runs-on: ubuntu-latest
+    needs: deploy-backend
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: DynamoDB — check all tables
+        run: |
+          STAGE=dev
+          REGION="${{ vars.AWS_REGION }}"
+          FAIL=0
+          for TABLE in jobs state api-keys audit endpoints endpoint-requests; do
+            NAME="atlas-hub-wpp-connector-${TABLE}-${STAGE}"
+            STATUS=$(aws dynamodb describe-table \
+              --table-name "$NAME" \
+              --query 'Table.TableStatus' \
+              --output text --region "$REGION" 2>&1)
+            if [ "$STATUS" = "ACTIVE" ]; then echo "✓ ${NAME}: ACTIVE"
+            else echo "✗ ${NAME}: $STATUS"; FAIL=1; fi
+          done
+          exit $FAIL
+      - name: SQS — check all queues
+        run: |
+          STAGE=dev
+          REGION="${{ vars.AWS_REGION }}"
+          for QUEUE in \
+            "atlas-hub-wpp-connector-outbound-${STAGE}.fifo" \
+            "atlas-hub-wpp-connector-outbound-dlq-${STAGE}.fifo" \
+            "atlas-hub-wpp-connector-webhook-${STAGE}.fifo" \
+            "atlas-hub-wpp-connector-webhook-dlq-${STAGE}.fifo"; do
+            aws sqs get-queue-url --queue-name "$QUEUE" --region "$REGION" >/dev/null
+            echo "✓ $QUEUE: exists"
+          done
+      - name: Cognito — check User Pool and ADMIN_MASTER group
+        run: |
+          POOL_ID="${{ needs.deploy-backend.outputs.user_pool_id }}"
+          REGION="${{ vars.AWS_REGION }}"
+          ID=$(aws cognito-idp describe-user-pool --user-pool-id "$POOL_ID" \
+            --query 'UserPool.Id' --output text --region "$REGION" 2>&1)
+          [ "$ID" = "$POOL_ID" ] && echo "✓ User Pool: accessible" || { echo "✗ $ID"; exit 1; }
+          GROUP=$(aws cognito-idp get-group --user-pool-id "$POOL_ID" --group-name ADMIN_MASTER \
+            --query 'Group.GroupName' --output text --region "$REGION" 2>&1)
+          [ "$GROUP" = "ADMIN_MASTER" ] && echo "✓ ADMIN_MASTER: accessible" || { echo "✗ $GROUP"; exit 1; }
+      - name: Lambda — check all functions
+        run: |
+          STACK="atlas-hub-wpp-connector-dev"
+          REGION="${{ vars.AWS_REGION }}"
+          FAIL=0
+          FUNCTIONS=$(aws cloudformation list-stack-resources \
+            --stack-name "$STACK" \
+            --query "StackResourceSummaries[?ResourceType=='AWS::Lambda::Function'].PhysicalResourceId" \
+            --output text --region "$REGION")
+          for FUNC in $FUNCTIONS; do
+            STATE=$(aws lambda get-function --function-name "$FUNC" \
+              --query 'Configuration.State' --output text --region "$REGION" 2>&1)
+            if [ "$STATE" = "Active" ]; then echo "✓ $FUNC: Active"
+            else echo "✗ $FUNC: $STATE"; FAIL=1; fi
+          done
+          exit $FAIL
+      - name: CloudWatch — check alarms
+        run: |
+          STAGE=dev
+          REGION="${{ vars.AWS_REGION }}"
+          COUNT=$(aws cloudwatch describe-alarms \
+            --region "$REGION" \
+            --query "length(MetricAlarms[?contains(AlarmName, 'atlas-hub-wpp-connector-') && contains(AlarmName, '-${STAGE}')])" \
+            --output text)
+          [ "$COUNT" -ge 4 ] && echo "✓ alarms: $COUNT" || { echo "✗ alarms: $COUNT"; exit 1; }
+      - name: SSM — check QR token parameter
+        run: |
+          NAME="/atlas-hub/wpp-connector/dev/qr-token"
+          REGION="${{ vars.AWS_REGION }}"
+          aws ssm get-parameter --name "$NAME" --with-decryption \
+            --query 'Parameter.Name' --output text --region "$REGION" >/dev/null
+          echo "✓ SSM: $NAME"
+      - name: API — GET /health
+        run: |
+          HTTP_CODE=$(curl -s -o /tmp/health.json -w "%{http_code}" "${{ needs.deploy-backend.outputs.api_url }}/health")
+          echo "Response: $(cat /tmp/health.json)"
+          [ "$HTTP_CODE" = "200" ] && echo "✓ /health: 200 OK" || { echo "✗ HTTP $HTTP_CODE"; exit 1; }
+
+  build-frontend:
+    name: Build frontend
+    runs-on: ubuntu-latest
+    needs: [deploy-backend, health-check]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build
+        working-directory: frontend
+        env:
+          VITE_AUTH_MODE: cognito
+          VITE_API_BASE_URL: ${{ needs.deploy-backend.outputs.api_url }}
+          VITE_COGNITO_USER_POOL_ID: ${{ needs.deploy-backend.outputs.user_pool_id }}
+          VITE_COGNITO_CLIENT_ID: ${{ needs.deploy-backend.outputs.client_id }}
+        run: npm run build
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist-develop
+          path: frontend/dist
+          retention-days: 1
+
+  deploy-frontend:
+    name: Deploy frontend to Amplify
+    runs-on: ubuntu-latest
+    needs: build-frontend
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Ensure Amplify branch exists
+        env:
+          APP_ID: ${{ vars.AMPLIFY_APP_ID_DEV }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          BRANCH="dev"
+          BRANCH_EXISTS=$(aws amplify get-branch \
+            --app-id "$APP_ID" --branch-name "$BRANCH" \
+            --region "$REGION" \
+            --query 'branch.branchName' --output text 2>/dev/null || echo "")
+          if [ "$BRANCH_EXISTS" != "$BRANCH" ]; then
+            echo "Branch '$BRANCH' não existe — criando..."
+            aws amplify create-branch \
+              --app-id "$APP_ID" \
+              --branch-name "$BRANCH" \
+              --region "$REGION"
+            echo "✓ Branch '$BRANCH' criado"
+          else
+            echo "✓ Branch '$BRANCH' já existe"
+          fi
+      - name: Configure Amplify SPA rewrite
+        env:
+          APP_ID: ${{ vars.AMPLIFY_APP_ID_DEV }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          python3 <<'PY'
+          import json, os, subprocess
+          app_id = os.environ["APP_ID"]
+          region = os.environ["REGION"]
+          raw = subprocess.check_output(
+              ["aws", "amplify", "get-app", "--app-id", app_id, "--region", region,
+               "--query", "app.customRules", "--output", "json"],
+              text=True,
+          )
+          rules = json.loads(raw) or []
+          spa_source = (
+              "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|"
+              "ttf|map|json|webp|mp4|webm)$)([^.]+$)/>"
+          )
+          updated = []
+          found = False
+          for rule in rules:
+              if rule.get("status") == "200" and str(rule.get("target", "")).rstrip("/").endswith("index.html"):
+                  updated.append({**rule, "source": spa_source, "target": "/index.html"})
+                  found = True
+              else:
+                  updated.append(rule)
+          if not found:
+              updated.append({"source": spa_source, "target": "/index.html", "status": "200"})
+          with open("/tmp/amplify-rules.json", "w", encoding="utf-8") as fh:
+              json.dump(updated, fh)
+          print(json.dumps(updated, indent=2))
+          PY
+          aws amplify update-app \
+            --app-id "$APP_ID" \
+            --region "$REGION" \
+            --custom-rules file:///tmp/amplify-rules.json
+      - name: Set Amplify cache-control headers
+        env:
+          APP_ID: ${{ vars.AMPLIFY_APP_ID_DEV }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          printf '%s\n' \
+            "customHeaders:" \
+            "  - pattern: '**/*'" \
+            "    headers:" \
+            "      - key: Cache-Control" \
+            "        value: 'public, max-age=0, must-revalidate'" \
+            > /tmp/amplify-headers.yml
+          aws amplify update-app \
+            --app-id "$APP_ID" \
+            --region "$REGION" \
+            --custom-headers file:///tmp/amplify-headers.yml
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist-develop
+          path: dist
+      - name: Create zip
+        run: |
+          test -f dist/index.html
+          cd dist && zip -r /tmp/dist.zip .
+      - name: Deploy to Amplify with retry
+        env:
+          APP_ID: ${{ vars.AMPLIFY_APP_ID_DEV }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            echo "Amplify deployment attempt $attempt"
+            DEPLOY=$(aws amplify create-deployment --app-id "$APP_ID" --branch-name "dev" --region "$REGION" --output json)
+            if [ $? -ne 0 ]; then echo "create-deployment failed"; sleep 10; continue; fi
+            JOB_ID=$(echo "$DEPLOY" | python3 -c "import sys,json; print(json.load(sys.stdin)['jobId'])")
+            UPLOAD_URL=$(echo "$DEPLOY" | python3 -c "import sys,json; print(json.load(sys.stdin)['zipUploadUrl'])")
+            echo "Uploading artifact for job $JOB_ID"
+            curl --fail-with-body --retry 5 --retry-all-errors --retry-delay 2 -sS \
+              -X PUT -H "Content-Type: application/zip" -T /tmp/dist.zip "$UPLOAD_URL"
+            if [ $? -ne 0 ]; then echo "artifact upload failed"; sleep 10; continue; fi
+            aws amplify start-deployment --app-id "$APP_ID" --branch-name "dev" --job-id "$JOB_ID" --region "$REGION"
+            STATUS=""
+            for i in $(seq 1 30); do
+              STATUS=$(aws amplify get-job --app-id "$APP_ID" --branch-name "dev" --job-id "$JOB_ID" --region "$REGION" --output json | python3 -c "import sys,json; print(json.load(sys.stdin)['job']['summary']['status'])")
+              echo "[$i/30] $STATUS"
+              if [ "$STATUS" = "SUCCEED" ]; then echo "Deploy concluído"; exit 0; fi
+              if [ "$STATUS" = "FAILED" ] || [ "$STATUS" = "CANCELLED" ]; then break; fi
+              sleep 10
+            done
+            echo "Attempt $attempt failed with status: $STATUS"
+            sleep 10
+          done
+          echo "Deploy failed after 3 attempts"
+          exit 1
+
+  create-admin-master:
+    name: Create admin master user
+    runs-on: ubuntu-latest
+    needs: [deploy-backend, health-check]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Check if admin already exists
+        id: check
+        run: |
+          POOL_ID="${{ needs.deploy-backend.outputs.user_pool_id }}"
+          COUNT=$(aws cognito-idp list-users \
+            --user-pool-id "$POOL_ID" \
+            --filter "cognito:user_status = \"CONFIRMED\"" \
+            --query 'length(Users)' \
+            --output text --region "${{ vars.AWS_REGION }}" 2>/dev/null || echo "0")
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          echo "Admin count: $COUNT"
+      - name: Create admin master
+        if: steps.check.outputs.count == '0'
+        env:
+          POOL_ID: ${{ needs.deploy-backend.outputs.user_pool_id }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_MASTER_EMAIL }}
+          REGION: ${{ vars.AWS_REGION }}
+        working-directory: backend
+        run: npx tsx scripts/create-admin-master.ts

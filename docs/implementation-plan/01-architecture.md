@@ -27,7 +27,8 @@
 ┌──────────────────┐          ┌──────────────────────┐
 │ SQS FIFO         │          │ DynamoDB             │
 │ outbound.fifo    │          │ jobs / state / keys  │
-│ DLQ              │          └──────────────────────┘
+│ webhook.fifo     │          │ endpoints            │
+│ DLQs             │          └──────────────────────┘
 └────────┬─────────┘
          │
          v

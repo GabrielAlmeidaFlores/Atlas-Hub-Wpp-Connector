@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { conditionsMatch } from '@/shared/endpoints/conditions';
 import { EndpointRateLimitError } from '@/shared/endpoints/errors';
+import { ValidationError } from '@/shared/http/validators';
 import { mapEndpointPayload } from '@/shared/endpoints/mapping';
 import { MemoryEndpointRepository } from '@/shared/endpoints/memory-repository';
-import { normalizePhone } from '@/shared/endpoints/phone';
+import { normalizePhone, resolveRecipient } from '@/shared/endpoints/phone';
 import { readPath } from '@/shared/endpoints/path';
 import { EndpointService } from '@/shared/endpoints/service';
 import { endpointTokenMatches, generateEndpointToken } from '@/shared/endpoints/token';
@@ -78,6 +79,13 @@ describe('dynamic endpoints domain', () => {
     expect(normalizePhone('abc')).toBeNull();
   });
 
+  it('accepts individual and group JIDs as recipients', () => {
+    expect(resolveRecipient('120363012345678901@g.us')).toBe('120363012345678901@g.us');
+    expect(resolveRecipient('5511999999999@s.whatsapp.net')).toBe('5511999999999@s.whatsapp.net');
+    expect(resolveRecipient('invalid@g.us')).toBeNull();
+    expect(resolveRecipient('(15) 99758-2881')).toBe('+5515997582881');
+  });
+
   it('evaluates consent and event conditions', () => {
     const record = endpoint();
     expect(conditionsMatch(record.conditions, source())).toBe(true);
@@ -88,6 +96,37 @@ describe('dynamic endpoints domain', () => {
         body: { ...wrongEvent.body, event: 'CARD_UPDATED' },
       }),
     ).toBe(false);
+  });
+
+  it('reads typed env values and arrays', () => {
+    const env = {
+      NAME: 'Atlas',
+      LIMIT: 3,
+      ENABLED: true,
+      CONFIG: { jid: '120363012345678901@g.us' },
+      LIST: [{ jid: '120363000000000001@g.us' }],
+    };
+    const typedSource = { ...source(), env };
+    expect(readPath(typedSource, 'env.NAME')).toBe('Atlas');
+    expect(readPath(typedSource, 'env.LIMIT')).toBe(3);
+    expect(readPath(typedSource, 'env.ENABLED')).toBe(true);
+    expect(readPath(typedSource, 'env.CONFIG.jid')).toBe('120363012345678901@g.us');
+    expect(readPath(typedSource, 'env.LIST.0.jid')).toBe('120363000000000001@g.us');
+  });
+
+  it('uses env path as the recipient', async () => {
+    const record = endpoint();
+    const withEnv: EndpointRecord = {
+      ...record,
+      envs: { PHONE: '+5515997582881' },
+      mapping: { ...record.mapping, to: 'env.PHONE' },
+    };
+    const result = await mapEndpointPayload(
+      withEnv,
+      { ...source(), env: withEnv.envs ?? {} },
+      { state: new MemoryStateRepository() },
+    );
+    expect(result.to).toBe('+5515997582881');
   });
 
   it('reads endpoint envs in paths and templates', async () => {
@@ -148,5 +187,74 @@ describe('dynamic endpoints domain', () => {
     await expect(service.consumeRateLimit(loaded, 60_001)).rejects.toBeInstanceOf(
       EndpointRateLimitError,
     );
+  });
+
+  it('requires a webhook secret on create and preserves it on update', async () => {
+    const repository = new MemoryEndpointRepository();
+    const service = new EndpointService(repository, new MemoryStateRepository());
+    const secret = '1234567890123456';
+
+    await expect(
+      service.create(
+        {
+          slug: 'leads',
+          name: 'Leads',
+          mapping: { to: 'body.phone', text: 'Olá' },
+          webhooks: [
+            {
+              webhookId: 'w1',
+              url: 'https://example.com/hook',
+              events: ['message.sent'],
+            },
+          ],
+        },
+        { userId: 'admin' },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    await service.create(
+      {
+        slug: 'leads',
+        name: 'Leads',
+        mapping: { to: 'body.phone', text: 'Olá' },
+        webhooks: [
+          {
+            webhookId: 'w1',
+            url: 'https://example.com/hook',
+            secret,
+            events: ['message.sent'],
+          },
+        ],
+      },
+      { userId: 'admin' },
+    );
+
+    await service.update('leads', {
+      webhooks: [
+        {
+          webhookId: 'w1',
+          url: 'https://example.com/hook',
+          events: ['message.sent'],
+          enabled: false,
+          includeText: true,
+          includeRecipient: true,
+        },
+      ],
+    });
+
+    const updated = await service.update('leads', {
+      webhooks: [
+        {
+          webhookId: 'w1',
+          url: 'https://example.com/hook-v2',
+          events: ['message.failed'],
+        },
+      ],
+    });
+    expect(updated.webhooks?.[0]?.secret).toBe(secret);
+    expect(updated.webhooks?.[0]?.events).toEqual(['message.failed']);
+    expect(updated.webhooks?.[0]?.enabled).toBe(false);
+    expect(updated.webhooks?.[0]?.includeText).toBe(true);
+    expect(updated.webhooks?.[0]?.includeRecipient).toBe(true);
   });
 });

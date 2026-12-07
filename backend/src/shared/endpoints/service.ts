@@ -1,7 +1,9 @@
 import { randomInt as cryptoRandomInt } from 'node:crypto';
 import { createLogger } from '@/shared/core/logger';
+import { ValidationError } from '@/shared/http/validators';
 import { ulid } from 'ulid';
 import {
+  ENDPOINT_FIELD_WEBHOOKS,
   ENDPOINT_MAX_PER_ENVIRONMENT,
   ENDPOINT_RATE_LIMIT_DEFAULT_PER_MINUTE,
   ENDPOINT_RATE_LIMIT_PK_PREFIX,
@@ -25,12 +27,15 @@ import type {
   EndpointSource,
   EndpointUpdateInput,
   EndpointVariantReservation,
+  EndpointWebhook,
+  EndpointWebhookInput,
   RotatedEndpointToken,
 } from '@/shared/endpoints/types';
 import type { StateRepository } from '@/shared/state/state-repository';
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RESERVATION_RELEASE_FAILED = 'Falha ao liberar reserva de variante';
+const WEBHOOK_SECRET_REQUIRED = 'Informe o secret do webhook';
 const log = createLogger('endpointService');
 const DEFAULT_RANDOM_INT = (min: number, max: number): number => cryptoRandomInt(min, max + 1);
 
@@ -45,6 +50,37 @@ function nowIso(now: number): string {
 
 function compareCreatedAt(first: EndpointRecord, second: EndpointRecord): number {
   return second.createdAt.localeCompare(first.createdAt);
+}
+
+function resolveWebhooks(
+  inputs: readonly EndpointWebhookInput[],
+  current: readonly EndpointWebhook[],
+): EndpointWebhook[] {
+  const resolveInput = (input: EndpointWebhookInput): EndpointWebhook => {
+    const hasSameWebhookId = (webhook: EndpointWebhook): boolean => {
+      const isSame = webhook.webhookId === input.webhookId;
+      return isSame;
+    };
+    const existing = current.find(hasSameWebhookId);
+    const secret = input.secret ?? existing?.secret;
+    const hasSecret = secret !== undefined;
+    const isSecretMissing = !hasSecret;
+    if (isSecretMissing) {
+      throw new ValidationError([
+        { field: ENDPOINT_FIELD_WEBHOOKS, message: WEBHOOK_SECRET_REQUIRED },
+      ]);
+    }
+    return {
+      webhookId: input.webhookId,
+      url: input.url,
+      secret,
+      enabled: input.enabled ?? existing?.enabled ?? true,
+      events: input.events,
+      includeText: input.includeText ?? existing?.includeText ?? false,
+      includeRecipient: input.includeRecipient ?? existing?.includeRecipient ?? false,
+    };
+  };
+  return inputs.map(resolveInput);
 }
 
 export class EndpointService {
@@ -76,6 +112,7 @@ export class EndpointService {
       requiredPaths: input.requiredPaths ?? [],
       mapping: input.mapping,
       envs: input.envs ?? {},
+      webhooks: resolveWebhooks(input.webhooks ?? [], []),
       conditions: input.conditions ?? [],
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -97,6 +134,13 @@ export class EndpointService {
     return endpoint;
   }
 
+  async getById(endpointId: string): Promise<EndpointRecord> {
+    const endpoint = await this.repository.getById(endpointId);
+    const isMissing = endpoint === null;
+    if (isMissing) throw new EndpointNotFoundError();
+    return endpoint;
+  }
+
   async update(
     slug: string,
     input: EndpointUpdateInput,
@@ -113,6 +157,9 @@ export class EndpointService {
       ...(input.requiredPaths === undefined ? {} : { requiredPaths: input.requiredPaths }),
       ...(input.mapping === undefined ? {} : { mapping: input.mapping }),
       ...(input.envs === undefined ? {} : { envs: input.envs }),
+      ...(input.webhooks === undefined
+        ? {}
+        : { webhooks: resolveWebhooks(input.webhooks, current.webhooks ?? []) }),
       ...(input.conditions === undefined ? {} : { conditions: input.conditions }),
       updatedAt: nowIso(now),
     };

@@ -13,6 +13,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Refinamento visual: empty states compactos, status de conexão traduzidos e hero de conexão rebalanceado.
 - Variantes de mensagem por endpoint com estratégias `fixed`, `random`, `weighted`, `time_window` e `round_robin`.
 - Variáveis dinâmicas (`envs`) por endpoint, editáveis no admin e utilizáveis em paths/templates via `env.CHAVE`.
+- ENVs tipadas por endpoint com `string`, `number`, `boolean`, `null`, objeto e array JSON.
+- Suporte a `env.CHAVE` em `mapping.to`, `mapping.idempotencyKey`, templates, `requiredPaths` e condições.
+- Resolução de JID individual e de grupo como destinatário em `mapping.to`.
+- Webhooks de saída por endpoint, com múltiplos destinos, secret Bearer write-only e eventos `message.sent`/`message.failed`.
+- Fila FIFO `WebhookQueue` com DLQ, `webhookWorker` e alarme de DLQ.
+- Prevenção de loop de webhook por `origin = webhook`, retry para `409` e idempotência por `deliveryId`.
+- Editor de webhooks no admin, com ativação, eventos, conteúdo opcional e teste de destino.
 - Editor de variantes no endpoint do admin, com peso, janela de horário, timezone e fallback.
 - Auditoria de `variantId`, `strategy` e `endpointId` nos jobs.
 - Teste dry-run de endpoint com horário simulado.

@@ -119,6 +119,31 @@ Estratégias: `fixed`, `random`, `weighted`, `time_window` e `round_robin`.
 - `time_window` usa janelas por variante e a variante de fallback quando nenhuma janela casa.
 - Endpoints com `text` continuam funcionando sem migração.
 
+### Variáveis e webhooks do endpoint
+
+Cada endpoint pode guardar variáveis tipadas em `envs`. Os valores aceitam string, número, booleano, `null`, objeto e array, com chave no padrão `^[A-Z][A-Z0-9_]{0,63}$`. O caminho `env.CHAVE` funciona em `mapping.to`, em templates e em condições, e valores individuais ou de grupo (`@s.whatsapp.net` e `@g.us`) são aceitos como destinatário sem passar por `normalizePhone`.
+
+Webhooks de saída são configurados por endpoint em `webhooks`:
+
+```json
+{
+  "webhookId": "webhook-1",
+  "url": "https://exemplo.com/webhooks/wpp",
+  "secret": "segredo-com-16-ou-mais-caracteres",
+  "enabled": true,
+  "events": ["message.sent", "message.failed"],
+  "includeText": false,
+  "includeRecipient": false
+}
+```
+
+- O `secret` é write-only e nunca retorna pela API; a leitura expõe apenas `hasSecret`.
+- O envio usa `Authorization: Bearer <secret>` e cabeçalhos `X-WPP-Event`, `X-WPP-Delivery`, `X-WPP-Webhook-Id` e `X-WPP-Timestamp`.
+- `deliveryId` é a chave de idempotência.
+- HTTP `409` e `5xx` são retentados; demais `4xx` são falha permanente; `2xx` é sucesso.
+- Mensagens originadas de webhook usam `origin = webhook` e não disparam novos webhooks.
+- O envio do webhook é best-effort e não bloqueia o envio principal.
+
 ### `GET /connection/qr?token=...`
 
 Retorna HTML com QR Code e auto-refresh.

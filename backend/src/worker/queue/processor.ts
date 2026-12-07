@@ -2,10 +2,13 @@ import { randomInt as cryptoRandomInt } from 'node:crypto';
 import { createLogger } from '@/shared/core/logger';
 import { sleep } from '@/shared/core/sleep';
 import {
+  ENDPOINT_WEBHOOK_EVENT_FAILED,
+  ENDPOINT_WEBHOOK_EVENT_SENT,
   MESSAGE_STATUS_FAILED,
   MESSAGE_STATUS_SENDING,
   MESSAGE_STATUS_SENT,
   MESSAGE_STATUS_UNKNOWN,
+  OUTBOUND_MAX_ATTEMPTS,
 } from '@/shared/core/constants';
 import type { ConnectionService } from '@/shared/connection/connection-service';
 import type { JobRepository } from '@/shared/messages/job-repository';
@@ -15,12 +18,17 @@ import { executeHumanSend } from '@/worker/whatsapp/human-behavior';
 import { toWhatsAppJid } from '@/worker/whatsapp/jid';
 import type { UnreadTracker } from '@/worker/whatsapp/unread-tracker';
 import type { WorkerConfig } from '@/worker/config';
+import type { EndpointWebhookEvent } from '@/shared/endpoints/types';
+import type { WebhookService } from '@/shared/webhooks/service';
 
 const WORKER_NAME = 'workerProcessor';
 const MESSAGE_TEXT_MISSING = 'Mensagem sem texto';
 const PROVIDER_MESSAGE_MISSING = 'Provider não retornou messageId';
 const SEND_ERROR = 'Erro ao enviar mensagem';
 const MESSAGE_TEXT_MISSING_CODE = 'MESSAGE_TEXT_MISSING';
+const OUTBOUND_MAX_ATTEMPTS_EXCEEDED = 'OUTBOUND_MAX_ATTEMPTS_EXCEEDED';
+const OUTBOUND_MAX_ATTEMPTS_MESSAGE = 'Limite de tentativas de envio excedido';
+const WEBHOOK_DISPATCH_FAILED = 'Falha ao disparar webhook';
 const OUTCOME_SENT = 'SENT';
 const OUTCOME_FAILED = 'FAILED';
 const OUTCOME_RETRY = 'RETRY';
@@ -35,11 +43,28 @@ const DEFAULT_SLEEP = sleep;
 export type ProcessOutcome =
   typeof OUTCOME_SENT | typeof OUTCOME_FAILED | typeof OUTCOME_RETRY | typeof OUTCOME_SKIPPED;
 
+async function dispatchWebhookSafely(
+  dependencies: ProcessorDependencies,
+  job: MessageJob,
+  event: EndpointWebhookEvent,
+): Promise<void> {
+  try {
+    await dependencies.webhooks?.dispatch(job, event);
+  } catch (error) {
+    const isError = error instanceof Error;
+    log.warn(WEBHOOK_DISPATCH_FAILED, {
+      messageId: job.messageId,
+      error: isError ? error.message : String(error),
+    });
+  }
+}
+
 export interface ProcessorDependencies {
   readonly jobs: JobRepository;
   readonly connections: ConnectionService;
   readonly unread: UnreadTracker;
   readonly config: WorkerConfig;
+  readonly webhooks?: WebhookService;
   readonly now?: () => number;
   readonly randomInt?: (min: number, max: number) => number;
   readonly sleep?: (ms: number) => Promise<void>;
@@ -71,10 +96,22 @@ export async function processJob(
   const hasText = text.length > 0;
   const isTextMissing = !hasText;
   if (isTextMissing) {
+    const failedAt = new Date().toISOString();
     await dependencies.jobs.markFailed(
       job.messageId,
       { code: MESSAGE_TEXT_MISSING_CODE, message: MESSAGE_TEXT_MISSING },
-      new Date().toISOString(),
+      failedAt,
+    );
+    await dispatchWebhookSafely(
+      dependencies,
+      {
+        ...job,
+        status: MESSAGE_STATUS_FAILED,
+        errorCode: MESSAGE_TEXT_MISSING_CODE,
+        errorMessage: MESSAGE_TEXT_MISSING,
+        updatedAt: failedAt,
+      },
+      ENDPOINT_WEBHOOK_EVENT_FAILED,
     );
     return OUTCOME_FAILED;
   }
@@ -84,6 +121,7 @@ export async function processJob(
   const sleep = dependencies.sleep ?? DEFAULT_SLEEP;
   await dependencies.jobs.markProcessing(job.messageId, new Date(now()).toISOString());
   await dependencies.jobs.markSending(job.messageId, new Date(now()).toISOString());
+  const attemptNumber = job.attempts + 1;
 
   const jid = toWhatsAppJid(job.to);
   const unreadKeys = dependencies.unread.takeForJid(jid, dependencies.config.maxUnreadKeysPerChat);
@@ -108,21 +146,47 @@ export async function processJob(
     if (isProviderMessageIdMissing) {
       throw new Error(PROVIDER_MESSAGE_MISSING);
     }
-    await dependencies.jobs.markSent(
-      job.messageId,
-      providerMessageId,
-      new Date(now()).toISOString(),
+    const sentAt = new Date(now()).toISOString();
+    await dependencies.jobs.markSent(job.messageId, providerMessageId, sentAt);
+    await dispatchWebhookSafely(
+      dependencies,
+      {
+        ...job,
+        status: MESSAGE_STATUS_SENT,
+        attempts: attemptNumber,
+        providerMessageId,
+        updatedAt: sentAt,
+      },
+      ENDPOINT_WEBHOOK_EVENT_SENT,
     );
     return OUTCOME_SENT;
   } catch (error) {
     const isError = error instanceof Error;
     const message = isError ? error.message : String(error);
     log.warn(SEND_ERROR, { messageId: job.messageId, error: message });
-    await dependencies.jobs.markRetrying(
-      job.messageId,
-      { code: SEND_ERROR, message },
-      new Date(now()).toISOString(),
-    );
+    const failedAt = new Date(now()).toISOString();
+    const hasReachedMaxAttempts = attemptNumber >= OUTBOUND_MAX_ATTEMPTS;
+    if (hasReachedMaxAttempts) {
+      await dependencies.jobs.markFailed(
+        job.messageId,
+        { code: OUTBOUND_MAX_ATTEMPTS_EXCEEDED, message: OUTBOUND_MAX_ATTEMPTS_MESSAGE },
+        failedAt,
+      );
+      await dispatchWebhookSafely(
+        dependencies,
+        {
+          ...job,
+          status: MESSAGE_STATUS_FAILED,
+          attempts: attemptNumber,
+          errorCode: OUTBOUND_MAX_ATTEMPTS_EXCEEDED,
+          errorMessage: OUTBOUND_MAX_ATTEMPTS_MESSAGE,
+          updatedAt: failedAt,
+        },
+        ENDPOINT_WEBHOOK_EVENT_FAILED,
+      );
+      return OUTCOME_FAILED;
+    }
+    await dependencies.jobs.markRetrying(job.messageId, { code: SEND_ERROR, message }, failedAt);
     return OUTCOME_RETRY;
   }
 }
