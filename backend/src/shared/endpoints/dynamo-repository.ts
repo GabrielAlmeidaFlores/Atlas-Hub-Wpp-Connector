@@ -171,7 +171,7 @@ export class DynamoEndpointRepository implements EndpointRepository {
         TableName: ENDPOINTS_TABLE_NAME,
         Key: endpointKey(record.endpointId),
         UpdateExpression:
-          'SET #name = :name, #slug = :slug, #enabled = :enabled, #authMode = :authMode, #authTokenHash = :authTokenHash, #authTokenPrefix = :authTokenPrefix, #rateLimitPerMinute = :rateLimitPerMinute, #requiredPaths = :requiredPaths, #mapping = :mapping, #conditions = :conditions, #updatedAt = :updatedAt',
+          'SET #name = :name, #slug = :slug, #enabled = :enabled, #authMode = :authMode, #authTokenHash = :authTokenHash, #authTokenPrefix = :authTokenPrefix, #rateLimitPerMinute = :rateLimitPerMinute, #requiredPaths = :requiredPaths, #mapping = :mapping, #envs = :envs, #webhooks = :webhooks, #conditions = :conditions, #updatedAt = :updatedAt',
         ExpressionAttributeNames: {
           '#name': 'name',
           '#slug': SLUG_FIELD,
@@ -182,6 +182,8 @@ export class DynamoEndpointRepository implements EndpointRepository {
           '#rateLimitPerMinute': 'rateLimitPerMinute',
           '#requiredPaths': 'requiredPaths',
           '#mapping': 'mapping',
+          '#envs': 'envs',
+          '#webhooks': 'webhooks',
           '#conditions': 'conditions',
           '#updatedAt': 'updatedAt',
         },
@@ -195,6 +197,8 @@ export class DynamoEndpointRepository implements EndpointRepository {
           ':rateLimitPerMinute': record.rateLimitPerMinute,
           ':requiredPaths': record.requiredPaths,
           ':mapping': record.mapping,
+          ':envs': record.envs ?? {},
+          ':webhooks': record.webhooks ?? [],
           ':conditions': record.conditions,
           ':updatedAt': record.updatedAt,
         },
