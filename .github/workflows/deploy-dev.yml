@@ -1,9 +1,7 @@
 name: Deploy — Dev
 
 on:
-  push:
-    branches:
-      - develop
+  workflow_dispatch:
 
 jobs:
   typecheck-backend:
