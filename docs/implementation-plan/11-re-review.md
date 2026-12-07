@@ -106,7 +106,7 @@ Não restam achados críticos ou altos em aberto. As condições restantes são 
 
 ## 8. Condições restantes
 
-Detalhamento completo em [`12-approval-conditions.md`](./12-approval-conditions.md).
+Detalhamento completo em [`12-APPROVAL-CONDITIONS.md`](./12-APPROVAL-CONDITIONS.md).
 
 As recomendações foram aceitas em 2026-12-02. Permanecem apenas pendências operacionais:
 

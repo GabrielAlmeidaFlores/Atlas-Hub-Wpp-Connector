@@ -2,7 +2,7 @@
 
 ## 1. Escopo
 
-- Plano revisado: `docs/implementation-plan/37-endpoint-message-variants-plan.md`.
+- Plano revisado: `docs/implementation-plan/37-ENDPOINT-MESSAGE-VARIANTS-PLAN.md`.
 - Repositório: `project/Atlas-Hub-Wpp-Connector`, branch `master`.
 - Método: inspeção estática read-only.
 - Limitação: não houve execução de testes ou deploy.

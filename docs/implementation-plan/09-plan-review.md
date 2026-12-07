@@ -10,7 +10,7 @@
 
 ## 2. Resultado
 
-**REJECTED antes das correções. Reavaliado em [`11-re-review.md`](./11-re-review.md) como APPROVED WITH CONDITIONS.**
+**REJECTED antes das correções. Reavaliado em [`11-RE-REVIEW.md`](./11-RE-REVIEW.md) como APPROVED WITH CONDITIONS.**
 
 O plano tem boa direção arquitetural, mas havia lacunas que impediam execução sem adivinhação:
 
@@ -32,7 +32,7 @@ Após as correções aplicadas neste diretório, o status passa a **APPROVED WIT
 | R-002 | Critical   | Admin não tinha caminho autenticado para obter o QR                | `GET /connection/qr` exigia token externo sem explicar como o admin obtém | Admin não conseguiria parear de forma segura      | Adicionado `GET /admin/connection/qr` autenticado por Cognito                 |
 | R-003 | Critical   | Worker não pareado poderia esgotar `maxReceiveCount` e ir para DLQ | Documento 04 dizia “retorna os itens como falha” sem política de retenção | Perda de mensagens ou DLQ indevida                | Adicionada política de hold, `maxReceiveCount` maior e alarme                 |
 | R-004 | Critical   | Ações administrativas sem auditoria                                | Documento 05 não previa log de criação/revogação/exclusão                 | Falta de rastreabilidade e resposta a incidentes  | Adicionada tabela de auditoria e logs obrigatórios                            |
-| R-005 | High       | Backlog sem arquivos, símbolos e critérios executáveis             | Documento 08 era uma lista macro                                          | Implementação exigiria adivinhação                | Criado `10-detailed-tasks.md` com tarefas por arquivo/símbolo                 |
+| R-005 | High       | Backlog sem arquivos, símbolos e critérios executáveis             | Documento 08 era uma lista macro                                          | Implementação exigiria adivinhação                | Criado `10-DETAILED-TASKS.md` com tarefas por arquivo/símbolo                 |
 | R-006 | High       | Contratos admin incompletos                                        | Documento 03 listava rotas, mas não responses, erros e paginação          | Frontend e backend divergiriam                    | Contratos admin detalhados no documento 03                                    |
 | R-007 | High       | Falta de GSI/índices para consultas administrativas                | Documento 03 não definia índice de jobs por status nem de API keys        | Consultas caras ou impossíveis                    | Índices definidos no documento 03                                             |
 | R-008 | High       | Status `UNKNOWN` não tinha ação de resolução                       | Documento 03 dizia “intervenção manual” sem endpoint                      | Jobs ficariam presos                              | Adicionado `POST /admin/jobs/{id}/resolve`                                    |
@@ -98,7 +98,7 @@ As confirmações de produto restantes estão na seção 7 e não bloqueiam a re
 
 ## 7. Condições para aprovação final
 
-- ~~Revisar o documento 10 e confirmar que cada tarefa tem arquivo, símbolo, teste e critério de aceite.~~ Feito em `10-detailed-tasks.md`.
+- ~~Revisar o documento 10 e confirmar que cada tarefa tem arquivo, símbolo, teste e critério de aceite.~~ Feito em `10-DETAILED-TASKS.md`.
 - Confirmar o grupo Cognito `ADMIN_MASTER` e o User Pool próprio do conector.
 - Confirmar que o admin pode ver o texto das mensagens da fila/DLQ.
 - Confirmar que DLQ replay continua fora do escopo da primeira fase.

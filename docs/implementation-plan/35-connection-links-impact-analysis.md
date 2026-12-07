@@ -12,8 +12,8 @@ Gate: **CLEAR WITH CONDITIONS**.
 
 ## 2. Plano e revisão analisados
 
-- Plano: `docs/implementation-plan/32-connection-links-plan.md` (Revisão 2).
-- Revisão: `docs/implementation-plan/34-connection-links-rereview.md` (APPROVED WITH CONDITIONS).
+- Plano: `docs/implementation-plan/32-CONNECTION-LINKS-PLAN.md` (Revisão 2).
+- Revisão: `docs/implementation-plan/34-CONNECTION-LINKS-REREVIEW.md` (APPROVED WITH CONDITIONS).
 - Repositório: `project/Atlas-Hub-Wpp-Connector`, branch `master`.
 - Estado local: alterações não commitadas anteriores em `admin/src/components/ui/modal/index.tsx`, `admin/src/pages/EndpointsPage.tsx`, `docs/implementation-plan/README.md` e docs de planejamento. Não fazem parte deste escopo, mas serão preservadas.
 - Método: inspeção estática read-only.

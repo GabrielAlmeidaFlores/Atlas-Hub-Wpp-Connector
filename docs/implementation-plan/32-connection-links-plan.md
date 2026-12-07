@@ -330,10 +330,10 @@ Regras:
 | `src/functions/connect-link.ts`                               | Handler público `GET /connect/{token}` e `POST /connect/{token}/start`                                                                        |
 | `src/shared/connection/link-service.test.ts`                  | Testes do serviço                                                                                                                             |
 | `src/functions/connect-link.test.ts`                          | Testes do handler público                                                                                                                     |
-| `docs/implementation-plan/32-connection-links-plan.md`        | Este plano                                                                                                                                    |
-| `docs/implementation-plan/33-connection-links-plan-review.md` | Revisão que originou esta revisão 2                                                                                                           |
-| `docs/implementation-plan/34-connection-links-rereview.md`    | Re-revisão desta revisão 2                                                                                                                    |
-| `docs/runbooks/connection-links.md`                           | Runbook operacional                                                                                                                           |
+| `docs/implementation-plan/32-CONNECTION-LINKS-PLAN.md`        | Este plano                                                                                                                                    |
+| `docs/implementation-plan/33-CONNECTION-LINKS-PLAN-REVIEW.md` | Revisão que originou esta revisão 2                                                                                                           |
+| `docs/implementation-plan/34-CONNECTION-LINKS-REREVIEW.md`    | Re-revisão desta revisão 2                                                                                                                    |
+| `docs/runbooks/CONNECTION-LINKS.md`                           | Runbook operacional                                                                                                                           |
 
 ### Arquivos modificados
 
@@ -351,8 +351,8 @@ Regras:
 | `admin/src/lib/api/types.ts`                                   | tipos                                     | `ConnectLinkSummary`, `ConnectLinkCreateResponse`                         |
 | `admin/src/pages/ConnectionPage.tsx`                           | componente                                | seção “Links de conexão”; desabilitar geração quando conectado            |
 | `docs/implementation-plan/README.md`                           | índice                                    | incluir planos 32, 33 e 34                                                |
-| `docs/implementation-plan/03-api-and-data.md`                  | API                                       | documentar rotas                                                          |
-| `docs/implementation-plan/06-security-and-risks.md`            | segurança                                 | documentar link, access log e risco residual                              |
+| `docs/implementation-plan/03-API-AND-DATA.md`                  | API                                       | documentar rotas                                                          |
+| `docs/implementation-plan/06-SECURITY-AND-RISKS.md`            | segurança                                 | documentar link, access log e risco residual                              |
 | `CHANGELOG.md`                                                 | histórico                                 | registrar feature                                                         |
 
 ### Arquivos que não devem mudar
@@ -486,9 +486,9 @@ AUDIT_ACTION_CONNECTION_LINK_REVOKE = 'CONNECTION_LINK_REVOKE'
 ### T9 — Documentação e changelog
 
 - Adicionar planos 32, 33 e 34 ao índice.
-- Atualizar `docs/implementation-plan/03-api-and-data.md`.
-- Atualizar `docs/implementation-plan/06-security-and-risks.md` (access log, link sem vínculo).
-- Criar `docs/runbooks/connection-links.md`.
+- Atualizar `docs/implementation-plan/03-API-AND-DATA.md`.
+- Atualizar `docs/implementation-plan/06-SECURITY-AND-RISKS.md` (access log, link sem vínculo).
+- Criar `docs/runbooks/CONNECTION-LINKS.md`.
 - Registrar em `CHANGELOG.md`.
 - Critério: documentação consistente com os contratos.
 

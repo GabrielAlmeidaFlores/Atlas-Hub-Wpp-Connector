@@ -671,8 +671,8 @@ src/shared/endpoints/*.test.ts
 
 ```text
 admin/src/pages/EndpointsPage.tsx
-docs/runbooks/endpoint-token-rotation.md
-docs/implementation-plan/31-dynamic-endpoints-plan.md
+docs/runbooks/ENDPOINT-TOKEN-ROTATION.md
+docs/implementation-plan/31-DYNAMIC-ENDPOINTS-PLAN.md
 ```
 
 ### Modificados

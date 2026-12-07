@@ -14,8 +14,8 @@ Gate: **CLEAR WITH CONDITIONS**.
 
 ## 2. Plano e revisão
 
-- Plano: `docs/implementation-plan/37-endpoint-message-variants-plan.md` (Revisão 3 após correção do inventário).
-- Revisão: `docs/implementation-plan/39-endpoint-message-variants-rereview.md`.
+- Plano: `docs/implementation-plan/37-ENDPOINT-MESSAGE-VARIANTS-PLAN.md` (Revisão 3 após correção do inventário).
+- Revisão: `docs/implementation-plan/39-ENDPOINT-MESSAGE-VARIANTS-REREVIEW.md`.
 - Repositório: `project/Atlas-Hub-Wpp-Connector`, branch `master`.
 - Estado local: alterações não commitadas de UI/links e docs; preservar.
 

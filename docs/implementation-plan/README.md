@@ -36,48 +36,48 @@ Construir uma API e um painel administrativo para:
 
 ## Ordem de leitura
 
-1. [`00-context-and-decisions.md`](./00-context-and-decisions.md) — contexto, escopo e decisões.
-2. [`01-architecture.md`](./01-architecture.md) — arquitetura e fluxos.
-3. [`02-local-development.md`](./02-local-development.md) — ambiente local e comandos.
-4. [`03-api-and-data.md`](./03-api-and-data.md) — API pública/admin, DynamoDB e SQS.
-5. [`04-baileys-worker-and-qr.md`](./04-baileys-worker-and-qr.md) — worker, Baileys e pareamento.
-6. [`05-admin-panel-and-auth.md`](./05-admin-panel-and-auth.md) — painel, Amplify, Cognito e API keys.
-7. [`06-security-and-risks.md`](./06-security-and-risks.md) — segurança, riscos e limites.
-8. [`07-testing-and-rollout.md`](./07-testing-and-rollout.md) — testes, CI e rollout.
-9. [`08-implementation-backlog.md`](./08-implementation-backlog.md) — fases, tarefas e critérios de aceite.
-10. [`09-plan-review.md`](./09-plan-review.md) — revisão adversarial e achados.
-11. [`10-detailed-tasks.md`](./10-detailed-tasks.md) — tarefas por arquivo, símbolo e teste.
-12. [`11-re-review.md`](./11-re-review.md) — segunda revisão e fechamento das lacunas.
-13. [`12-approval-conditions.md`](./12-approval-conditions.md) — detalhamento das 5 condições de aprovação.
-14. [`13-phase1-validation.md`](./13-phase1-validation.md) — validação da fundação local.
-15. [`14-phase2-validation.md`](./14-phase2-validation.md) — validação de contratos e persistência.
-16. [`15-phase3-validation.md`](./15-phase3-validation.md) — validação de autenticação e API keys.
-17. [`16-phase4-validation.md`](./16-phase4-validation.md) — validação da API pública e admin.
-18. [`17-phase5-validation.md`](./17-phase5-validation.md) — validação de Baileys e pareamento.
-19. [`18-phase6-validation.md`](./18-phase6-validation.md) — validação do worker e fila.
-20. [`19-phase7-validation.md`](./19-phase7-validation.md) — validação do painel admin.
-21. [`20-phase8-validation.md`](./20-phase8-validation.md) — validação da infraestrutura AWS e do ambiente local.
-22. [`21-qr-ssm-and-admin-e2e-plan.md`](./21-qr-ssm-and-admin-e2e-plan.md) — plano de SSM do QR e E2E local do admin.
-23. [`22-qr-ssm-and-admin-e2e-validation.md`](./22-qr-ssm-and-admin-e2e-validation.md) — validação do SSM e do admin em navegador.
-24. [`23-atlas-design-system-admin.md`](./23-atlas-design-system-admin.md) — admin com design system e componentes do Atlas.
-25. [`24-pairing-qr-ttl-decision.md`](./24-pairing-qr-ttl-decision.md) — decisão sobre TTL do QR e timeout do Baileys.
-26. [`25-iac-validation.md`](./25-iac-validation.md) — validação do IaC contra o padrão Atlas Hub V2.
-27. [`26-deploy-dev-validation.md`](./26-deploy-dev-validation.md) — deploy e validação da stack `dev`.
-28. [`27-whatsapp-provider-abstraction.md`](./27-whatsapp-provider-abstraction.md) — desacoplamento do provider de WhatsApp.
-29. [`28-pairing-515-reconnect-fix.md`](./28-pairing-515-reconnect-fix.md) — reconexão após `515`.
-30. [`29-pairing-status-and-send-readiness-fix.md`](./29-pairing-status-and-send-readiness-fix.md) — status `PAIRED` e prontidão de envio.
-31. [`30-baileys-compliance-audit.md`](./30-baileys-compliance-audit.md) — auditoria de conformidade com Baileys.
-32. [`31-dynamic-endpoints-plan.md`](./31-dynamic-endpoints-plan.md) — plano de endpoints dinâmicos de entrada.
-33. [`32-connection-links-plan.md`](./32-connection-links-plan.md) — plano de links assinados de conexão WhatsApp.
-34. [`33-connection-links-plan-review.md`](./33-connection-links-plan-review.md) — revisão do plano de links de conexão.
-35. [`34-connection-links-rereview.md`](./34-connection-links-rereview.md) — re-revisão do plano de links de conexão.
-36. [`35-connection-links-impact-analysis.md`](./35-connection-links-impact-analysis.md) — análise de impacto dos links de conexão.
-37. [`36-connection-links-standards.md`](./36-connection-links-standards.md) — contrato de padrões para implementação.
-38. [`37-endpoint-message-variants-plan.md`](./37-endpoint-message-variants-plan.md) — plano de variantes de mensagem por endpoint.
-39. [`38-endpoint-message-variants-plan-review.md`](./38-endpoint-message-variants-plan-review.md) — revisão do plano de variantes de mensagem.
-40. [`39-endpoint-message-variants-rereview.md`](./39-endpoint-message-variants-rereview.md) — re-revisão do plano de variantes de mensagem.
-41. [`40-endpoint-message-variants-impact-analysis.md`](./40-endpoint-message-variants-impact-analysis.md) — análise de impacto das variantes de mensagem.
-42. [`41-endpoint-message-variants-standards.md`](./41-endpoint-message-variants-standards.md) — contrato de padrões para implementação.
+1. [`00-CONTEXT-AND-DECISIONS.md`](./00-CONTEXT-AND-DECISIONS.md) — contexto, escopo e decisões.
+2. [`01-ARCHITECTURE.md`](./01-ARCHITECTURE.md) — arquitetura e fluxos.
+3. [`02-LOCAL-DEVELOPMENT.md`](./02-LOCAL-DEVELOPMENT.md) — ambiente local e comandos.
+4. [`03-API-AND-DATA.md`](./03-API-AND-DATA.md) — API pública/admin, DynamoDB e SQS.
+5. [`04-BAILEYS-WORKER-AND-QR.md`](./04-BAILEYS-WORKER-AND-QR.md) — worker, Baileys e pareamento.
+6. [`05-ADMIN-PANEL-AND-AUTH.md`](./05-ADMIN-PANEL-AND-AUTH.md) — painel, Amplify, Cognito e API keys.
+7. [`06-SECURITY-AND-RISKS.md`](./06-SECURITY-AND-RISKS.md) — segurança, riscos e limites.
+8. [`07-TESTING-AND-ROLLOUT.md`](./07-TESTING-AND-ROLLOUT.md) — testes, CI e rollout.
+9. [`08-IMPLEMENTATION-BACKLOG.md`](./08-IMPLEMENTATION-BACKLOG.md) — fases, tarefas e critérios de aceite.
+10. [`09-PLAN-REVIEW.md`](./09-PLAN-REVIEW.md) — revisão adversarial e achados.
+11. [`10-DETAILED-TASKS.md`](./10-DETAILED-TASKS.md) — tarefas por arquivo, símbolo e teste.
+12. [`11-RE-REVIEW.md`](./11-RE-REVIEW.md) — segunda revisão e fechamento das lacunas.
+13. [`12-APPROVAL-CONDITIONS.md`](./12-APPROVAL-CONDITIONS.md) — detalhamento das 5 condições de aprovação.
+14. [`13-PHASE1-VALIDATION.md`](./13-PHASE1-VALIDATION.md) — validação da fundação local.
+15. [`14-PHASE2-VALIDATION.md`](./14-PHASE2-VALIDATION.md) — validação de contratos e persistência.
+16. [`15-PHASE3-VALIDATION.md`](./15-PHASE3-VALIDATION.md) — validação de autenticação e API keys.
+17. [`16-PHASE4-VALIDATION.md`](./16-PHASE4-VALIDATION.md) — validação da API pública e admin.
+18. [`17-PHASE5-VALIDATION.md`](./17-PHASE5-VALIDATION.md) — validação de Baileys e pareamento.
+19. [`18-PHASE6-VALIDATION.md`](./18-PHASE6-VALIDATION.md) — validação do worker e fila.
+20. [`19-PHASE7-VALIDATION.md`](./19-PHASE7-VALIDATION.md) — validação do painel admin.
+21. [`20-PHASE8-VALIDATION.md`](./20-PHASE8-VALIDATION.md) — validação da infraestrutura AWS e do ambiente local.
+22. [`21-QR-SSM-AND-ADMIN-E2E-PLAN.md`](./21-QR-SSM-AND-ADMIN-E2E-PLAN.md) — plano de SSM do QR e E2E local do admin.
+23. [`22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md`](./22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md) — validação do SSM e do admin em navegador.
+24. [`23-ATLAS-DESIGN-SYSTEM-ADMIN.md`](./23-ATLAS-DESIGN-SYSTEM-ADMIN.md) — admin com design system e componentes do Atlas.
+25. [`24-PAIRING-QR-TTL-DECISION.md`](./24-PAIRING-QR-TTL-DECISION.md) — decisão sobre TTL do QR e timeout do Baileys.
+26. [`25-IAC-VALIDATION.md`](./25-IAC-VALIDATION.md) — validação do IaC contra o padrão Atlas Hub V2.
+27. [`26-DEPLOY-DEV-VALIDATION.md`](./26-DEPLOY-DEV-VALIDATION.md) — deploy e validação da stack `dev`.
+28. [`27-WHATSAPP-PROVIDER-ABSTRACTION.md`](./27-WHATSAPP-PROVIDER-ABSTRACTION.md) — desacoplamento do provider de WhatsApp.
+29. [`28-PAIRING-515-RECONNECT-FIX.md`](./28-PAIRING-515-RECONNECT-FIX.md) — reconexão após `515`.
+30. [`29-PAIRING-STATUS-AND-SEND-READINESS-FIX.md`](./29-PAIRING-STATUS-AND-SEND-READINESS-FIX.md) — status `PAIRED` e prontidão de envio.
+31. [`30-BAILEYS-COMPLIANCE-AUDIT.md`](./30-BAILEYS-COMPLIANCE-AUDIT.md) — auditoria de conformidade com Baileys.
+32. [`31-DYNAMIC-ENDPOINTS-PLAN.md`](./31-DYNAMIC-ENDPOINTS-PLAN.md) — plano de endpoints dinâmicos de entrada.
+33. [`32-CONNECTION-LINKS-PLAN.md`](./32-CONNECTION-LINKS-PLAN.md) — plano de links assinados de conexão WhatsApp.
+34. [`33-CONNECTION-LINKS-PLAN-REVIEW.md`](./33-CONNECTION-LINKS-PLAN-REVIEW.md) — revisão do plano de links de conexão.
+35. [`34-CONNECTION-LINKS-REREVIEW.md`](./34-CONNECTION-LINKS-REREVIEW.md) — re-revisão do plano de links de conexão.
+36. [`35-CONNECTION-LINKS-IMPACT-ANALYSIS.md`](./35-CONNECTION-LINKS-IMPACT-ANALYSIS.md) — análise de impacto dos links de conexão.
+37. [`36-CONNECTION-LINKS-STANDARDS.md`](./36-CONNECTION-LINKS-STANDARDS.md) — contrato de padrões para implementação.
+38. [`37-ENDPOINT-MESSAGE-VARIANTS-PLAN.md`](./37-ENDPOINT-MESSAGE-VARIANTS-PLAN.md) — plano de variantes de mensagem por endpoint.
+39. [`38-ENDPOINT-MESSAGE-VARIANTS-PLAN-REVIEW.md`](./38-ENDPOINT-MESSAGE-VARIANTS-PLAN-REVIEW.md) — revisão do plano de variantes de mensagem.
+40. [`39-ENDPOINT-MESSAGE-VARIANTS-REREVIEW.md`](./39-ENDPOINT-MESSAGE-VARIANTS-REREVIEW.md) — re-revisão do plano de variantes de mensagem.
+41. [`40-ENDPOINT-MESSAGE-VARIANTS-IMPACT-ANALYSIS.md`](./40-ENDPOINT-MESSAGE-VARIANTS-IMPACT-ANALYSIS.md) — análise de impacto das variantes de mensagem.
+42. [`41-ENDPOINT-MESSAGE-VARIANTS-STANDARDS.md`](./41-ENDPOINT-MESSAGE-VARIANTS-STANDARDS.md) — contrato de padrões para implementação.
 
 ## Princípios
 

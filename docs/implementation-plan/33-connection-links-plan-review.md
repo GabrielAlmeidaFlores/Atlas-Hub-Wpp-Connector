@@ -2,7 +2,7 @@
 
 ## 1. Escopo da revisão
 
-- Plano revisado: `docs/implementation-plan/32-connection-links-plan.md`.
+- Plano revisado: `docs/implementation-plan/32-CONNECTION-LINKS-PLAN.md`.
 - Repositório: `project/Atlas-Hub-Wpp-Connector`.
 - Branch: `master`.
 - Estado da árvore no momento da revisão: alterações não commitadas em
@@ -165,8 +165,8 @@ de montar a chave, evitando valores arbitrários e mensagens de erro confusas.
 
 ### L2 — Documentação de segurança não está na lista de tarefas
 
-Adicionar `docs/implementation-plan/06-security-and-risks.md` e um runbook
-(`docs/runbooks/connection-links.md`) à tarefa T9, com o risco de link sem
+Adicionar `docs/implementation-plan/06-SECURITY-AND-RISKS.md` e um runbook
+(`docs/runbooks/CONNECTION-LINKS.md`) à tarefa T9, com o risco de link sem
 vínculo de número e o procedimento de revogação.
 
 ### L3 — Efeito colateral de escrita no `GET`

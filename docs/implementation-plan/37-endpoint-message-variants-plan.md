@@ -276,7 +276,7 @@ Regras:
 | `src/shared/endpoints/variant-selection.ts`                     | `selectEndpointVariant`, `matchesSchedule`, `weightedPick`, `resolveTimezoneParts` |
 | `src/shared/endpoints/variant-selection.test.ts`                | Testes das estratégias                                                             |
 | `src/functions/admin-endpoints.test.ts`                         | Testes do handler admin/dry-run (arquivo novo)                                     |
-| `docs/implementation-plan/37-endpoint-message-variants-plan.md` | Este plano                                                                         |
+| `docs/implementation-plan/37-ENDPOINT-MESSAGE-VARIANTS-PLAN.md` | Este plano                                                                         |
 
 ### Modificados
 
@@ -300,7 +300,7 @@ Regras:
 | `src/shared/endpoints/endpoints.test.ts`            | testes                                               | `map` async + variantes                    |
 | `src/functions/webhook-ingest.test.ts`              | testes                                               | variante no job                            |
 | `src/shared/messages/memory-job-repository.test.ts` | testes                                               | campos de auditoria                        |
-| `docs/implementation-plan/03-api-and-data.md`       | endpoint                                             | documentar mapping                         |
+| `docs/implementation-plan/03-API-AND-DATA.md`       | endpoint                                             | documentar mapping                         |
 | `docs/implementation-plan/README.md`                | índice                                               | incluir 37                                 |
 | `CHANGELOG.md`                                      | histórico                                            | registrar feature                          |
 
@@ -401,7 +401,7 @@ Critério: admin `lint/build/test` passa.
 
 ### T7 — Documentação
 
-- Atualizar `03-api-and-data.md`.
+- Atualizar `03-API-AND-DATA.md`.
 - Atualizar `README.md`.
 - `CHANGELOG.md`.
 - Runbook se necessário.

@@ -96,11 +96,11 @@ O recurso será o ARN do parâmetro do stage atual.
 | `serverless.yml`                                                 | env do parâmetro e IAM SSM        |
 | `.env.local.example`                                             | `QR_SSM_PARAMETER_NAME` opcional  |
 | `README.md`                                                      | variável e comportamento          |
-| `docs/runbooks/worker-pairing.md`                                | criação e rotação do parâmetro    |
-| `docs/implementation-plan/08-implementation-backlog.md`          | marcar SSM                        |
+| `docs/runbooks/WORKER-PAIRING.md`                                | criação e rotação do parâmetro    |
+| `docs/implementation-plan/08-IMPLEMENTATION-BACKLOG.md`          | marcar SSM                        |
 | `docs/implementation-plan/README.md`                             | links dos novos documentos        |
 | `CHANGELOG.md`                                                   | mudanças da entrega               |
-| `docs/implementation-plan/22-qr-ssm-and-admin-e2e-validation.md` | relatório final                   |
+| `docs/implementation-plan/22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md` | relatório final                   |
 
 ## 6. Tarefas ordenadas
 
@@ -208,4 +208,4 @@ Conclusão: relatório com evidências e eventuais limitações.
 
 **IMPLEMENTADO E VALIDADO.**
 
-Execução registrada em [`22-qr-ssm-and-admin-e2e-validation.md`](./22-qr-ssm-and-admin-e2e-validation.md).
+Execução registrada em [`22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md`](./22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md).

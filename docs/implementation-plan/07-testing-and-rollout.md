@@ -191,10 +191,10 @@ Alarmes:
 
 ## 7. Runbooks
 
-- `docs/runbooks/worker-pairing.md`
-- `docs/runbooks/dlq-triage.md`
-- `docs/runbooks/worker-outage.md`
-- `docs/runbooks/api-key-rotation.md`
+- `docs/runbooks/WORKER-PAIRING.md`
+- `docs/runbooks/DLQ-TRIAGE.md`
+- `docs/runbooks/WORKER-OUTAGE.md`
+- `docs/runbooks/API-KEY-ROTATION.md`
 
 ## 8. Definição de pronto
 

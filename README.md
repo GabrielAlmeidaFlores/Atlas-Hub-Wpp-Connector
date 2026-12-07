@@ -125,33 +125,33 @@ O plano completo do conector, worker, painel admin e ambiente local está em [`d
 
 Principais documentos:
 
-- [`00-context-and-decisions.md`](./docs/implementation-plan/00-context-and-decisions.md)
-- [`01-architecture.md`](./docs/implementation-plan/01-architecture.md)
-- [`02-local-development.md`](./docs/implementation-plan/02-local-development.md)
-- [`03-api-and-data.md`](./docs/implementation-plan/03-api-and-data.md)
-- [`04-baileys-worker-and-qr.md`](./docs/implementation-plan/04-baileys-worker-and-qr.md)
-- [`05-admin-panel-and-auth.md`](./docs/implementation-plan/05-admin-panel-and-auth.md)
-- [`06-security-and-risks.md`](./docs/implementation-plan/06-security-and-risks.md)
-- [`07-testing-and-rollout.md`](./docs/implementation-plan/07-testing-and-rollout.md)
-- [`08-implementation-backlog.md`](./docs/implementation-plan/08-implementation-backlog.md)
-- [`09-plan-review.md`](./docs/implementation-plan/09-plan-review.md)
-- [`10-detailed-tasks.md`](./docs/implementation-plan/10-detailed-tasks.md)
-- [`11-re-review.md`](./docs/implementation-plan/11-re-review.md)
-- [`12-approval-conditions.md`](./docs/implementation-plan/12-approval-conditions.md)
-- [`13-phase1-validation.md`](./docs/implementation-plan/13-phase1-validation.md)
-- [`14-phase2-validation.md`](./docs/implementation-plan/14-phase2-validation.md)
-- [`15-phase3-validation.md`](./docs/implementation-plan/15-phase3-validation.md)
-- [`16-phase4-validation.md`](./docs/implementation-plan/16-phase4-validation.md)
-- [`17-phase5-validation.md`](./docs/implementation-plan/17-phase5-validation.md)
-- [`18-phase6-validation.md`](./docs/implementation-plan/18-phase6-validation.md)
-- [`19-phase7-validation.md`](./docs/implementation-plan/19-phase7-validation.md)
-- [`20-phase8-validation.md`](./docs/implementation-plan/20-phase8-validation.md)
-- [`21-qr-ssm-and-admin-e2e-plan.md`](./docs/implementation-plan/21-qr-ssm-and-admin-e2e-plan.md)
-- [`22-qr-ssm-and-admin-e2e-validation.md`](./docs/implementation-plan/22-qr-ssm-and-admin-e2e-validation.md)
-- [`23-atlas-design-system-admin.md`](./docs/implementation-plan/23-atlas-design-system-admin.md)
-- [`24-pairing-qr-ttl-decision.md`](./docs/implementation-plan/24-pairing-qr-ttl-decision.md)
-- [`25-iac-validation.md`](./docs/implementation-plan/25-iac-validation.md)
-- [`26-deploy-dev-validation.md`](./docs/implementation-plan/26-deploy-dev-validation.md)
+- [`00-CONTEXT-AND-DECISIONS.md`](./docs/implementation-plan/00-CONTEXT-AND-DECISIONS.md)
+- [`01-ARCHITECTURE.md`](./docs/implementation-plan/01-ARCHITECTURE.md)
+- [`02-LOCAL-DEVELOPMENT.md`](./docs/implementation-plan/02-LOCAL-DEVELOPMENT.md)
+- [`03-API-AND-DATA.md`](./docs/implementation-plan/03-API-AND-DATA.md)
+- [`04-BAILEYS-WORKER-AND-QR.md`](./docs/implementation-plan/04-BAILEYS-WORKER-AND-QR.md)
+- [`05-ADMIN-PANEL-AND-AUTH.md`](./docs/implementation-plan/05-ADMIN-PANEL-AND-AUTH.md)
+- [`06-SECURITY-AND-RISKS.md`](./docs/implementation-plan/06-SECURITY-AND-RISKS.md)
+- [`07-TESTING-AND-ROLLOUT.md`](./docs/implementation-plan/07-TESTING-AND-ROLLOUT.md)
+- [`08-IMPLEMENTATION-BACKLOG.md`](./docs/implementation-plan/08-IMPLEMENTATION-BACKLOG.md)
+- [`09-PLAN-REVIEW.md`](./docs/implementation-plan/09-PLAN-REVIEW.md)
+- [`10-DETAILED-TASKS.md`](./docs/implementation-plan/10-DETAILED-TASKS.md)
+- [`11-RE-REVIEW.md`](./docs/implementation-plan/11-RE-REVIEW.md)
+- [`12-APPROVAL-CONDITIONS.md`](./docs/implementation-plan/12-APPROVAL-CONDITIONS.md)
+- [`13-PHASE1-VALIDATION.md`](./docs/implementation-plan/13-PHASE1-VALIDATION.md)
+- [`14-PHASE2-VALIDATION.md`](./docs/implementation-plan/14-PHASE2-VALIDATION.md)
+- [`15-PHASE3-VALIDATION.md`](./docs/implementation-plan/15-PHASE3-VALIDATION.md)
+- [`16-PHASE4-VALIDATION.md`](./docs/implementation-plan/16-PHASE4-VALIDATION.md)
+- [`17-PHASE5-VALIDATION.md`](./docs/implementation-plan/17-PHASE5-VALIDATION.md)
+- [`18-PHASE6-VALIDATION.md`](./docs/implementation-plan/18-PHASE6-VALIDATION.md)
+- [`19-PHASE7-VALIDATION.md`](./docs/implementation-plan/19-PHASE7-VALIDATION.md)
+- [`20-PHASE8-VALIDATION.md`](./docs/implementation-plan/20-PHASE8-VALIDATION.md)
+- [`21-QR-SSM-AND-ADMIN-E2E-PLAN.md`](./docs/implementation-plan/21-QR-SSM-AND-ADMIN-E2E-PLAN.md)
+- [`22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md`](./docs/implementation-plan/22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md)
+- [`23-ATLAS-DESIGN-SYSTEM-ADMIN.md`](./docs/implementation-plan/23-ATLAS-DESIGN-SYSTEM-ADMIN.md)
+- [`24-PAIRING-QR-TTL-DECISION.md`](./docs/implementation-plan/24-PAIRING-QR-TTL-DECISION.md)
+- [`25-IAC-VALIDATION.md`](./docs/implementation-plan/25-IAC-VALIDATION.md)
+- [`26-DEPLOY-DEV-VALIDATION.md`](./docs/implementation-plan/26-DEPLOY-DEV-VALIDATION.md)
 
 O histórico de mudanças fica em [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -274,7 +274,7 @@ O admin usa a mesma identidade visual e os mesmos componentes do frontend do Atl
 - shell com sidebar, logo e header;
 - login no padrão `AuthShell`.
 
-Detalhes em [`23-atlas-design-system-admin.md`](./docs/implementation-plan/23-atlas-design-system-admin.md).
+Detalhes em [`23-ATLAS-DESIGN-SYSTEM-ADMIN.md`](./docs/implementation-plan/23-ATLAS-DESIGN-SYSTEM-ADMIN.md).
 
 Health check:
 
@@ -361,7 +361,7 @@ if (isActive) {
 }
 ```
 
-Exceções: `backend/src/**/*.test.ts` e arquivos de configuração ficam liberados das regras de magic numbers, magic strings, condições nomeadas e funções inline. A regra de imports relativos vale para todo o código em `backend/src/` e `frontend/src/`. Detalhes em [`docs/eslint-rules.md`](./docs/eslint-rules.md).
+Exceções: `backend/src/**/*.test.ts` e arquivos de configuração ficam liberados das regras de magic numbers, magic strings, condições nomeadas e funções inline. A regra de imports relativos vale para todo o código em `backend/src/` e `frontend/src/`. Detalhes em [`docs/ESLINT-RULES.md`](./docs/ESLINT-RULES.md).
 
 ### Alias de importação
 

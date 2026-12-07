@@ -131,7 +131,7 @@ Verificações no `.serverless/cloudformation-template-update-stack.json`:
 - Deploy real em AWS.
 - Criação do usuário Cognito e associação ao grupo `ADMIN_MASTER`.
 - Configuração do domínio, rewrite SPA e CORS no Amplify.
-- SSM para o token de QR: resolvido depois em [`22-qr-ssm-and-admin-e2e-validation.md`](./22-qr-ssm-and-admin-e2e-validation.md).
+- SSM para o token de QR: resolvido depois em [`22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md`](./22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md).
 - Pareamento real de WhatsApp.
 - Teste de ponta a ponta com envio real.
 - Ajuste de `QUERY_STRING`/token público de QR no ambiente AWS.

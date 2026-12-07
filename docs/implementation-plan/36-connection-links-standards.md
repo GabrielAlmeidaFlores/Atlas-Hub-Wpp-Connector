@@ -2,9 +2,9 @@
 
 ## 1. Escopo
 
-- Plano aprovado: `docs/implementation-plan/32-connection-links-plan.md` (Revisão 2).
-- Revisão: `docs/implementation-plan/34-connection-links-rereview.md` (APPROVED WITH CONDITIONS).
-- Impacto: `docs/implementation-plan/35-connection-links-impact-analysis.md` (CLEAR WITH CONDITIONS).
+- Plano aprovado: `docs/implementation-plan/32-CONNECTION-LINKS-PLAN.md` (Revisão 2).
+- Revisão: `docs/implementation-plan/34-CONNECTION-LINKS-REREVIEW.md` (APPROVED WITH CONDITIONS).
+- Impacto: `docs/implementation-plan/35-CONNECTION-LINKS-IMPACT-ANALYSIS.md` (CLEAR WITH CONDITIONS).
 - Repositório: `project/Atlas-Hub-Wpp-Connector`, branch `master`.
 - Instruções obrigatórias: `AGENTS.md` da raiz do conector.
 - Este contrato não implementa código; define como implementar.
@@ -124,8 +124,8 @@ npm test
 
 ### 2.9 Documentação
 
-- Atualizar `docs/implementation-plan/README.md`, `03-api-and-data.md`, `06-security-and-risks.md`.
-- Criar `docs/runbooks/connection-links.md`.
+- Atualizar `docs/implementation-plan/README.md`, `03-API-AND-DATA.md`, `06-SECURITY-AND-RISKS.md`.
+- Criar `docs/runbooks/CONNECTION-LINKS.md`.
 - Atualizar `CHANGELOG.md`.
 - Sem duplicar fontes de verdade.
 

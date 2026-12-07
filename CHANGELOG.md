@@ -29,7 +29,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - `StateRepository.listByPk` para listar itens por partição.
 - Constantes, tipos e serviço de links de conexão.
 - Testes unitários e de handler para links de conexão.
-- Runbook `docs/runbooks/connection-links.md`.
+- Runbook `docs/runbooks/CONNECTION-LINKS.md`.
 - Access log do API Gateway sem `$context.path` para não expor tokens de link.
 - Planejamento completo do conector e do painel administrativo em [`docs/implementation-plan`](./docs/implementation-plan/README.md).
 - Decisão de arquitetura 100% AWS Lambda + API Gateway + DynamoDB + SQS.
@@ -38,14 +38,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Planejamento do painel admin em AWS Amplify com autenticação Cognito.
 - Planejamento de API keys gerenciadas pelo painel admin.
 - Planejamento do ambiente de desenvolvimento 100% local com DynamoDB Local e ElasticMQ.
-- Revisão adversarial do plano em `docs/implementation-plan/09-plan-review.md`.
-- Tarefas executáveis por arquivo e símbolo em `docs/implementation-plan/10-detailed-tasks.md`.
-- Segunda revisão com fechamento de lacunas em `docs/implementation-plan/11-re-review.md`.
+- Revisão adversarial do plano em `docs/implementation-plan/09-PLAN-REVIEW.md`.
+- Tarefas executáveis por arquivo e símbolo em `docs/implementation-plan/10-DETAILED-TASKS.md`.
+- Segunda revisão com fechamento de lacunas em `docs/implementation-plan/11-RE-REVIEW.md`.
 - Runbooks de pareamento, DLQ, queda do worker e rotação de API key.
 - Contrato de requeue manual de jobs com falha.
 - Correção do fluxo local de pareamento antes do worker.
 - Definição de memória, MFA, KMS e WAF para a primeira fase.
-- Detalhamento das condições de aprovação em `docs/implementation-plan/12-approval-conditions.md`.
+- Detalhamento das condições de aprovação em `docs/implementation-plan/12-APPROVAL-CONDITIONS.md`.
 - Fase 1 — fundação local:
   - dependências AWS SDK, Baileys 7.0.0, QR Code, ULID, JWT e ferramentas locais;
   - `local/docker-compose.yml` com DynamoDB Local e ElasticMQ;
@@ -57,7 +57,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - módulo de hash/geração de API key;
   - testes de helpers de ambiente;
   - `serverless.yml` mantido em `nodejs20.x` (compatível com Serverless Framework 3); Node 22+ no ambiente local;
-  - validação completa da Fase 1 em `docs/implementation-plan/13-phase1-validation.md`.
+  - validação completa da Fase 1 em `docs/implementation-plan/13-PHASE1-VALIDATION.md`.
 - Fase 2 — contratos e persistência:
   - schemas Zod de mensagem, fila e job;
   - tipos de status e paginação;
@@ -65,7 +65,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - `DynamoStateRepository` e `MemoryStateRepository`;
   - `OutboundQueue` com publish, receive, delete e peek de DLQ;
   - testes unitários e de integração;
-  - validação em `docs/implementation-plan/14-phase2-validation.md`.
+  - validação em `docs/implementation-plan/14-PHASE2-VALIDATION.md`.
 - Fase 3 — autenticação e API keys:
   - tipos, erros, validação e serviço de API keys;
   - repositórios DynamoDB e memória;
@@ -74,7 +74,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - helpers de auth e respostas 201/403/409/500;
   - endpoints admin de criação, listagem e revogação;
   - testes unitários e de integração;
-  - validação em `docs/implementation-plan/15-phase3-validation.md`.
+  - validação em `docs/implementation-plan/15-PHASE3-VALIDATION.md`.
 - Fase 4 — API pública e admin:
   - `POST /messages` e `GET /messages/{id}`;
   - handlers admin de jobs, fila, DLQ, conexão e QR;
@@ -84,7 +84,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - mascaramento de telefone e `textPreview`;
   - respostas `accepted` e `gone`;
   - testes unitários e de integração;
-  - validação em `docs/implementation-plan/16-phase4-validation.md`.
+  - validação em `docs/implementation-plan/16-PHASE4-VALIDATION.md`.
 - Fase 5 — Baileys e pareamento:
   - `DynamoDbAuthState` com credenciais e Signal keys;
   - connection manager Baileys;
@@ -92,7 +92,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - locks de pareamento/socket e liberação no finally;
   - pareamento local em `pairing:dev`;
   - testes com socket fake;
-  - validação em `docs/implementation-plan/17-phase5-validation.md`.
+  - validação em `docs/implementation-plan/17-PHASE5-VALIDATION.md`.
 - Fase 6 — Worker e fila:
   - unread tracker;
   - human behavior com presença, leitura e digitação;
@@ -101,7 +101,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - worker SQS com lock, heartbeat e partial batch response;
   - pacing/cooldown persistido;
   - testes unitários;
-  - validação em `docs/implementation-plan/18-phase6-validation.md`.
+  - validação em `docs/implementation-plan/18-PHASE6-VALIDATION.md`.
 - Fase 7 — Admin frontend:
   - scaffold Vite/React/TypeScript com Tailwind;
   - auth Cognito/local;
@@ -109,7 +109,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - dashboard, conexão/QR, fila/DLQ, jobs e API keys;
   - `amplify.yml`;
   - testes do cliente HTTP;
-  - validação em `docs/implementation-plan/19-phase7-validation.md`.
+  - validação em `docs/implementation-plan/19-PHASE7-VALIDATION.md`.
 - Fase 8 — Infraestrutura AWS:
   - `serverless.yml` com 13 funções, authorizer, Cognito, DynamoDB, SQS/DLQ, IAM e alarmes;
   - authorizer nativo `REQUEST` com TTL 0;
@@ -118,7 +118,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - suporte local a `routeArn`;
   - plugin `plugins/local-env.cjs` para refs CloudFormation no offline;
   - validação local de health, admin, fila, DLQ, jobs e API keys;
-  - validação em `docs/implementation-plan/20-phase8-validation.md`.
+  - validação em `docs/implementation-plan/20-PHASE8-VALIDATION.md`.
 - Token público de QR em SSM:
   - leitura em runtime com `@aws-sdk/client-ssm`;
   - precedência `QR_ACCESS_TOKEN` > `QR_SSM_PARAMETER_NAME`;
@@ -128,21 +128,21 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Validação E2E local do admin:
   - login, dashboard, conexão/QR, fila, DLQ, jobs e API keys em navegador real;
   - correção da rota `DELETE /admin/api-keys/{keyId}` no `serverless.yml`;
-  - validação em `docs/implementation-plan/22-qr-ssm-and-admin-e2e-validation.md`.
+  - validação em `docs/implementation-plan/22-QR-SSM-AND-ADMIN-E2E-VALIDATION.md`.
 - Deploy `dev` na AWS:
   - stack `atlas-hub-wpp-connector-dev` em `UPDATE_COMPLETE`;
   - endpoint `https://kdabqy5c7a.execute-api.sa-east-1.amazonaws.com/dev`;
   - 13 funções Lambda, 4 tabelas DynamoDB, 2 filas SQS, Cognito, API Gateway com logs, SNS e 3 alarmes;
   - validação de health, autenticação, status público e SSM;
   - concorrência reservada removida por limite da conta; SQS com `maximumConcurrency: 2` e locks do DynamoDB preservando a serialização;
-  - validação em `docs/implementation-plan/26-deploy-dev-validation.md`.
+  - validação em `docs/implementation-plan/26-DEPLOY-DEV-VALIDATION.md`.
 - Alinhamento de IaC ao padrão Atlas Hub V2:
   - tag `STAGE` adicionada em tags, stack tags e recursos;
   - `Repository` alinhado para `Atlas-Hub-V2`;
   - nomes explícitos para tabelas DynamoDB e roles IAM;
   - API Gateway com access logging e execution logging;
   - assinatura SNS opcional via `OPS_ALERT_EMAIL`;
-  - validação em `docs/implementation-plan/25-iac-validation.md`.
+  - validação em `docs/implementation-plan/25-IAC-VALIDATION.md`.
 - Admin publicado no Amplify:
   - app `atlas-hub-wpp-connector-admin-dev` (`d20o4ue1800qgn`);
   - branch `dev`;
@@ -161,7 +161,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - login com `AuthShell`;
   - assets oficiais copiados para `admin/public`;
   - validação visual local em desktop e mobile;
-  - registro em `docs/implementation-plan/23-atlas-design-system-admin.md`.
+  - registro em `docs/implementation-plan/23-ATLAS-DESIGN-SYSTEM-ADMIN.md`.
 - Correção do pareamento local:
   - `pairing:dev` compila o worker com esbuild para compatibilidade com Baileys ESM;
   - admin atualiza o QR automaticamente enquanto o status for `PAIRING`;
@@ -171,7 +171,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - QR expirado deixa de ser retornado, mas o registro permanece para o cálculo de status;
   - worker atualiza o status ao receber QR e registra locks ocupados;
   - `pairing:reset` remove apenas locks, QR e status do pareamento, com proteção contra worker ativo e exit code de recusa;
-  - decisão de TTL do QR registrada e aplicada em `docs/implementation-plan/24-pairing-qr-ttl-decision.md`;
+  - decisão de TTL do QR registrada e aplicada em `docs/implementation-plan/24-PAIRING-QR-TTL-DECISION.md`;
   - timeout do admin reiniciado a cada QR novo;
   - `GET /admin/connection/qr` não inicia mais pareamento; apenas `POST /admin/connection/pair` dispara;
   - teste cobrindo leitura do QR sem mutação de estado;
@@ -191,26 +191,26 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - nenhum import de `@whiskeysockets/baileys` fora de `src/providers/baileys`;
   - worker e utilitários renomeados para `src/worker/whatsapp/`;
   - `delay`/`sleep` próprios em `src/shared/core/`;
-  - documentação em `docs/implementation-plan/27-whatsapp-provider-abstraction.md`.
+  - documentação em `docs/implementation-plan/27-WHATSAPP-PROVIDER-ABSTRACTION.md`.
 - Correção do pareamento após `515 — restart required`:
   - o worker salva as credenciais e reconecta com um novo socket;
   - o status `PAIRED` só é gravado quando a conexão abre de fato;
   - eventos de sockets antigos são ignorados;
   - falha ao fechar socket não impede a liberação dos locks;
   - teste cobrindo reconexão e `PAIRED` apenas no `open`;
-  - documentação em `docs/implementation-plan/28-pairing-515-reconnect-fix.md`.
+  - documentação em `docs/implementation-plan/28-PAIRING-515-RECONNECT-FIX.md`.
 - Correção do status e da prontidão de envio:
   - eventos de conexão após a conclusão não sobrescrevem mais `PAIRED` para `UNPAIRED`;
   - o envio espera `connection: open` em vez de apenas o WebSocket abrir;
   - teste cobrindo `close` após `open`;
   - envio real validado com as credenciais salvas;
-  - documentação em `docs/implementation-plan/29-pairing-status-and-send-readiness-fix.md`.
+  - documentação em `docs/implementation-plan/29-PAIRING-STATUS-AND-SEND-READINESS-FIX.md`.
 - Alinhamento com as recomendações do Baileys:
   - logger dedicado e `getMessage` no socket;
   - `available` como presença de socket e `composing`/`paused` por chat;
   - listener de `messages.upsert` registrado antes de `waitForOpen`;
   - revisão de QR, reconexão, leitura e envio;
-  - documentação em `docs/implementation-plan/30-baileys-compliance-audit.md`.
+  - documentação em `docs/implementation-plan/30-BAILEYS-COMPLIANCE-AUDIT.md`.
 - Tempo de digitação proporcional à mensagem:
   - duração aleatória entre 1 e 3 segundos por caractere;
   - teto de 120 segundos por envio;
@@ -240,8 +240,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Rate limit de 60 req/min por endpoint.
 - Histórico de requests correlacionado com jobs.
 - Administração de endpoints no painel admin.
-- Plano e revisão em `docs/implementation-plan/31-dynamic-endpoints-plan.md`.
-- Runbook de rotação em `docs/runbooks/endpoint-token-rotation.md`.
+- Plano e revisão em `docs/implementation-plan/31-DYNAMIC-ENDPOINTS-PLAN.md`.
+- Runbook de rotação em `docs/runbooks/ENDPOINT-TOKEN-ROTATION.md`.
 
 ## [0.1.0] - 2026-12-02
 
@@ -260,4 +260,4 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - `atlas/no-relative-imports`.
 - Alias de importação `@/` integrado ao TypeScript, Vitest e esbuild.
 - Pipeline de qualidade com lint, typecheck, testes e package.
-- Documentação inicial em `README.md`, `AGENTS.md` e `docs/eslint-rules.md`.
+- Documentação inicial em `README.md`, `AGENTS.md` e `docs/ESLINT-RULES.md`.

@@ -2,9 +2,9 @@
 
 ## 1. Escopo
 
-- Plano: `docs/implementation-plan/37-endpoint-message-variants-plan.md` (Revisão 3).
-- Revisão: `docs/implementation-plan/39-endpoint-message-variants-rereview.md`.
-- Impacto: `docs/implementation-plan/40-endpoint-message-variants-impact-analysis.md` (CLEAR WITH CONDITIONS).
+- Plano: `docs/implementation-plan/37-ENDPOINT-MESSAGE-VARIANTS-PLAN.md` (Revisão 3).
+- Revisão: `docs/implementation-plan/39-ENDPOINT-MESSAGE-VARIANTS-REREVIEW.md`.
+- Impacto: `docs/implementation-plan/40-ENDPOINT-MESSAGE-VARIANTS-IMPACT-ANALYSIS.md` (CLEAR WITH CONDITIONS).
 - Repositório: `project/Atlas-Hub-Wpp-Connector`, branch `master`.
 - Instruções obrigatórias: `AGENTS.md` da raiz do conector.
 

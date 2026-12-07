@@ -6,8 +6,8 @@
 
 ## 1. Escopo
 
-- Plano revisado: `docs/implementation-plan/37-endpoint-message-variants-plan.md` (Revisão 2).
-- Revisão anterior: `docs/implementation-plan/38-endpoint-message-variants-plan-review.md`.
+- Plano revisado: `docs/implementation-plan/37-ENDPOINT-MESSAGE-VARIANTS-PLAN.md` (Revisão 2).
+- Revisão anterior: `docs/implementation-plan/38-ENDPOINT-MESSAGE-VARIANTS-PLAN-REVIEW.md`.
 - Repositório: `project/Atlas-Hub-Wpp-Connector`, branch `master`.
 - Método: verificação estática read-only.
 

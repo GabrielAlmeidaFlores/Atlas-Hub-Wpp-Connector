@@ -2,8 +2,8 @@
 
 ## 1. Escopo
 
-- Plano revisado: `docs/implementation-plan/32-connection-links-plan.md` (Revisão 2).
-- Revisão anterior: `docs/implementation-plan/33-connection-links-plan-review.md`.
+- Plano revisado: `docs/implementation-plan/32-CONNECTION-LINKS-PLAN.md` (Revisão 2).
+- Revisão anterior: `docs/implementation-plan/33-CONNECTION-LINKS-PLAN-REVIEW.md`.
 - Repositório: `project/Atlas-Hub-Wpp-Connector`, branch `master`.
 - Método: verificação estática do plano contra o código e a configuração; nenhuma alteração de aplicação foi feita.
 - Limitação: os itens marcados como “condição” só podem ser confirmados em runtime/AWS.
@@ -28,7 +28,7 @@ Os três achados bloqueantes (H1, H2, H3) foram corrigidos no plano. Os achados 
 | M5 — falha do pairing trigger | **Fechado** | `clearPairing()` + `503` + log sem token em T5                                                                   |
 | M6 — rate limit do start      | **Fechado** | 60/min GET, 10/min start; sem re-disparo em `PAIRING`                                                            |
 | L1 — validação de `linkId`    | **Fechado** | `CONNECT_LINK_ID_PATTERN` + `400` em T6                                                                          |
-| L2 — docs de segurança        | **Fechado** | T9 inclui `06-security-and-risks.md` e runbook                                                                   |
+| L2 — docs de segurança        | **Fechado** | T9 inclui `06-SECURITY-AND-RISKS.md` e runbook                                                                   |
 | L3 — falha de escrita no GET  | **Fechado** | T5 define `warn` sem token e renderização terminal; próxima leitura repete                                       |
 | L4 — headers adicionais       | **Fechado** | `X-Frame-Options: DENY` + `frame-ancestors 'none'`                                                               |
 

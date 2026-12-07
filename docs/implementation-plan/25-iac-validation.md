@@ -79,7 +79,7 @@ Outros padrões relevantes:
 - O parâmetro SSM do token de QR continua sendo criado no bootstrap de deploy, não no CloudFormation, por ser um segredo `SecureString`.
 - `OPS_ALERT_EMAIL` é opcional; sem ele, os alarmes publicam no tópico SNS sem assinante.
 - Recursos criados por custom resources do Serverless, como o role de API Gateway CloudWatch, não são tagueados pelo plugin de tags. Os stacks existentes têm a mesma limitação.
-- Deploy `dev` executado em 2026-12-03; ver [`26-deploy-dev-validation.md`](./26-deploy-dev-validation.md).
+- Deploy `dev` executado em 2026-12-03; ver [`26-DEPLOY-DEV-VALIDATION.md`](./26-DEPLOY-DEV-VALIDATION.md).
 
 ## 7. Conclusão
 

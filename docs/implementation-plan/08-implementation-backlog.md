@@ -5,14 +5,14 @@
 - [x] Criar `CHANGELOG.md`.
 - [x] Criar `docs/implementation-plan`.
 - [x] Documentar arquitetura, API, dados, worker, admin, segurança e testes.
-- [x] Revisar o plano e registrar achados em `09-plan-review.md`.
-- [x] Detalhar tarefas por arquivo/símbolo em `10-detailed-tasks.md`.
-- [x] Executar a segunda revisão em `11-re-review.md`.
+- [x] Revisar o plano e registrar achados em `09-PLAN-REVIEW.md`.
+- [x] Detalhar tarefas por arquivo/símbolo em `10-DETAILED-TASKS.md`.
+- [x] Executar a segunda revisão em `11-RE-REVIEW.md`.
 - [ ] Revisar o plano com o time.
 
 **Pronto quando:** documentação revisada e aprovada.
 
-> As tarefas executáveis, com arquivos, símbolos, dependências e testes, estão em [`10-detailed-tasks.md`](./10-detailed-tasks.md).
+> As tarefas executáveis, com arquivos, símbolos, dependências e testes, estão em [`10-DETAILED-TASKS.md`](./10-DETAILED-TASKS.md).
 
 ## Fase 1 — Fundação local
 
@@ -129,7 +129,7 @@
 - [x] Deploy da stack em dev.
 - [x] Deploy do admin no Amplify.
 
-**Pronto quando:** stack dev sobe e o admin acessa a API dev. **Stack dev e admin no Amplify ativos em 2026-12-03; login/pareamento real pendentes. Ver [`26-deploy-dev-validation.md`](./26-deploy-dev-validation.md).**
+**Pronto quando:** stack dev sobe e o admin acessa a API dev. **Stack dev e admin no Amplify ativos em 2026-12-03; login/pareamento real pendentes. Ver [`26-DEPLOY-DEV-VALIDATION.md`](./26-DEPLOY-DEV-VALIDATION.md).**
 
 ## Fase 9 — Homologação e produção
 
@@ -157,8 +157,8 @@
 - Conta AWS com permissões.
 - Retenção definida em ADR-015.
 - Aprovação para usar Baileys em produção.
-- Correções do `09-plan-review.md` aplicadas (feito).
-- Revisão do `10-detailed-tasks.md` pelo time.
+- Correções do `09-PLAN-REVIEW.md` aplicadas (feito).
+- Revisão do `10-DETAILED-TASKS.md` pelo time.
 
 ## Definition of done global
 

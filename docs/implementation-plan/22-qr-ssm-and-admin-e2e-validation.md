@@ -2,7 +2,7 @@
 
 ## 1. Escopo
 
-Execução do plano [`21-qr-ssm-and-admin-e2e-plan.md`](./21-qr-ssm-and-admin-e2e-plan.md):
+Execução do plano [`21-QR-SSM-AND-ADMIN-E2E-PLAN.md`](./21-QR-SSM-AND-ADMIN-E2E-PLAN.md):
 
 - token público de QR com leitura em runtime no SSM;
 - fallback por variável de ambiente;
