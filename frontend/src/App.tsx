@@ -8,6 +8,7 @@ import { ApiKeysPage } from '@/pages/ApiKeysPage';
 import { ConnectionPage } from '@/pages/ConnectionPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { JobsPage } from '@/pages/JobsPage';
+import { WorkerHealthPage } from '@/pages/WorkerHealthPage';
 import { EndpointsPage } from '@/pages/EndpointsPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { QueuePage } from '@/pages/QueuePage';
@@ -44,6 +45,7 @@ export function App() {
                   }
                 />
                 <Route path="jobs" element={<JobsPage />} />
+                <Route path="worker" element={<WorkerHealthPage />} />
                 <Route path="endpoints" element={<EndpointsPage />} />
                 <Route path="api-keys" element={<ApiKeysPage />} />
               </Route>

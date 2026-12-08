@@ -13,6 +13,7 @@ import {
   EMPTY_STRING,
   IDEMPOTENCY_STATE_PK,
   JOBS_STATUS_CREATED_AT_INDEX,
+  JOBS_STATUS_UPDATED_AT_INDEX,
   KEY_SEPARATOR,
   MESSAGE_ATTEMPTS_INCREMENT,
   MESSAGE_INITIAL_ATTEMPTS,
@@ -38,6 +39,7 @@ import type {
   JobError,
   JobListQuery,
   JobListResult,
+  JobStatusUpdatedQuery,
   MessageJob,
 } from '@/shared/messages/types';
 
@@ -46,6 +48,13 @@ const MAX_BATCH_GET_ATTEMPTS = 3;
 const JOB_EXISTS_CONDITION = 'attribute_exists(messageId)';
 const IDEMPOTENCY_CREATE_CONDITION = 'attribute_not_exists(pk) AND attribute_not_exists(sk)';
 const STATUS_INDEX_CONDITION = '#status = :status';
+const UPDATED_AT_NAME = '#updatedAt';
+const UPDATED_AT_ATTRIBUTE = 'updatedAt';
+const UPDATED_FROM_VALUE = ':updatedFrom';
+const UPDATED_TO_VALUE = ':updatedTo';
+const UPDATED_AT_CONDITION_GTE = `${STATUS_INDEX_CONDITION} AND ${UPDATED_AT_NAME} >= ${UPDATED_FROM_VALUE}`;
+const UPDATED_AT_CONDITION_LTE = `${STATUS_INDEX_CONDITION} AND ${UPDATED_AT_NAME} <= ${UPDATED_TO_VALUE}`;
+const UPDATED_AT_CONDITION_BETWEEN = `${STATUS_INDEX_CONDITION} AND ${UPDATED_AT_NAME} BETWEEN ${UPDATED_FROM_VALUE} AND ${UPDATED_TO_VALUE}`;
 const STATUS_NAME = '#status';
 const TEXT_NAME = '#text';
 const STATUS_VALUE = ':status';
@@ -384,6 +393,53 @@ export class DynamoJobRepository implements JobRepository {
         Limit: query.limit,
         ScanIndexForward: false,
         ...(cursor === undefined ? {} : { ExclusiveStartKey: cursor }),
+      }),
+    );
+    const rawItems = result.Items ?? [];
+    const items = rawItems.map(toMessageJob);
+    const nextCursor = encodeCursor(result.LastEvaluatedKey as Record<string, unknown> | undefined);
+    const resolvedNextCursor = nextCursor ?? EMPTY_STRING;
+    const hasNextCursor = resolvedNextCursor.length > 0;
+    return {
+      items,
+      ...(hasNextCursor ? { nextCursor: resolvedNextCursor } : {}),
+    };
+  }
+
+  async listByStatusUpdatedAt(query: JobStatusUpdatedQuery): Promise<JobListResult> {
+    const from = query.from;
+    const to = query.to;
+    const hasFrom = from !== undefined;
+    const hasTo = to !== undefined;
+    const names: Record<string, string> = { [STATUS_NAME]: STATUS_ATTRIBUTE };
+    const values: Record<string, unknown> = { [STATUS_VALUE]: query.status };
+    if (hasFrom) {
+      names[UPDATED_AT_NAME] = UPDATED_AT_ATTRIBUTE;
+      values[UPDATED_FROM_VALUE] = from;
+    }
+    if (hasTo) {
+      names[UPDATED_AT_NAME] = UPDATED_AT_ATTRIBUTE;
+      values[UPDATED_TO_VALUE] = to;
+    }
+    const hasRange = hasFrom && hasTo;
+    const hasOnlyFrom = hasFrom && !hasTo;
+    const hasOnlyTo = hasTo && !hasFrom;
+    const keyCondition = hasRange
+      ? UPDATED_AT_CONDITION_BETWEEN
+      : hasOnlyFrom
+        ? UPDATED_AT_CONDITION_GTE
+        : hasOnlyTo
+          ? UPDATED_AT_CONDITION_LTE
+          : STATUS_INDEX_CONDITION;
+    const result = await this.documentClient.send(
+      new QueryCommand({
+        TableName: JOBS_TABLE_NAME,
+        IndexName: JOBS_STATUS_UPDATED_AT_INDEX,
+        KeyConditionExpression: keyCondition,
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
+        Limit: query.limit,
+        ScanIndexForward: false,
       }),
     );
     const rawItems = result.Items ?? [];

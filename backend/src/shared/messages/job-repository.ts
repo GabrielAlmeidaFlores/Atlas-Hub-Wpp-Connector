@@ -3,6 +3,7 @@ import type {
   JobError,
   JobListQuery,
   JobListResult,
+  JobStatusUpdatedQuery,
   MessageJob,
 } from '@/shared/messages/types';
 
@@ -20,4 +21,5 @@ export interface JobRepository {
   markUnknown(messageId: string, updatedAt: string): Promise<void>;
   markQueued(messageId: string, updatedAt: string): Promise<void>;
   listByStatus(query: JobListQuery): Promise<JobListResult>;
+  listByStatusUpdatedAt(query: JobStatusUpdatedQuery): Promise<JobListResult>;
 }

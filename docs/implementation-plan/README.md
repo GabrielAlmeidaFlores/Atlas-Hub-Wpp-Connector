@@ -85,6 +85,9 @@ Construir uma API e um painel administrativo para:
 47. [`46-STATUS-GROUP-NEW-LEAD-COPY.md`](./46-STATUS-GROUP-NEW-LEAD-COPY.md) — mensagem explícita de novo lead no grupo Atlas.
 48. [`47-HUMAN-TIMING-INTEGER-BOUNDS-FIX.md`](./47-HUMAN-TIMING-INTEGER-BOUNDS-FIX.md) — correção de limites inteiros no timing humano.
 49. [`48-JOBS-ALL-FILTER.md`](./48-JOBS-ALL-FILTER.md) — filtro “Todos” na página de Jobs.
+50. [`49-WORKER-HEALTH-DASHBOARD-PLAN.md`](./49-WORKER-HEALTH-DASHBOARD-PLAN.md) — plano do painel de saúde do worker.
+51. [`50-WORKER-HEALTH-DASHBOARD-PLAN-REVIEW.md`](./50-WORKER-HEALTH-DASHBOARD-PLAN-REVIEW.md) — revisão independente do plano 49.
+52. [`51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md`](./51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md) — implementação do painel de saúde do worker.
 
 ## Princípios
 

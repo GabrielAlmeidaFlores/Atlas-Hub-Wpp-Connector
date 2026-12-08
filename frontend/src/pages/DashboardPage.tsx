@@ -8,6 +8,7 @@ import { StatCard } from '@/components/ui/stat-card';
 import { Alert } from '@/components/ui/alert';
 import { Card, CardHeader } from '@/components/ui/card';
 import { buttonStyles } from '@/components/ui/button';
+import { WorkerHealthSummaryCard } from '@/components/worker-health/WorkerHealthSummaryCard';
 import {
   CheckCircle2,
   KeyRound,
@@ -140,6 +141,8 @@ export function DashboardPage(): ReactNode {
 
       <div className="page-content space-y-5">
         {error.length > 0 ? <Alert>{error}</Alert> : null}
+
+        <WorkerHealthSummaryCard />
 
         <div className="kpi-strip grid-cols-2 lg:grid-cols-4">
           <StatCard

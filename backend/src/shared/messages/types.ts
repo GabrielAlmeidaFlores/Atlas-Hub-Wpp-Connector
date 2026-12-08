@@ -56,6 +56,13 @@ export interface JobListQuery {
   readonly cursor?: string | undefined;
 }
 
+export interface JobStatusUpdatedQuery {
+  readonly status: MessageStatus;
+  readonly limit: number;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+}
+
 export interface JobListResult {
   readonly items: readonly MessageJob[];
   readonly nextCursor?: string;

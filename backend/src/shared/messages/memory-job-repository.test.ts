@@ -81,6 +81,26 @@ describe('MemoryJobRepository', () => {
     expect(secondPage.items).toHaveLength(1);
   });
 
+  it('lists jobs by status updated within a window', async () => {
+    const repository = new MemoryJobRepository();
+    await repository.createQueued(buildInput({ messageId: '01JA' }));
+    await repository.createQueued(buildInput({ messageId: '01JB' }));
+    await repository.markFailed('01JA', { code: 'A', message: 'erro A' }, UPDATED_AT);
+    await repository.markFailed(
+      '01JB',
+      { code: 'B', message: 'erro B' },
+      '2026-12-02T18:02:00.000Z',
+    );
+
+    const result = await repository.listByStatusUpdatedAt({
+      status: 'FAILED',
+      from: '2026-12-02T18:01:30.000Z',
+      limit: 10,
+    });
+
+    expect(result.items.map((job) => job.messageId)).toEqual(['01JB']);
+  });
+
   it('moves failed jobs back to queued and clears errors', async () => {
     const repository = new MemoryJobRepository();
     await repository.createQueued(buildInput());

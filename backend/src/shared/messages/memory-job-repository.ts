@@ -17,6 +17,7 @@ import type {
   JobError,
   JobListQuery,
   JobListResult,
+  JobStatusUpdatedQuery,
   MessageJob,
 } from '@/shared/messages/types';
 
@@ -28,6 +29,10 @@ function idempotencyMapKey(apiKeyId: string, idempotencyKey: string): string {
 
 function byCreatedAtDescending(first: MessageJob, second: MessageJob): number {
   return second.createdAt.localeCompare(first.createdAt);
+}
+
+function byUpdatedAtDescending(first: MessageJob, second: MessageJob): number {
+  return second.updatedAt.localeCompare(first.updatedAt);
 }
 
 export class MemoryJobRepository implements JobRepository {
@@ -245,6 +250,37 @@ export class MemoryJobRepository implements JobRepository {
     const items = filtered.slice(startIndex, startIndex + query.limit);
     const lastItem = items[items.length - 1];
     const hasMore = startIndex + query.limit < filtered.length;
+    const nextCursor = hasMore ? lastItem?.messageId : undefined;
+    const resolvedNextCursor = nextCursor ?? EMPTY_STRING;
+    const hasNextCursor = resolvedNextCursor.length > 0;
+    return Promise.resolve({
+      items,
+      ...(hasNextCursor ? { nextCursor: resolvedNextCursor } : {}),
+    });
+  }
+
+  listByStatusUpdatedAt(query: JobStatusUpdatedQuery): Promise<JobListResult> {
+    const from = query.from;
+    const to = query.to;
+    const hasFrom = from !== undefined;
+    const hasTo = to !== undefined;
+    const matchesStatus = (candidate: MessageJob): boolean => {
+      const isMatch = candidate.status === query.status;
+      return isMatch;
+    };
+    const matchesRange = (candidate: MessageJob): boolean => {
+      const isAfterFrom = !hasFrom || candidate.updatedAt >= from;
+      const isBeforeTo = !hasTo || candidate.updatedAt <= to;
+      const isInRange = isAfterFrom && isBeforeTo;
+      return isInRange;
+    };
+    const filtered = [...this.jobs.values()]
+      .filter(matchesStatus)
+      .filter(matchesRange)
+      .sort(byUpdatedAtDescending);
+    const items = filtered.slice(0, query.limit);
+    const lastItem = items[items.length - 1];
+    const hasMore = items.length < filtered.length;
     const nextCursor = hasMore ? lastItem?.messageId : undefined;
     const resolvedNextCursor = nextCursor ?? EMPTY_STRING;
     const hasNextCursor = resolvedNextCursor.length > 0;

@@ -100,6 +100,9 @@ provider:
     OUTBOUND_QUEUE_URL: !Ref OutboundQueue
     DLQ_URL: !Ref OutboundDlq
     WEBHOOK_QUEUE_URL: !Ref WebhookQueue
+    WEBHOOK_DLQ_URL: !Ref WebhookDlq
+    OUTBOUND_WORKER_FUNCTION_NAME: ${self:service}-${self:provider.stage}-outboundWorker
+    ALARM_NAME_PREFIX: ${self:service}-
     COGNITO_USER_POOL_ID: !Ref CognitoUserPool
     COGNITO_CLIENT_ID: !Ref CognitoUserPoolClient
 
@@ -284,6 +287,22 @@ functions:
             resultTtlInSeconds: 0
       - http:
           path: admin/dlq
+          method: get
+          cors: true
+          authorizer:
+            name: apiAuthorizer
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+
+  adminWorkerHealth:
+    handler: src/functions/admin-worker-health.handler
+    role: !GetAtt AdminWorkerHealthLambdaRole.Arn
+    timeout: 20
+    description: Report outbound worker health
+    events:
+      - http:
+          path: admin/worker-health
           method: get
           cors: true
           authorizer:
@@ -519,6 +538,8 @@ resources:
             AttributeType: S
           - AttributeName: createdAt
             AttributeType: S
+          - AttributeName: updatedAt
+            AttributeType: S
         KeySchema:
           - AttributeName: messageId
             KeyType: HASH
@@ -528,6 +549,14 @@ resources:
               - AttributeName: status
                 KeyType: HASH
               - AttributeName: createdAt
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          - IndexName: status-updatedAt-index
+            KeySchema:
+              - AttributeName: status
+                KeyType: HASH
+              - AttributeName: updatedAt
                 KeyType: RANGE
             Projection:
               ProjectionType: ALL
@@ -1003,6 +1032,51 @@ resources:
                   Resource:
                     - !GetAtt OutboundQueue.Arn
                     - !GetAtt OutboundDlq.Arn
+
+    AdminWorkerHealthLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-adminWorkerHealth-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: WorkerHealth
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:UpdateItem
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - dynamodb:Query
+                    - dynamodb:BatchGetItem
+                  Resource:
+                    - !GetAtt JobsTable.Arn
+                    - !Join ['', [!GetAtt JobsTable.Arn, '/index/*']]
+                - Effect: Allow
+                  Action:
+                    - sqs:GetQueueAttributes
+                    - sqs:ReceiveMessage
+                  Resource:
+                    - !GetAtt OutboundQueue.Arn
+                    - !GetAtt OutboundDlq.Arn
+                    - !GetAtt WebhookQueue.Arn
+                    - !GetAtt WebhookDlq.Arn
+                - Effect: Allow
+                  Action:
+                    - cloudwatch:GetMetricStatistics
+                    - cloudwatch:DescribeAlarms
+                  Resource: '*'
 
     AdminConnectionLambdaRole:
       Type: AWS::IAM::Role

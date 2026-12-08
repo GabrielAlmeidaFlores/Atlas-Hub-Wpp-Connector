@@ -259,6 +259,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Documentação da correção em `docs/implementation-plan/47-HUMAN-TIMING-INTEGER-BOUNDS-FIX.md`.
 - A página de Jobs ganhou o filtro `Todos`, com suporte `ALL` no backend e ordenação por `createdAt`.
 - Documentação do filtro em `docs/implementation-plan/48-JOBS-ALL-FILTER.md`.
+- Plano do painel de saúde do worker em `docs/implementation-plan/49-WORKER-HEALTH-DASHBOARD-PLAN.md`.
+- Revisão independente do plano 49 em `docs/implementation-plan/50-WORKER-HEALTH-DASHBOARD-PLAN-REVIEW.md`.
+- Painel de saúde do worker com endpoint `GET /admin/worker-health`, GSI `status-updatedAt-index`, cache e componentes separados no frontend.
+- Implementação documentada em `docs/implementation-plan/51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md`.
+- Corrigidos IAM de `BatchGetItem`, disponibilidade de detalhes da DLQ, cálculo de duração máxima, idade de itens da DLQ, falhas com CloudWatch indisponível, estados de alarme e sinalização de listas truncadas.
+- Detalhes parciais da DLQ agora têm aviso explícito, e períodos sem tráfego deixam de exibir 100% de sucesso.
 
 ## [Unreleased] — endpoints dinâmicos
 
