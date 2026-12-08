@@ -193,6 +193,7 @@ export const MESSAGE_STATUSES = [
   MESSAGE_STATUS_FAILED,
   MESSAGE_STATUS_UNKNOWN,
 ] as const;
+export const JOB_STATUS_FILTER_ALL = 'ALL';
 
 export const MESSAGE_TEXT_MIN_LENGTH = 1;
 export const MESSAGE_TEXT_MAX_LENGTH = 4096;

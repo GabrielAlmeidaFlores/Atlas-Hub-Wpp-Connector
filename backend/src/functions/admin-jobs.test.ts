@@ -73,6 +73,42 @@ describe('adminJobs handler', () => {
     expect(body.items[0]?.['textPreview']).toBe('Olá');
   });
 
+  it('lists all jobs when status is ALL', async () => {
+    const jobs = new MemoryJobRepository();
+    await jobs.createQueued({
+      messageId: '01JA',
+      apiKeyId: API_KEY_ID,
+      to: '+5511999999999',
+      text: 'Antigo',
+      createdAt: '2026-12-02T18:00:00.000Z',
+      ttl: 2_592_000,
+    });
+    await jobs.createQueued({
+      messageId: '01JB',
+      apiKeyId: API_KEY_ID,
+      to: '+5511999999999',
+      text: 'Novo',
+      createdAt: '2026-12-02T19:00:00.000Z',
+      ttl: 2_592_000,
+    });
+    await jobs.markFailed('01JA', { code: 'X', message: 'erro' }, '2026-12-02T18:01:00.000Z');
+    const handler = createAdminJobsHandler({
+      jobs,
+      queue: { publish: vi.fn() } as unknown as OutboundQueue,
+      audit: new AuditService(new MemoryAuditRepository()),
+    });
+
+    const result = await handler(
+      buildEvent('/admin/jobs', 'GET', {
+        queryStringParameters: { status: 'ALL', limit: '10' },
+      }),
+    );
+
+    expect(result.statusCode).toBe(200);
+    const body = JSON.parse(result.body) as { items: Record<string, unknown>[] };
+    expect(body.items.map((item) => item['messageId'])).toEqual(['01JB', '01JA']);
+  });
+
   it('includes variant metadata in the job view', async () => {
     const jobs = new MemoryJobRepository();
     await jobs.createQueued({

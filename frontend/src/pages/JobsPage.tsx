@@ -16,6 +16,7 @@ import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const STATUS_OPTIONS = [
+  { value: 'ALL', label: 'Todos' },
   { value: 'UNKNOWN', label: 'UNKNOWN' },
   { value: 'QUEUED', label: 'QUEUED' },
   { value: 'PROCESSING', label: 'PROCESSING' },
@@ -24,6 +25,8 @@ const STATUS_OPTIONS = [
   { value: 'RETRYING', label: 'RETRYING' },
   { value: 'FAILED', label: 'FAILED' },
 ];
+
+type JobStatusFilter = MessageStatus | 'ALL';
 
 const STATUS_TONE: Record<MessageStatus, BadgeTone> = {
   SENT: 'success',
@@ -38,17 +41,13 @@ const STATUS_TONE: Record<MessageStatus, BadgeTone> = {
 export function JobsPage(): ReactNode {
   const addToast = useToastStore((state) => state.addToast);
   const confirm = useConfirm();
-  const [status, setStatus] = useState<MessageStatus>('UNKNOWN');
+  const [status, setStatus] = useState<JobStatusFilter>('ALL');
   const [jobs, setJobs] = useState<readonly JobView[]>([]);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const {
-    isBusy: isActionBusy,
-    start: startAction,
-    finish: finishAction,
-  } = useBusyKeys();
+  const { isBusy: isActionBusy, start: startAction, finish: finishAction } = useBusyKeys();
 
   const load = useCallback(async (): Promise<void> => {
     setIsLoading(true);
@@ -166,7 +165,7 @@ export function JobsPage(): ReactNode {
             <Select
               value={status}
               onValueChange={(value) => {
-                setStatus(value as MessageStatus);
+                setStatus(value as JobStatusFilter);
               }}
               options={STATUS_OPTIONS}
               ariaLabel="Filtrar por status"

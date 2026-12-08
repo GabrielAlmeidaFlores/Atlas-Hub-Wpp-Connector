@@ -16,6 +16,7 @@ import {
   MESSAGE_STATUS_QUEUED,
   MESSAGE_STATUS_RETRYING,
   MESSAGE_STATUS_UNKNOWN,
+  JOB_STATUS_FILTER_ALL,
   RESOLUTION_SENT,
   TEXT_PREVIEW_LENGTH,
 } from '@/shared/core/constants';
@@ -45,6 +46,7 @@ import { resolveJobSchema } from '@/shared/messages/admin-schemas';
 import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
 import type { JobRepository } from '@/shared/messages/job-repository';
 import type { MessageJob, MessageStatus } from '@/shared/messages/types';
+import type { JobListResult } from '@/shared/messages/types';
 import { OutboundQueue } from '@/shared/queue/outbound-queue';
 
 const ADMIN_JOBS_NAME = 'adminJobs';
@@ -92,14 +94,26 @@ function parseLimit(value: string | undefined): number {
   return parsed;
 }
 
-function parseStatus(value: string | undefined): MessageStatus {
-  const raw = value ?? EMPTY_STRING;
+function parseStatus(value: string | undefined): MessageStatus | typeof JOB_STATUS_FILTER_ALL {
+  const raw = value ?? JOB_STATUS_FILTER_ALL;
+  const isAll = raw === JOB_STATUS_FILTER_ALL;
+  if (isAll) {
+    return JOB_STATUS_FILTER_ALL;
+  }
   const isKnown = MESSAGE_STATUSES.includes(raw as MessageStatus);
   const isUnknown = !isKnown;
   if (isUnknown) {
     throw new ValidationError([{ field: QUERY_STATUS, message: INVALID_STATUS }]);
   }
   return raw as MessageStatus;
+}
+
+function compareByCreatedAtDesc(first: MessageJob, second: MessageJob): number {
+  return second.createdAt.localeCompare(first.createdAt);
+}
+
+function toItems(result: JobListResult): readonly MessageJob[] {
+  return result.items;
 }
 
 function toJobView(job: MessageJob): Record<string, unknown> {
@@ -159,6 +173,18 @@ export function createAdminJobsHandler(
           const limit = parseLimit(query[QUERY_LIMIT]);
           const cursor = query[QUERY_CURSOR];
           const hasCursor = cursor !== undefined;
+          const isAllStatuses = status === JOB_STATUS_FILTER_ALL;
+          if (isAllStatuses) {
+            const listStatus = (statusValue: MessageStatus): Promise<JobListResult> =>
+              dependencies.jobs.listByStatus({ status: statusValue, limit });
+            const results = await Promise.all(MESSAGE_STATUSES.map(listStatus));
+            const items = results
+              .flatMap(toItems)
+              .sort(compareByCreatedAtDesc)
+              .slice(0, limit)
+              .map(toJobView);
+            return ok(event, { items });
+          }
           const result = await dependencies.jobs.listByStatus({
             status,
             limit,

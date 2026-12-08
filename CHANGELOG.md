@@ -257,6 +257,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - `IconButton` em carregamento não renderiza spinner e ícone simultaneamente.
 - Timing humano agora passa apenas inteiros seguros ao `randomInt`, evitando falha em mensagens longas.
 - Documentação da correção em `docs/implementation-plan/47-HUMAN-TIMING-INTEGER-BOUNDS-FIX.md`.
+- A página de Jobs ganhou o filtro `Todos`, com suporte `ALL` no backend e ordenação por `createdAt`.
+- Documentação do filtro em `docs/implementation-plan/48-JOBS-ALL-FILTER.md`.
 
 ## [Unreleased] — endpoints dinâmicos
 
