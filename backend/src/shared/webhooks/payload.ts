@@ -2,6 +2,7 @@ import {
   EMPTY_STRING,
   ENDPOINT_WEBHOOK_EVENT_SENT,
   TEXT_PREVIEW_LENGTH,
+  WEBHOOK_LEAD_NAME_FALLBACK,
   WEBHOOK_STATUS_LABEL_FAILED,
   WEBHOOK_STATUS_LABEL_SENT,
 } from '@/shared/core/constants';
@@ -24,6 +25,7 @@ export function buildWebhookPayload(input: BuildWebhookPayloadInput): EndpointWe
   const hasStrategy = strategy !== undefined;
   const leadName = job.leadName;
   const hasLeadName = leadName !== undefined;
+  const resolvedLeadName = hasLeadName ? leadName : WEBHOOK_LEAD_NAME_FALLBACK;
   const errorCode = job.errorCode;
   const errorMessage = job.errorMessage;
   const hasErrorCode = errorCode !== undefined;
@@ -52,7 +54,7 @@ export function buildWebhookPayload(input: BuildWebhookPayloadInput): EndpointWe
       status: job.status,
       statusLabel,
       ...(input.includeRecipient ? { to: job.to } : {}),
-      ...(hasLeadName ? { leadName } : {}),
+      leadName: resolvedLeadName,
       ...(input.includeText ? { text } : {}),
       textPreview,
       ...(hasVariantId ? { variantId } : {}),

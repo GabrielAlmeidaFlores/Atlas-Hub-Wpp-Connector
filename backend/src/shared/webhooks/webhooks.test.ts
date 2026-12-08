@@ -6,6 +6,7 @@ import {
   MESSAGE_STATUS_FAILED,
   MESSAGE_STATUS_SENT,
   MESSAGE_ORIGIN_WEBHOOK,
+  WEBHOOK_LEAD_NAME_FALLBACK,
 } from '@/shared/core/constants';
 import { MemoryEndpointRepository } from '@/shared/endpoints/memory-repository';
 import { EndpointService } from '@/shared/endpoints/service';
@@ -124,6 +125,29 @@ describe('webhook payload', () => {
     expect(payload.message.statusLabel).toBe('Falha no envio');
     expect(payload.message.sentAt).toBeUndefined();
     expect(payload.message.error).toEqual({ code: 'SEND_ERROR' });
+  });
+
+  it('uses a fallback lead name when the job has none', () => {
+    const payload = buildWebhookPayload({
+      endpoint: { endpointId: ENDPOINT_ID, slug: 'leads', name: 'Leads' },
+      job: {
+        messageId: 'message-2',
+        status: MESSAGE_STATUS_SENT,
+        to: '+5511999999999',
+        apiKeyId: 'key-1',
+        text: 'Mensagem de teste',
+        attempts: 1,
+        createdAt: OCCURRED_AT,
+        updatedAt: OCCURRED_AT,
+        endpointId: ENDPOINT_ID,
+      },
+      event: ENDPOINT_WEBHOOK_EVENT_SENT,
+      deliveryId: DELIVERY_ID,
+      occurredAt: OCCURRED_AT,
+      includeText: false,
+      includeRecipient: false,
+    });
+    expect(payload.message.leadName).toBe(WEBHOOK_LEAD_NAME_FALLBACK);
   });
 });
 

@@ -533,6 +533,7 @@ export const MESSAGE_ORIGIN_ENDPOINT = 'endpoint';
 export const MESSAGE_ORIGIN_WEBHOOK = 'webhook';
 export const WEBHOOK_STATUS_LABEL_SENT = 'Mensagem enviada com sucesso';
 export const WEBHOOK_STATUS_LABEL_FAILED = 'Falha no envio';
+export const WEBHOOK_LEAD_NAME_FALLBACK = 'Lead sem nome';
 export const WEBHOOK_OUTCOME_SUCCESS = 'success';
 export const WEBHOOK_OUTCOME_RETRY = 'retry';
 export const WEBHOOK_OUTCOME_PERMANENT = 'permanent';
