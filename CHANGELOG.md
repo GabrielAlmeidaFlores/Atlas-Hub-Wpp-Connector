@@ -239,6 +239,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Botões de ação do painel que fazem request agora exibem o loading padrão e ficam desabilitados durante a execução.
 - Botões de atualizar, histórico, rotação, exclusão, cópia, revogação, reenvio, revelação, geração de link e logout foram atualizados.
 - Toda mudança deve atualizar `CHANGELOG.md` e adicionar/atualizar um documento em `docs/implementation-plan/`, conforme registrado no `AGENTS.md`.
+- O endpoint `status-grupo-atlas` em PRD passou a usar mensagens explícitas de `*Novo lead cadastrado*`, com nome do lead, telefone e status de envio.
+- Documentação da copy em `docs/implementation-plan/46-STATUS-GROUP-NEW-LEAD-COPY.md`.
 
 ### Fixed
 
