@@ -27,6 +27,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { FormSection } from '@/components/ui/form-section';
 import { formatDateTime } from '@/lib/utils';
 import { useToastStore } from '@/stores/toast';
+import { useBusyKeys } from '@/lib/use-busy-keys';
 
 type EnvType = 'string' | 'number' | 'boolean' | 'json';
 
@@ -296,11 +297,60 @@ export function EndpointsPage(): ReactNode {
   const [isRequestsLoading, setIsRequestsLoading] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isCopyingToken, setIsCopyingToken] = useState(false);
+  const {
+    isBusy: isHistoryBusy,
+    start: startHistory,
+    finish: finishHistory,
+  } = useBusyKeys();
+  const {
+    isBusy: isRotateBusy,
+    start: startRotate,
+    finish: finishRotate,
+  } = useBusyKeys();
+  const {
+    isBusy: isDeleteBusy,
+    start: startDelete,
+    finish: finishDelete,
+  } = useBusyKeys();
+  const [isTestRunning, setIsTestRunning] = useState(false);
 
   const load = async (): Promise<void> => {
     const response = await apiRequest<EndpointsResponse>('/admin/endpoints');
     setItems(response.items);
     setError('');
+  };
+
+  const refreshList = async (): Promise<void> => {
+    setIsRefreshing(true);
+    try {
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Falha ao carregar endpoints');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const copyCreatedToken = async (): Promise<void> => {
+    if (created === null) {
+      return;
+    }
+    const token = created.token;
+    setIsCopyingToken(true);
+    try {
+      await navigator.clipboard.writeText(token);
+      addToast({ type: 'success', title: 'Token copiado' });
+    } catch (caught) {
+      addToast({
+        type: 'error',
+        title: 'Falha ao copiar token',
+        description: caught instanceof Error ? caught.message : 'Erro inesperado',
+      });
+    } finally {
+      setIsCopyingToken(false);
+    }
   };
 
   useEffect(() => {
@@ -635,6 +685,7 @@ export function EndpointsPage(): ReactNode {
     if (!confirmed) {
       return;
     }
+    startRotate(endpoint.slug);
     try {
       const response = await apiRequest<{ token: string; tokenPrefix: string }>(
         `/admin/endpoints/${endpoint.slug}/rotate-token`,
@@ -648,6 +699,8 @@ export function EndpointsPage(): ReactNode {
         title: 'Falha ao rotacionar token',
         description: caught instanceof Error ? caught.message : 'Erro inesperado',
       });
+    } finally {
+      finishRotate(endpoint.slug);
     }
   };
 
@@ -660,6 +713,7 @@ export function EndpointsPage(): ReactNode {
     if (!confirmed) {
       return;
     }
+    startDelete(endpoint.slug);
     try {
       await apiRequest(`/admin/endpoints/${endpoint.slug}`, { method: 'DELETE' });
       await load();
@@ -670,11 +724,14 @@ export function EndpointsPage(): ReactNode {
         title: 'Falha ao excluir endpoint',
         description: caught instanceof Error ? caught.message : 'Erro inesperado',
       });
+    } finally {
+      finishDelete(endpoint.slug);
     }
   };
 
   const runTest = async (): Promise<void> => {
     if (testFor === null) return;
+    setIsTestRunning(true);
     try {
       const hasNow = testNow.trim().length > 0;
       const response = await apiRequest<EndpointTestResponse>(
@@ -694,6 +751,8 @@ export function EndpointsPage(): ReactNode {
         title: 'Falha no teste',
         description: caught instanceof Error ? caught.message : 'Erro inesperado',
       });
+    } finally {
+      setIsTestRunning(false);
     }
   };
 
@@ -702,6 +761,7 @@ export function EndpointsPage(): ReactNode {
     setRequests(null);
     setExpandedRequestId(null);
     setIsRequestsLoading(true);
+    startHistory(endpoint.slug);
     try {
       const response = await apiRequest<EndpointRequestsResponse>(
         `/admin/endpoints/${endpoint.slug}/requests?limit=20`,
@@ -716,6 +776,7 @@ export function EndpointsPage(): ReactNode {
       });
     } finally {
       setIsRequestsLoading(false);
+      finishHistory(endpoint.slug);
     }
   };
 
@@ -748,7 +809,13 @@ export function EndpointsPage(): ReactNode {
       description="Entradas HTTP configuráveis para mensagens WhatsApp."
       action={
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" disabled={isLoading} onClick={() => void load()}>
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={isRefreshing}
+            disabled={isLoading}
+            onClick={() => void refreshList()}
+          >
             <RefreshCw className="h-3.5 w-3.5" /> Atualizar
           </Button>
           <Button variant="primary" size="sm" disabled={isLoading} onClick={openCreate}>
@@ -804,7 +871,8 @@ export function EndpointsPage(): ReactNode {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => void navigator.clipboard.writeText(created.token)}
+                isLoading={isCopyingToken}
+                onClick={() => void copyCreatedToken()}
               >
                 Copiar
               </Button>
@@ -860,16 +928,27 @@ export function EndpointsPage(): ReactNode {
                   >
                     Testar
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void loadRequests(endpoint)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    isLoading={isHistoryBusy(endpoint.slug)}
+                    onClick={() => void loadRequests(endpoint)}
+                  >
                     Histórico
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void rotate(endpoint)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    isLoading={isRotateBusy(endpoint.slug)}
+                    onClick={() => void rotate(endpoint)}
+                  >
                     Rotacionar
                   </Button>
                   <IconButton
                     label="Excluir endpoint"
                     variant="ghost"
                     className="text-status-danger"
+                    isLoading={isDeleteBusy(endpoint.slug)}
                     onClick={() => void remove(endpoint)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -1411,7 +1490,12 @@ export function EndpointsPage(): ReactNode {
               onChange={(event) => setTestPayload(event.target.value)}
             />
           </Field>
-          <Button variant="primary" size="sm" onClick={() => void runTest()}>
+          <Button
+            variant="primary"
+            size="sm"
+            isLoading={isTestRunning}
+            onClick={() => void runTest()}
+          >
             Executar dry-run
           </Button>
           {testResult !== null ? (

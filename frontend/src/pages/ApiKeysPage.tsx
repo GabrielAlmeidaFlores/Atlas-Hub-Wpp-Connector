@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { SkeletonTable } from '@/components/ui/skeleton';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useBusyKeys } from '@/lib/use-busy-keys';
 import { useToastStore } from '@/stores/toast';
 import { formatDate, formatDateTime } from '@/lib/utils';
 
@@ -70,6 +71,12 @@ export function ApiKeysPage(): ReactNode {
   const [showCreate, setShowCreate] = useState(false);
   const [createdToken, setCreatedToken] = useState<CreatedApiKey | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
+  const {
+    isBusy: isRevokeBusy,
+    start: startRevoke,
+    finish: finishRevoke,
+  } = useBusyKeys();
   const [form, setForm] = useState({
     name: '',
     permission: 'write' as Permission,
@@ -161,6 +168,7 @@ export function ApiKeysPage(): ReactNode {
     if (!confirmed) {
       return;
     }
+    startRevoke(item.tokenId);
     try {
       await apiRequest(`/admin/api-keys/${item.tokenId}`, { method: 'DELETE' });
       addToast({ type: 'success', title: 'API key revogada' });
@@ -168,6 +176,8 @@ export function ApiKeysPage(): ReactNode {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Falha ao revogar API key';
       addToast({ type: 'error', title: 'Erro ao revogar API key', description: message });
+    } finally {
+      finishRevoke(item.tokenId);
     }
   };
 
@@ -175,6 +185,7 @@ export function ApiKeysPage(): ReactNode {
     if (createdToken === null) {
       return;
     }
+    setIsCopying(true);
     try {
       await navigator.clipboard.writeText(createdToken.token);
       setCopied(true);
@@ -184,6 +195,8 @@ export function ApiKeysPage(): ReactNode {
         title: 'Não foi possível copiar',
         description: 'Copie a chave manualmente.',
       });
+    } finally {
+      setIsCopying(false);
     }
   };
 
@@ -265,6 +278,7 @@ export function ApiKeysPage(): ReactNode {
                         variant="ghost"
                         size="sm"
                         className="text-status-danger"
+                        isLoading={isRevokeBusy(item.tokenId)}
                         onClick={() => {
                           void handleRevoke(item);
                         }}
@@ -316,6 +330,7 @@ export function ApiKeysPage(): ReactNode {
                 variant="outline"
                 size="sm"
                 fullWidth
+                isLoading={isCopying}
                 onClick={() => {
                   void copyToken();
                 }}

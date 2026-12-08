@@ -7,6 +7,7 @@ import { Select } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToastStore } from '@/stores/toast';
+import { useBusyKeys } from '@/lib/use-busy-keys';
 import { formatDateTime } from '@/lib/utils';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
@@ -42,6 +43,12 @@ export function JobsPage(): ReactNode {
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const {
+    isBusy: isActionBusy,
+    start: startAction,
+    finish: finishAction,
+  } = useBusyKeys();
 
   const load = useCallback(async (): Promise<void> => {
     setIsLoading(true);
@@ -62,6 +69,15 @@ export function JobsPage(): ReactNode {
     void load();
   }, [load]);
 
+  const refresh = async (): Promise<void> => {
+    setIsRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   const resolve = async (messageId: string, resolution: 'SENT' | 'FAILED'): Promise<void> => {
     const confirmed = await confirm({
       title: 'Alterar status do job',
@@ -72,6 +88,8 @@ export function JobsPage(): ReactNode {
     if (!confirmed) {
       return;
     }
+    const actionKey = `${messageId}:${resolution}`;
+    startAction(actionKey);
     try {
       await apiRequest(`/admin/jobs/${messageId}/resolve`, {
         method: 'POST',
@@ -83,6 +101,8 @@ export function JobsPage(): ReactNode {
       const message = caught instanceof Error ? caught.message : 'Falha ao resolver job';
       setError(message);
       addToast({ type: 'error', title: 'Erro ao resolver job', description: message });
+    } finally {
+      finishAction(actionKey);
     }
   };
 
@@ -95,6 +115,8 @@ export function JobsPage(): ReactNode {
     if (!confirmed) {
       return;
     }
+    const actionKey = `${messageId}:requeue`;
+    startAction(actionKey);
     try {
       await apiRequest(`/admin/jobs/${messageId}/requeue`, { method: 'POST' });
       addToast({ type: 'success', title: 'Job reenfileirado' });
@@ -103,6 +125,8 @@ export function JobsPage(): ReactNode {
       const message = caught instanceof Error ? caught.message : 'Falha ao reenfileirar job';
       setError(message);
       addToast({ type: 'error', title: 'Erro ao reenfileirar job', description: message });
+    } finally {
+      finishAction(actionKey);
     }
   };
 
@@ -116,6 +140,8 @@ export function JobsPage(): ReactNode {
     if (!confirmed) {
       return;
     }
+    const actionKey = `${messageId}:reveal`;
+    startAction(actionKey);
     try {
       const response = await apiRequest<{ text: string }>(`/admin/jobs/${messageId}/reveal`, {
         method: 'POST',
@@ -125,6 +151,8 @@ export function JobsPage(): ReactNode {
       const message = caught instanceof Error ? caught.message : 'Falha ao revelar texto';
       setError(message);
       addToast({ type: 'error', title: 'Erro ao revelar texto', description: message });
+    } finally {
+      finishAction(actionKey);
     }
   };
 
@@ -147,9 +175,10 @@ export function JobsPage(): ReactNode {
             <Button
               variant="outline"
               size="sm"
+              isLoading={isRefreshing}
               disabled={isLoading}
               onClick={() => {
-                void load();
+                void refresh();
               }}
             >
               <RefreshCw className="h-3.5 w-3.5" /> Atualizar
@@ -226,6 +255,7 @@ export function JobsPage(): ReactNode {
                       <Button
                         variant="success"
                         size="sm"
+                        isLoading={isActionBusy(`${job.messageId}:SENT`)}
                         onClick={() => {
                           void resolve(job.messageId, 'SENT');
                         }}
@@ -235,6 +265,7 @@ export function JobsPage(): ReactNode {
                       <Button
                         variant="danger"
                         size="sm"
+                        isLoading={isActionBusy(`${job.messageId}:FAILED`)}
                         onClick={() => {
                           void resolve(job.messageId, 'FAILED');
                         }}
@@ -247,6 +278,7 @@ export function JobsPage(): ReactNode {
                     <Button
                       variant="primary"
                       size="sm"
+                      isLoading={isActionBusy(`${job.messageId}:requeue`)}
                       onClick={() => {
                         void requeue(job.messageId);
                       }}
@@ -257,6 +289,7 @@ export function JobsPage(): ReactNode {
                   <Button
                     variant="outline"
                     size="sm"
+                    isLoading={isActionBusy(`${job.messageId}:reveal`)}
                     onClick={() => {
                       void reveal(job.messageId);
                     }}

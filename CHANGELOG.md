@@ -220,10 +220,25 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   - duração aleatória entre 1 e 3 segundos por caractere;
   - teto de 120 segundos por envio;
   - atualização de presença `composing` durante todo o período.
+- Confirmação obrigatória para ações sensíveis do painel admin:
+  - rotação de token de endpoint;
+  - exclusão de endpoint;
+  - teste de webhook;
+  - resolução, reenfileiramento e revelação de jobs;
+  - remoção de conexão, revogação e geração de links;
+  - revogação de API key.
+- Regra ESLint customizada `wpp/require-action-button-loading` para exigir `isLoading` em botões `Button`, `IconButton` e `NavButton` que executam ações assíncronas ou enviam formulários.
+- Suporte a `isLoading` em `IconButton` e `NavButton`, com spinner padrão, bloqueio durante a execução e ocultação do ícone no `IconButton`.
+- Hook `useBusyKeys` para controlar múltiplas ações concorrentes por chave.
+- Testes da regra de lint com `RuleTester`, cobrindo handlers assíncronos, `useCallback`, `type="submit"`, `IconButton`, `NavButton` e chamadas `void`.
+- Documentação da mudança em `docs/implementation-plan/45-ADMIN-SAFETY-AND-ACTION-LOADING.md`.
 
 ### Changed
 
 - Repositório reorganizado em `backend/` (API, Serverless, testes e infra local) e `frontend/` (painel admin), alinhado ao Atlas Hub V2.
+- Botões de ação do painel que fazem request agora exibem o loading padrão e ficam desabilitados durante a execução.
+- Botões de atualizar, histórico, rotação, exclusão, cópia, revogação, reenvio, revelação, geração de link e logout foram atualizados.
+- Toda mudança deve atualizar `CHANGELOG.md` e adicionar/atualizar um documento em `docs/implementation-plan/`, conforme registrado no `AGENTS.md`.
 
 ### Fixed
 
@@ -234,6 +249,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Schedules só são enviados para endpoints com estratégia `time_window`.
 - Modal de QR exibe erro de pareamento em vez de loader indefinido.
 - Listagem de links ignora registros malformados em vez de falhar por completo.
+- Webhooks de saída agora enviam `leadName` com fallback `Lead sem nome`, evitando `HTTP 400` no endpoint `status-grupo-atlas` quando o job não tem nome.
+- Ações concorrentes no painel não apagam mais o loading umas das outras.
+- Cópia do token de endpoint agora possui loading e feedback de sucesso/erro.
+- `IconButton` em carregamento não renderiza spinner e ícone simultaneamente.
 
 ## [Unreleased] — endpoints dinâmicos
 

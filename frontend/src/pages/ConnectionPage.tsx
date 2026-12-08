@@ -36,6 +36,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useBusyKeys } from '@/lib/use-busy-keys';
 import { useToastStore } from '@/stores/toast';
 import { cn, formatDateTime } from '@/lib/utils';
 
@@ -57,6 +58,7 @@ const LINK_DEFAULT_HOURS = 24;
 const LINK_MIN_HOURS = 1;
 const LINK_MAX_HOURS = 168;
 const LINK_CACHE_KEY = 'atlas-wpp-connect-links';
+const CREATED_LINK_COPY_KEY = 'created-link';
 const PAIRING_REFRESH_MS = 3_000;
 const PAIRING_WAIT_MS = 90_000;
 const STATUS_LABEL: Record<string, string> = {
@@ -110,6 +112,17 @@ export function ConnectionPage(): ReactNode {
   const [isLinkBusy, setIsLinkBusy] = useState(false);
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const {
+    isBusy: isCopyBusy,
+    start: startCopy,
+    finish: finishCopy,
+  } = useBusyKeys();
+  const {
+    isBusy: isRevokeBusy,
+    start: startRevoke,
+    finish: finishRevoke,
+  } = useBusyKeys();
 
   const loadStatus = useCallback(async (): Promise<void> => {
     const response = await apiRequest<ConnectionResponse>('/admin/connection');
@@ -136,6 +149,15 @@ export function ConnectionPage(): ReactNode {
       setError(caught instanceof Error ? caught.message : 'Falha ao carregar conexão');
     }
   }, [loadLinks, loadQr, loadStatus]);
+
+  const refreshPage = async (): Promise<void> => {
+    setIsRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     void refresh().finally(() => {
@@ -310,10 +332,14 @@ export function ConnectionPage(): ReactNode {
     }
   };
 
-  const copyText = async (value: string, title: string): Promise<void> => {
+  const copyText = async (value: string, title: string, busyKey?: string): Promise<void> => {
     const isEmpty = value.length === 0;
     if (isEmpty) {
       return;
+    }
+    const hasBusyKey = busyKey !== undefined;
+    if (hasBusyKey) {
+      startCopy(busyKey);
     }
     try {
       await navigator.clipboard.writeText(value);
@@ -321,6 +347,10 @@ export function ConnectionPage(): ReactNode {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Falha ao copiar link';
       addToast({ type: 'error', title: 'Erro ao copiar', description: message });
+    } finally {
+      if (hasBusyKey) {
+        finishCopy(busyKey);
+      }
     }
   };
 
@@ -333,7 +363,7 @@ export function ConnectionPage(): ReactNode {
     if (!confirmed) {
       return;
     }
-    setIsLinkBusy(true);
+    startRevoke(linkId);
     setError('');
     try {
       await apiRequest(`/admin/connection/links/${linkId}`, { method: 'DELETE' });
@@ -344,7 +374,7 @@ export function ConnectionPage(): ReactNode {
       setError(message);
       addToast({ type: 'error', title: 'Erro ao revogar link', description: message });
     } finally {
-      setIsLinkBusy(false);
+      finishRevoke(linkId);
     }
   };
 
@@ -366,9 +396,10 @@ export function ConnectionPage(): ReactNode {
           <Button
             variant="outline"
             size="sm"
+            isLoading={isRefreshing}
             disabled={isLoading}
             onClick={() => {
-              void refresh();
+              void refreshPage();
             }}
           >
             <RefreshCw className="h-3.5 w-3.5" /> Atualizar
@@ -472,6 +503,7 @@ export function ConnectionPage(): ReactNode {
                     variant="ghost"
                     size="sm"
                     className="border border-white/20 bg-white/5 text-white hover:bg-white/10"
+                    isLoading={isBusy}
                     disabled={isBusy}
                     onClick={() => {
                       void remove();
@@ -563,8 +595,9 @@ export function ConnectionPage(): ReactNode {
                                 <Button
                                   variant="outline"
                                   size="sm"
+                                  isLoading={isCopyBusy(link.linkId)}
                                   onClick={() => {
-                                    void copyText(cachedUrl, 'Link copiado');
+                                    void copyText(cachedUrl, 'Link copiado', link.linkId);
                                   }}
                                 >
                                   <Copy className="h-3.5 w-3.5" /> Copiar
@@ -579,7 +612,7 @@ export function ConnectionPage(): ReactNode {
                                   variant="ghost"
                                   size="sm"
                                   className="text-status-danger"
-                                  disabled={isLinkBusy}
+                                  isLoading={isRevokeBusy(link.linkId)}
                                   onClick={() => {
                                     void revokeLink(link.linkId);
                                   }}
@@ -738,8 +771,9 @@ export function ConnectionPage(): ReactNode {
             <Button
               variant="primary"
               size="sm"
+              isLoading={isCopyBusy(CREATED_LINK_COPY_KEY)}
               onClick={() => {
-                void copyText(createdLinkUrl, 'Link copiado');
+                void copyText(createdLinkUrl, 'Link copiado', CREATED_LINK_COPY_KEY);
               }}
             >
               <Copy className="h-3.5 w-3.5" /> Copiar

@@ -44,6 +44,7 @@ API independente para conectar os webhooks de integração do Atlas Hub ao fluxo
 22. Handlers devem retornar `Promise` para funcionarem no `serverless-offline`; handlers síncronos causam timeout local.
 23. Imports dentro de `backend/src/` e `frontend/src/` devem usar o alias `@/`; imports relativos são proibidos em qualquer arquivo, inclusive testes.
 24. O alias `@/` deve ser mantido em `backend/tsconfig.json`, `backend/vitest.config.ts`, `frontend/tsconfig.json`, `frontend/vitest.config.ts` e `backend/esbuild-plugins/source-alias.cjs`.
+25. Toda mudança deve atualizar `CHANGELOG.md` e adicionar ou atualizar um documento em `docs/implementation-plan/` descrevendo motivo, decisão, o que mudou, validação, riscos e arquivos afetados. Mudanças sem essa documentação não podem ser commitadas.
 
 ## Webhook do Atlas
 

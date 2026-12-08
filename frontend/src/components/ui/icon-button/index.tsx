@@ -9,10 +9,19 @@ export interface IconButtonProps extends Omit<
   readonly label: string;
   readonly variant?: ButtonVariant;
   readonly size?: ButtonSize;
+  readonly isLoading?: boolean;
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, variant = 'ghost', size = 'icon', className, children, ...props },
+  {
+    label,
+    variant = 'ghost',
+    size = 'icon',
+    className,
+    isLoading = false,
+    children,
+    ...props
+  },
   ref,
 ): ReactNode {
   return (
@@ -22,10 +31,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       title={label}
       variant={variant}
       size={size}
+      isLoading={isLoading}
       className={cn('shrink-0', className)}
       {...props}
     >
-      {children}
+      {isLoading ? null : children}
     </Button>
   );
 });

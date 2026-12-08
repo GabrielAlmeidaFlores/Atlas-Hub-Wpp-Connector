@@ -43,10 +43,16 @@ function Sidebar({ onClose }: { readonly onClose?: () => void }): ReactNode {
   const { session, signOut } = useAuth();
   const navigate = useNavigate();
   const email = session?.email ?? '';
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const handleLogout = async (): Promise<void> => {
-    await signOut();
-    navigate('/login');
+    setIsLoggingOut(true);
+    try {
+      await signOut();
+      navigate('/login');
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -96,6 +102,7 @@ function Sidebar({ onClose }: { readonly onClose?: () => void }): ReactNode {
         <NavButton
           tone="danger"
           icon={<LogOut className="h-4 w-4" />}
+          isLoading={isLoggingOut}
           onClick={() => {
             void handleLogout();
           }}

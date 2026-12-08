@@ -29,6 +29,7 @@ export function QueuePage({ endpoint, title, description }: QueuePageProps): Rea
   const [data, setData] = useState<QueueResponse | null>(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     setError('');
@@ -48,6 +49,15 @@ export function QueuePage({ endpoint, title, description }: QueuePageProps): Rea
 
   const messages = data?.messages ?? [];
 
+  const refresh = async (): Promise<void> => {
+    setIsRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
@@ -57,9 +67,10 @@ export function QueuePage({ endpoint, title, description }: QueuePageProps): Rea
           <Button
             variant="outline"
             size="sm"
+            isLoading={isRefreshing}
             disabled={isLoading}
             onClick={() => {
-              void load();
+              void refresh();
             }}
           >
             <RefreshCw className="h-3.5 w-3.5" /> Atualizar

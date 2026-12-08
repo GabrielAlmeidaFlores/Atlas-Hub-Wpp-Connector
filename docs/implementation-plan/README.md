@@ -81,6 +81,7 @@ Construir uma API e um painel administrativo para:
 43. [`42-HUMAN-BEHAVIOR-COMPLIANCE-PLAN.md`](./42-HUMAN-BEHAVIOR-COMPLIANCE-PLAN.md) — plano de comportamento humano, pacing e conformidade.
 44. [`43-HUMAN-BEHAVIOR-COMPLIANCE-PLAN-REVIEW.md`](./43-HUMAN-BEHAVIOR-COMPLIANCE-PLAN-REVIEW.md) — revisão independente do plano 42.
 45. [`44-HUMAN-BEHAVIOR-COMPLIANCE-REREVIEW.md`](./44-HUMAN-BEHAVIOR-COMPLIANCE-REREVIEW.md) — re-revisão do plano 42.
+46. [`45-ADMIN-SAFETY-AND-ACTION-LOADING.md`](./45-ADMIN-SAFETY-AND-ACTION-LOADING.md) — confirmação de ações sensíveis, fallback de webhook e loading obrigatório.
 
 ## Princípios
 
