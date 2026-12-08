@@ -193,14 +193,17 @@ function splitComposingDuration(
   randomInt: RandomInt,
   config: HumanTimingConfig,
 ): readonly number[] {
-  const maxParts = Math.max(ONE, Math.floor(totalMs / config.minComposingSegmentMs));
+  const totalMsInteger = Math.floor(totalMs);
+  const maxParts = Math.max(ONE, Math.floor(totalMsInteger / config.minComposingSegmentMs));
   const effectiveParts = Math.min(parts, maxParts);
   const durations: number[] = [];
-  let remainingMs = totalMs;
+  let remainingMs = totalMsInteger;
   let remainingParts = effectiveParts;
   let hasMoreParts = isMoreThanOne(remainingParts);
   while (hasMoreParts) {
-    const maxForPart = remainingMs - (remainingParts - ONE) * config.minComposingSegmentMs;
+    const maxForPart = Math.floor(
+      remainingMs - (remainingParts - ONE) * config.minComposingSegmentMs,
+    );
     const part = randomInt(
       config.minComposingSegmentMs,
       Math.max(config.minComposingSegmentMs, maxForPart),
@@ -265,7 +268,7 @@ export function buildTimingPlan(
   const pauseDurations = rawPauseDurations.map(scalePauseDuration);
   const pauseTotalMs = sumDurations(pauseDurations);
   const availableTypingMs = Math.max(config.minTypingMs, config.maxTotalMs - pauseTotalMs);
-  const typingMs = clamp(rawTypingMs, config.minTypingMs, availableTypingMs);
+  const typingMs = Math.floor(clamp(rawTypingMs, config.minTypingMs, availableTypingMs));
   const composingParts = splitComposingDuration(typingMs, pauseCount + ONE, randomInt, config);
   const segments: TimingSegment[] = [];
   let composingDuration = ZERO;

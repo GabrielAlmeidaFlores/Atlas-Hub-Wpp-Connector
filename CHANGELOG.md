@@ -255,6 +255,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Ações concorrentes no painel não apagam mais o loading umas das outras.
 - Cópia do token de endpoint agora possui loading e feedback de sucesso/erro.
 - `IconButton` em carregamento não renderiza spinner e ícone simultaneamente.
+- Timing humano agora passa apenas inteiros seguros ao `randomInt`, evitando falha em mensagens longas.
+- Documentação da correção em `docs/implementation-plan/47-HUMAN-TIMING-INTEGER-BOUNDS-FIX.md`.
 
 ## [Unreleased] — endpoints dinâmicos
 

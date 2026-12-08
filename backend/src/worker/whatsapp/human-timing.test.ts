@@ -63,4 +63,21 @@ describe('human timing', () => {
     expect(cooldown).toBeGreaterThanOrEqual(DEFAULT_HUMAN_TIMING_CONFIG.longBreakMinMs);
     expect(cooldown).toBeLessThanOrEqual(DEFAULT_HUMAN_TIMING_CONFIG.longBreakMaxMs);
   });
+
+  it('passes only safe integer bounds to randomInt', () => {
+    const bounds: { readonly min: number; readonly max: number }[] = [];
+    const randomInt: RandomInt = (min, max) => {
+      bounds.push({ min, max });
+      return min;
+    };
+    const plan = buildTimingPlan(100, randomInt);
+    expect(bounds.length).toBeGreaterThan(0);
+    for (const bound of bounds) {
+      expect(Number.isSafeInteger(bound.min)).toBe(true);
+      expect(Number.isSafeInteger(bound.max)).toBe(true);
+    }
+    for (const segment of plan.segments) {
+      expect(Number.isSafeInteger(segment.durationMs)).toBe(true);
+    }
+  });
 });

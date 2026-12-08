@@ -83,6 +83,7 @@ Construir uma API e um painel administrativo para:
 45. [`44-HUMAN-BEHAVIOR-COMPLIANCE-REREVIEW.md`](./44-HUMAN-BEHAVIOR-COMPLIANCE-REREVIEW.md) — re-revisão do plano 42.
 46. [`45-ADMIN-SAFETY-AND-ACTION-LOADING.md`](./45-ADMIN-SAFETY-AND-ACTION-LOADING.md) — confirmação de ações sensíveis, fallback de webhook e loading obrigatório.
 47. [`46-STATUS-GROUP-NEW-LEAD-COPY.md`](./46-STATUS-GROUP-NEW-LEAD-COPY.md) — mensagem explícita de novo lead no grupo Atlas.
+48. [`47-HUMAN-TIMING-INTEGER-BOUNDS-FIX.md`](./47-HUMAN-TIMING-INTEGER-BOUNDS-FIX.md) — correção de limites inteiros no timing humano.
 
 ## Princípios
 
