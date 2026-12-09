@@ -1,4 +1,5 @@
 import makeWASocket, {
+  Browsers,
   type AuthenticationState,
   type WAMessage,
   type WAMessageKey,
@@ -14,7 +15,7 @@ import {
   BAILEYS_QUERY_TIMEOUT_MS,
 } from '@/shared/core/constants';
 
-const BROWSER: [string, string, string] = ['Atlas Hub Connector', 'Chrome', '1.0.0'];
+const BROWSER = Browsers.ubuntu('Chrome');
 
 const baileysLogger = pino({
   level: BAILEYS_LOG_LEVEL,

@@ -265,6 +265,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Implementação documentada em `docs/implementation-plan/51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md`.
 - Corrigidos IAM de `BatchGetItem`, disponibilidade de detalhes da DLQ, cálculo de duração máxima, idade de itens da DLQ, falhas com CloudWatch indisponível, estados de alarme e sinalização de listas truncadas.
 - Detalhes parciais da DLQ agora têm aviso explícito, e períodos sem tráfego deixam de exibir 100% de sucesso.
+- Fingerprint de browser do Baileys passou de `Atlas Hub Connector` para a descrição padrão Ubuntu/Chrome.
 
 ## [Unreleased] — endpoints dinâmicos
 
