@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   CONNECTION_STATUS_PAIRED,
+  ENDPOINT_WEBHOOK_EVENT_ACCEPTED,
   ENDPOINT_WEBHOOK_EVENT_FAILED,
-  ENDPOINT_WEBHOOK_EVENT_SENT,
   OUTBOUND_MAX_ATTEMPTS,
 } from '@/shared/core/constants';
 import { ConnectionService } from '@/shared/connection/connection-service';
@@ -26,6 +26,7 @@ function createPort(sendText: HumanBehaviorPort['sendText']): HumanBehaviorPort 
   return {
     sendPresence: vi.fn().mockResolvedValue(undefined),
     readMessages: vi.fn().mockResolvedValue(undefined),
+    checkRecipient: vi.fn().mockResolvedValue({ status: 'EXISTS' }),
     sendText,
   };
 }
@@ -41,7 +42,7 @@ async function setup(): Promise<{
 }
 
 describe('queue processor webhooks', () => {
-  it('dispatches message.sent after a successful send', async () => {
+  it('dispatches message.accepted after a successful send', async () => {
     const { jobs, connections } = await setup();
     const job = await jobs.createQueued({
       messageId: 'message-sent',
@@ -72,8 +73,8 @@ describe('queue processor webhooks', () => {
 
     expect(outcome).toBe('SENT');
     expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'SENT', providerMessageId: 'provider-1', attempts: 1 }),
-      ENDPOINT_WEBHOOK_EVENT_SENT,
+      expect.objectContaining({ status: 'ACCEPTED', providerMessageId: 'provider-1', attempts: 1 }),
+      ENDPOINT_WEBHOOK_EVENT_ACCEPTED,
     );
   });
 
@@ -108,7 +109,7 @@ describe('queue processor webhooks', () => {
 
     expect(outcome).toBe('SENT');
     await expect(jobs.findById(job.messageId)).resolves.toMatchObject({
-      status: 'SENT',
+      status: 'ACCEPTED',
       providerMessageId: 'provider-webhook-error',
     });
   });

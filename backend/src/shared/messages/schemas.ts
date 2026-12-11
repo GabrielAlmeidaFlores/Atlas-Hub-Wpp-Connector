@@ -45,6 +45,7 @@ export const messageJobSchema = z
     to: z.string().min(MESSAGE_ID_MIN_LENGTH, VALIDATION_MESSAGE_TO),
     apiKeyId: z.string().min(MESSAGE_ID_MIN_LENGTH, VALIDATION_MESSAGE_MESSAGE_ID),
     text: z.string().optional(),
+    textPreview: z.string().optional(),
     idempotencyKey: z.string().optional(),
     endpointId: z.string().optional(),
     variantId: z.string().optional(),
@@ -60,6 +61,11 @@ export const messageJobSchema = z
     errorCode: z.string().optional(),
     errorMessage: z.string().optional(),
     sendStartedAt: z.string().optional(),
+    acceptedAt: z.string().optional(),
+    serverAckAt: z.string().optional(),
+    deliveredAt: z.string().optional(),
+    readAt: z.string().optional(),
+    lastAckAt: z.string().optional(),
     ttl: z.number().int().optional(),
   })
   .loose();

@@ -21,21 +21,33 @@ const STATUS_OPTIONS = [
   { value: 'QUEUED', label: 'QUEUED' },
   { value: 'PROCESSING', label: 'PROCESSING' },
   { value: 'SENDING', label: 'SENDING' },
-  { value: 'SENT', label: 'SENT' },
+  { value: 'ACCEPTED', label: 'ACCEPTED' },
+  { value: 'SERVER_ACK', label: 'SERVER_ACK' },
+  { value: 'DELIVERED', label: 'DELIVERED' },
+  { value: 'READ', label: 'READ' },
+  { value: 'SENT', label: 'SENT (legado)' },
   { value: 'RETRYING', label: 'RETRYING' },
   { value: 'FAILED', label: 'FAILED' },
+  { value: 'INVALID_RECIPIENT', label: 'INVALID_RECIPIENT' },
+  { value: 'DELIVERY_UNKNOWN', label: 'DELIVERY_UNKNOWN' },
 ];
 
 type JobStatusFilter = MessageStatus | 'ALL';
 
 const STATUS_TONE: Record<MessageStatus, BadgeTone> = {
-  SENT: 'success',
-  FAILED: 'danger',
-  RETRYING: 'warning',
-  UNKNOWN: 'info',
   QUEUED: 'neutral',
   PROCESSING: 'info',
   SENDING: 'info',
+  ACCEPTED: 'info',
+  SERVER_ACK: 'info',
+  DELIVERED: 'success',
+  READ: 'success',
+  SENT: 'neutral',
+  RETRYING: 'warning',
+  FAILED: 'danger',
+  INVALID_RECIPIENT: 'danger',
+  DELIVERY_UNKNOWN: 'warning',
+  UNKNOWN: 'info',
 };
 
 export function JobsPage(): ReactNode {
@@ -94,7 +106,8 @@ export function JobsPage(): ReactNode {
         method: 'POST',
         body: { resolution },
       });
-      addToast({ type: 'success', title: `Job marcado como ${resolution}` });
+      const resolvedLabel = resolution === 'SENT' ? 'ACCEPTED' : resolution;
+      addToast({ type: 'success', title: `Job marcado como ${resolvedLabel}` });
       await load();
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Falha ao resolver job';
@@ -245,7 +258,21 @@ export function JobsPage(): ReactNode {
                     <span>Tentativas: {job.attempts}</span>
                     <span>Criado: {formatDateTime(job.createdAt)}</span>
                     <span>Atualizado: {formatDateTime(job.updatedAt)}</span>
+                    {job.acceptedAt !== undefined && (
+                      <span>Aceito: {formatDateTime(job.acceptedAt)}</span>
+                    )}
+                    {job.deliveredAt !== undefined && (
+                      <span>Entregue: {formatDateTime(job.deliveredAt)}</span>
+                    )}
+                    {job.readAt !== undefined && (
+                      <span>Lido: {formatDateTime(job.readAt)}</span>
+                    )}
                   </div>
+                  {job.errorCode !== undefined && (
+                    <p className="mt-2 text-[11px] text-status-danger">
+                      {job.errorCode}: {job.errorMessage ?? 'Erro não detalhado'}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -259,7 +286,7 @@ export function JobsPage(): ReactNode {
                           void resolve(job.messageId, 'SENT');
                         }}
                       >
-                        Marcar SENT
+                        Marcar aceito
                       </Button>
                       <Button
                         variant="danger"

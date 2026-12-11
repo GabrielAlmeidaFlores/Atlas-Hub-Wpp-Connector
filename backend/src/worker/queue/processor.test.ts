@@ -22,6 +22,7 @@ function createPort(sendText: () => Promise<WhatsAppSendResult>): HumanBehaviorP
   return {
     sendPresence: vi.fn().mockResolvedValue(undefined),
     readMessages: vi.fn().mockResolvedValue(undefined),
+    checkRecipient: vi.fn().mockResolvedValue({ status: 'EXISTS' }),
     sendText: vi.fn().mockImplementation(sendText),
   };
 }
@@ -38,7 +39,7 @@ async function createJob(jobs: MemoryJobRepository): Promise<MessageJob> {
 }
 
 describe('processJob', () => {
-  it('sends a message and marks it SENT', async () => {
+  it('sends a message and marks it ACCEPTED', async () => {
     const jobs = new MemoryJobRepository();
     const state = new MemoryStateRepository();
     const connections = new ConnectionService(state);
@@ -62,9 +63,45 @@ describe('processJob', () => {
 
     expect(outcome).toBe('SENT');
     const sent = await jobs.findById(job.messageId);
-    expect(sent?.status).toBe('SENT');
+    expect(sent?.status).toBe('ACCEPTED');
     expect(sent?.providerMessageId).toBe('provider-1');
     expect(sent?.text).toBeUndefined();
+  });
+
+  it('marks INVALID_RECIPIENT without sending when the number is not on WhatsApp', async () => {
+    const jobs = new MemoryJobRepository();
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    await connections.setStatus(CONNECTION_STATUS_PAIRED);
+    const job = await createJob(jobs);
+    const sendText = vi.fn().mockResolvedValue({ messageId: 'unused' });
+    const port: HumanBehaviorPort = {
+      sendPresence: vi.fn().mockResolvedValue(undefined),
+      readMessages: vi.fn().mockResolvedValue(undefined),
+      checkRecipient: vi.fn().mockResolvedValue({ status: 'NOT_FOUND' }),
+      sendText,
+    };
+
+    const outcome = await processJob(
+      {
+        jobs,
+        connections,
+        unread: new UnreadTracker(),
+        config: CONFIG,
+        now: () => 1_000,
+        randomInt: (min: number): number => min,
+        sleep: () => Promise.resolve(),
+      },
+      job,
+      port,
+    );
+
+    expect(outcome).toBe('FAILED');
+    expect(sendText).not.toHaveBeenCalled();
+    await expect(jobs.findById(job.messageId)).resolves.toMatchObject({
+      status: 'INVALID_RECIPIENT',
+      errorCode: 'INVALID_RECIPIENT',
+    });
   });
 
   it('marks RETRYING when sending fails', async () => {

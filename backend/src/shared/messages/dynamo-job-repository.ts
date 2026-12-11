@@ -1,4 +1,4 @@
-import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
+import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import {
   BatchGetCommand,
   DeleteCommand,
@@ -12,22 +12,30 @@ import {
   BASE64_ENCODING,
   EMPTY_STRING,
   IDEMPOTENCY_STATE_PK,
+  JOBS_PROVIDER_MESSAGE_ID_INDEX,
   JOBS_STATUS_CREATED_AT_INDEX,
   JOBS_STATUS_UPDATED_AT_INDEX,
   KEY_SEPARATOR,
   MESSAGE_ATTEMPTS_INCREMENT,
   MESSAGE_INITIAL_ATTEMPTS,
+  MESSAGE_STATUS_ACCEPTED,
+  MESSAGE_STATUS_DELIVERED,
+  MESSAGE_STATUS_DELIVERY_UNKNOWN,
   MESSAGE_STATUS_FAILED,
+  MESSAGE_STATUS_INVALID_RECIPIENT,
   MESSAGE_STATUS_PROCESSING,
   MESSAGE_STATUS_QUEUED,
+  MESSAGE_STATUS_READ,
   MESSAGE_STATUS_RETRYING,
   MESSAGE_STATUS_SENDING,
   MESSAGE_STATUS_SENT,
+  MESSAGE_STATUS_SERVER_ACK,
   MESSAGE_STATUS_UNKNOWN,
   STATE_ATTRIBUTE_CREATED_AT,
   STATE_ATTRIBUTE_PK,
   STATE_ATTRIBUTE_SK,
   STATE_ATTRIBUTE_TTL,
+  TEXT_PREVIEW_LENGTH,
   UTF8_ENCODING,
 } from '@/shared/core/constants';
 import { JOBS_TABLE_NAME, STATE_TABLE_NAME } from '@/shared/core/env';
@@ -66,9 +74,23 @@ const ERROR_CODE_VALUE = ':errorCode';
 const ERROR_MESSAGE_VALUE = ':errorMessage';
 const STATUS_ATTRIBUTE = 'status';
 const TEXT_ATTRIBUTE = 'text';
+const TEXT_PREVIEW_ATTRIBUTE = 'textPreview';
+const TEXT_PREVIEW_NAME = '#textPreview';
+const CONDITION_SERVER_ACK =
+  'attribute_not_exists(deliveredAt) AND attribute_not_exists(readAt) AND attribute_not_exists(errorCode)';
+const CONDITION_DELIVERED = 'attribute_not_exists(readAt) AND attribute_not_exists(errorCode)';
+const CONDITION_READ = 'attribute_not_exists(errorCode)';
+const CONDITION_DELIVERY_FAILED =
+  'attribute_not_exists(deliveredAt) AND attribute_not_exists(readAt) AND attribute_not_exists(errorCode)';
 const UPDATE_PROCESSING = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, attempts = if_not_exists(attempts, ${ZERO_VALUE}) + ${ONE_VALUE}`;
 const UPDATE_SENDING = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, sendStartedAt = ${UPDATED_VALUE}`;
 const UPDATE_SENT = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, providerMessageId = ${PROVIDER_VALUE} REMOVE ${TEXT_NAME}`;
+const UPDATE_ACCEPTED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, providerMessageId = ${PROVIDER_VALUE}, acceptedAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_NAME}`;
+const UPDATE_SERVER_ACK = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, serverAckAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE}`;
+const UPDATE_DELIVERED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, deliveredAt = if_not_exists(deliveredAt, ${UPDATED_VALUE}), lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
+const UPDATE_READ = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, deliveredAt = if_not_exists(deliveredAt, ${UPDATED_VALUE}), readAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
+const UPDATE_DELIVERY_FAILED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, errorCode = ${ERROR_CODE_VALUE}, errorMessage = ${ERROR_MESSAGE_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
+const UPDATE_DELIVERY_UNKNOWN = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, errorCode = ${ERROR_CODE_VALUE}, errorMessage = ${ERROR_MESSAGE_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
 const UPDATE_ERROR = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, errorCode = ${ERROR_CODE_VALUE}, errorMessage = ${ERROR_MESSAGE_VALUE}`;
 const UPDATE_UNKNOWN = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}`;
 const UPDATE_QUEUED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE} REMOVE errorCode, errorMessage, sendStartedAt`;
@@ -103,6 +125,7 @@ function buildJobItem(input: CreateQueuedJobInput): Record<string, unknown> {
     ...(hasLeadName ? { leadName } : {}),
     apiKeyId: input.apiKeyId,
     text: input.text,
+    textPreview: input.text.slice(0, TEXT_PREVIEW_LENGTH),
     attempts: MESSAGE_INITIAL_ATTEMPTS,
     createdAt: input.createdAt,
     updatedAt: input.createdAt,
@@ -265,6 +288,25 @@ export class DynamoJobRepository implements JobRepository {
     return [...items.values()];
   }
 
+  async findByProviderMessageId(providerMessageId: string): Promise<MessageJob | null> {
+    const result = await this.documentClient.send(
+      new QueryCommand({
+        TableName: JOBS_TABLE_NAME,
+        IndexName: JOBS_PROVIDER_MESSAGE_ID_INDEX,
+        KeyConditionExpression: 'providerMessageId = :providerMessageId',
+        ExpressionAttributeValues: { ':providerMessageId': providerMessageId },
+        Limit: 1,
+      }),
+    );
+    const item = result.Items?.[0];
+    const hasItem = item !== undefined;
+    const isItemMissing = !hasItem;
+    if (isItemMissing) {
+      return null;
+    }
+    return toMessageJob(item as Record<string, unknown>);
+  }
+
   async findById(messageId: string): Promise<MessageJob | null> {
     const result = await this.documentClient.send(
       new GetCommand({
@@ -330,6 +372,123 @@ export class DynamoJobRepository implements JobRepository {
         [STATUS_VALUE]: MESSAGE_STATUS_SENDING,
         [UPDATED_VALUE]: updatedAt,
       },
+    );
+  }
+
+  async markAccepted(
+    messageId: string,
+    providerMessageId: string,
+    updatedAt: string,
+  ): Promise<void> {
+    await this.updateJob(
+      messageId,
+      UPDATE_ACCEPTED,
+      {
+        [STATUS_NAME]: STATUS_ATTRIBUTE,
+        [TEXT_NAME]: TEXT_ATTRIBUTE,
+      },
+      {
+        [STATUS_VALUE]: MESSAGE_STATUS_ACCEPTED,
+        [UPDATED_VALUE]: updatedAt,
+        [PROVIDER_VALUE]: providerMessageId,
+      },
+    );
+  }
+
+  async markServerAck(messageId: string, updatedAt: string): Promise<boolean> {
+    return this.updateJob(
+      messageId,
+      UPDATE_SERVER_ACK,
+      { [STATUS_NAME]: STATUS_ATTRIBUTE },
+      {
+        [STATUS_VALUE]: MESSAGE_STATUS_SERVER_ACK,
+        [UPDATED_VALUE]: updatedAt,
+      },
+      CONDITION_SERVER_ACK,
+    );
+  }
+
+  async markDelivered(messageId: string, updatedAt: string): Promise<boolean> {
+    return this.updateJob(
+      messageId,
+      UPDATE_DELIVERED,
+      {
+        [STATUS_NAME]: STATUS_ATTRIBUTE,
+        [TEXT_PREVIEW_NAME]: TEXT_PREVIEW_ATTRIBUTE,
+      },
+      {
+        [STATUS_VALUE]: MESSAGE_STATUS_DELIVERED,
+        [UPDATED_VALUE]: updatedAt,
+      },
+      CONDITION_DELIVERED,
+    );
+  }
+
+  async markRead(messageId: string, updatedAt: string): Promise<boolean> {
+    return this.updateJob(
+      messageId,
+      UPDATE_READ,
+      {
+        [STATUS_NAME]: STATUS_ATTRIBUTE,
+        [TEXT_PREVIEW_NAME]: TEXT_PREVIEW_ATTRIBUTE,
+      },
+      {
+        [STATUS_VALUE]: MESSAGE_STATUS_READ,
+        [UPDATED_VALUE]: updatedAt,
+      },
+      CONDITION_READ,
+    );
+  }
+
+  async markInvalidRecipient(
+    messageId: string,
+    error: JobError,
+    updatedAt: string,
+  ): Promise<void> {
+    await this.updateError(messageId, error, updatedAt, MESSAGE_STATUS_INVALID_RECIPIENT);
+  }
+
+  async markDeliveryFailed(
+    messageId: string,
+    error: JobError,
+    updatedAt: string,
+  ): Promise<boolean> {
+    return this.updateJob(
+      messageId,
+      UPDATE_DELIVERY_FAILED,
+      {
+        [STATUS_NAME]: STATUS_ATTRIBUTE,
+        [TEXT_PREVIEW_NAME]: TEXT_PREVIEW_ATTRIBUTE,
+      },
+      {
+        [STATUS_VALUE]: MESSAGE_STATUS_FAILED,
+        [UPDATED_VALUE]: updatedAt,
+        [ERROR_CODE_VALUE]: error.code,
+        [ERROR_MESSAGE_VALUE]: error.message,
+      },
+      CONDITION_DELIVERY_FAILED,
+    );
+  }
+
+  async markDeliveryUnknown(
+    messageId: string,
+    error: JobError,
+    updatedAt: string,
+  ): Promise<boolean> {
+    return this.updateJob(
+      messageId,
+      UPDATE_DELIVERY_UNKNOWN,
+      {
+        [STATUS_NAME]: STATUS_ATTRIBUTE,
+        [TEXT_PREVIEW_NAME]: TEXT_PREVIEW_ATTRIBUTE,
+      },
+      {
+        [STATUS_VALUE]: MESSAGE_STATUS_DELIVERY_UNKNOWN,
+        [UPDATED_VALUE]: updatedAt,
+        [ERROR_CODE_VALUE]: error.code,
+        [ERROR_MESSAGE_VALUE]: error.message,
+      },
+      CONDITION_DELIVERY_FAILED,
     );
   }
 
@@ -431,6 +590,7 @@ export class DynamoJobRepository implements JobRepository {
         : hasOnlyTo
           ? UPDATED_AT_CONDITION_LTE
           : STATUS_INDEX_CONDITION;
+    const cursor = decodeCursor(query.cursor);
     const result = await this.documentClient.send(
       new QueryCommand({
         TableName: JOBS_TABLE_NAME,
@@ -440,6 +600,7 @@ export class DynamoJobRepository implements JobRepository {
         ExpressionAttributeValues: values,
         Limit: query.limit,
         ScanIndexForward: false,
+        ...(cursor === undefined ? {} : { ExclusiveStartKey: cursor }),
       }),
     );
     const rawItems = result.Items ?? [];
@@ -458,8 +619,8 @@ export class DynamoJobRepository implements JobRepository {
     error: JobError,
     updatedAt: string,
     status: MessageJob['status'],
-  ): Promise<void> {
-    await this.updateJob(
+  ): Promise<boolean> {
+    return this.updateJob(
       messageId,
       UPDATE_ERROR,
       { [STATUS_NAME]: STATUS_ATTRIBUTE },
@@ -477,16 +638,26 @@ export class DynamoJobRepository implements JobRepository {
     updateExpression: string,
     names: Record<string, string>,
     values: Record<string, unknown>,
-  ): Promise<void> {
-    await this.documentClient.send(
-      new UpdateCommand({
-        TableName: JOBS_TABLE_NAME,
-        Key: { messageId },
-        UpdateExpression: updateExpression,
-        ConditionExpression: JOB_EXISTS_CONDITION,
-        ExpressionAttributeNames: names,
-        ExpressionAttributeValues: values,
-      }),
-    );
+    conditionExpression: string = JOB_EXISTS_CONDITION,
+  ): Promise<boolean> {
+    try {
+      await this.documentClient.send(
+        new UpdateCommand({
+          TableName: JOBS_TABLE_NAME,
+          Key: { messageId },
+          UpdateExpression: updateExpression,
+          ConditionExpression: conditionExpression,
+          ExpressionAttributeNames: names,
+          ExpressionAttributeValues: values,
+        }),
+      );
+      return true;
+    } catch (error) {
+      const isConditionalFailure = error instanceof ConditionalCheckFailedException;
+      if (isConditionalFailure) {
+        return false;
+      }
+      throw error;
+    }
   }
 }

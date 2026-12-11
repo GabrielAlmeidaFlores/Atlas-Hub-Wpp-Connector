@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WhatsAppMessageKey, WhatsAppSendResult } from '@/providers/whatsapp/types';
-import { executeHumanSend, type HumanBehaviorPort } from '@/worker/whatsapp/human-behavior';
+import {
+  executeHumanSend,
+  RecipientCheckUnavailableError,
+  type HumanBehaviorPort,
+} from '@/worker/whatsapp/human-behavior';
 
 const JID = '5511999999999@s.whatsapp.net';
 const KEY: WhatsAppMessageKey = { remoteJid: JID, id: '1', fromMe: false };
@@ -18,6 +22,7 @@ function createPort(sendText: () => Promise<WhatsAppSendResult>): {
     port: {
       sendPresence: presence,
       readMessages: read,
+      checkRecipient: vi.fn().mockResolvedValue({ status: 'EXISTS' }),
       sendText: send,
     },
     presence,
@@ -56,6 +61,7 @@ describe('executeHumanSend', () => {
     const port = {
       sendPresence: vi.fn().mockRejectedValue(new Error('presence')),
       readMessages: vi.fn().mockRejectedValue(new Error('read')),
+      checkRecipient: vi.fn().mockResolvedValue({ status: 'EXISTS' }),
       sendText: send,
     } as unknown as HumanBehaviorPort;
 
@@ -72,5 +78,53 @@ describe('executeHumanSend', () => {
     });
 
     expect(send).toHaveBeenCalled();
+  });
+
+  it('sends to the canonical jid returned by the recipient check', async () => {
+    const send = vi.fn().mockResolvedValue({ messageId: 'provider-canonical' });
+    const canonicalJid = '5511999999998@s.whatsapp.net';
+    const port = {
+      sendPresence: vi.fn().mockResolvedValue(undefined),
+      readMessages: vi.fn().mockResolvedValue(undefined),
+      checkRecipient: vi.fn().mockResolvedValue({ status: 'EXISTS', jid: canonicalJid }),
+      sendText: send,
+    } as unknown as HumanBehaviorPort;
+
+    await executeHumanSend(port, {
+      jid: JID,
+      text: 'Olá',
+      unreadKeys: [],
+      typingMaxTotalMs: 0,
+      readDelayMinMs: 0,
+      readDelayMaxMs: 0,
+      presenceRefreshMs: 8_000,
+      randomInt: (min: number): number => min,
+      sleep: () => Promise.resolve(),
+    });
+
+    expect(send).toHaveBeenCalledWith(canonicalJid, 'Olá');
+  });
+
+  it('fails when the recipient check is inconclusive', async () => {
+    const port = {
+      sendPresence: vi.fn().mockResolvedValue(undefined),
+      readMessages: vi.fn().mockResolvedValue(undefined),
+      checkRecipient: vi.fn().mockResolvedValue({ status: 'UNKNOWN' }),
+      sendText: vi.fn(),
+    } as unknown as HumanBehaviorPort;
+
+    await expect(
+      executeHumanSend(port, {
+        jid: JID,
+        text: 'Olá',
+        unreadKeys: [],
+        typingMaxTotalMs: 0,
+        readDelayMinMs: 0,
+        readDelayMaxMs: 0,
+        presenceRefreshMs: 8_000,
+        randomInt: (min: number): number => min,
+        sleep: () => Promise.resolve(),
+      }),
+    ).rejects.toBeInstanceOf(RecipientCheckUnavailableError);
   });
 });

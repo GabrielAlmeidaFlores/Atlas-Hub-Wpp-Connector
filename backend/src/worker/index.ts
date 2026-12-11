@@ -8,6 +8,7 @@ import { EndpointService } from '@/shared/endpoints/service';
 import { WebhookQueue } from '@/shared/webhooks/queue';
 import { WebhookService } from '@/shared/webhooks/service';
 import {
+  ACK_DRAIN_MS,
   SEND_POLICY_PK,
   SEND_POLICY_SEND_COUNT_SK,
   SEND_POLICY_SEND_COUNT_TTL_SECONDS,
@@ -21,12 +22,14 @@ import type { StateRepository } from '@/shared/state/state-repository';
 import { whatsAppProvider } from '@/providers/whatsapp';
 import type {
   WhatsAppIncomingMessage,
+  WhatsAppMessageUpdate,
   WhatsAppProvider,
   WhatsAppSocket,
 } from '@/providers/whatsapp/types';
 import { UnreadTracker } from '@/worker/whatsapp/unread-tracker';
 import { workerConfig, type WorkerConfig } from '@/worker/config';
 import { isTerminalJob, processJob } from '@/worker/queue/processor';
+import { applyMessageAck } from '@/worker/delivery/ack-service';
 import { recordHeartbeat } from '@/worker/state/heartbeat';
 import { readNextAllowedAt, saveNextAllowedAt } from '@/worker/state/pacing';
 import { sampleCooldown } from '@/worker/whatsapp/human-timing';
@@ -41,6 +44,7 @@ const WORKER_CLOSE_FAILED = 'Falha ao fechar socket do worker';
 const WORKER_CREDENTIALS_SAVE_FAILED = 'Falha ao salvar credenciais do worker';
 const OUTCOME_RETRY = 'RETRY';
 const OUTCOME_SENT = 'SENT';
+const ACK_PROCESS_FAILED = 'Falha ao processar ACK no worker';
 
 function errorMessage(error: unknown): string {
   const isError = error instanceof Error;
@@ -128,9 +132,15 @@ export function createWorkerHandler(
         dependencies.unread.addMessages(messages);
       };
       socket.onMessagesUpsert(onUpsert);
+      const pendingAcks: WhatsAppMessageUpdate[] = [];
+      const handleAcks = (updates: readonly WhatsAppMessageUpdate[]): void => {
+        pendingAcks.push(...updates);
+      };
+      socket.onMessagesUpdate(handleAcks);
       await socket.waitForOpen();
 
       const failures: SQSBatchItemFailure[] = [];
+      let hasSentMessage = false;
       for (const record of event.Records) {
         const messageId = parseRecord(record);
         const isPayloadInvalid = messageId === null;
@@ -184,6 +194,7 @@ export function createWorkerHandler(
 
         await dependencies.queue.delete(record.receiptHandle);
         const isSent = outcome === OUTCOME_SENT;
+        hasSentMessage = hasSentMessage || isSent;
         const sentCount = isSent
           ? await dependencies.state.incrementCounter(
               SEND_POLICY_PK,
@@ -194,6 +205,25 @@ export function createWorkerHandler(
         await scheduleCooldown(dependencies.state, randomInt, sentCount, now());
         if (isSent) {
           await recordHeartbeat(dependencies.state, now());
+        }
+      }
+
+      const shouldDrainAcks = hasSentMessage;
+      if (shouldDrainAcks) {
+        await sleep(ACK_DRAIN_MS);
+      }
+      const ackDependencies = {
+        jobs: dependencies.jobs,
+        ...(dependencies.webhooks === undefined ? {} : { webhooks: dependencies.webhooks }),
+        now,
+      };
+      const applyAck = (update: WhatsAppMessageUpdate): Promise<void> =>
+        applyMessageAck(ackDependencies, update);
+      const ackResults = await Promise.allSettled(pendingAcks.map(applyAck));
+      for (const result of ackResults) {
+        const isRejected = result.status === 'rejected';
+        if (isRejected) {
+          log.warn(ACK_PROCESS_FAILED, { error: errorMessage(result.reason) });
         }
       }
 

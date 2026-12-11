@@ -5,7 +5,7 @@ import type {
   WAMessageKey,
   WASocket,
 } from '@whiskeysockets/baileys';
-import { DisconnectReason } from '@whiskeysockets/baileys';
+import { DisconnectReason, WAMessageStatus } from '@whiskeysockets/baileys';
 import { createLogger } from '@/shared/core/logger';
 import {
   BAILEYS_CONNECT_TIMEOUT_MS,
@@ -16,17 +16,29 @@ import {
 import { createDynamoDbAuthState } from '@/providers/baileys/auth-state';
 import { connectWhatsApp } from '@/providers/baileys/connection';
 import {
+  WHATSAPP_ACK_DELIVERY,
+  WHATSAPP_ACK_ERROR,
+  WHATSAPP_ACK_PENDING,
+  WHATSAPP_ACK_PLAYED,
+  WHATSAPP_ACK_READ,
+  WHATSAPP_ACK_SERVER,
   WHATSAPP_CONNECTION_CLOSE,
   WHATSAPP_CONNECTION_OPEN,
   WHATSAPP_DISCONNECT_LOGGED_OUT,
   WHATSAPP_DISCONNECT_OTHER,
   WHATSAPP_DISCONNECT_RESTART_REQUIRED,
+  WHATSAPP_RECIPIENT_EXISTS,
+  WHATSAPP_RECIPIENT_NOT_FOUND,
+  WHATSAPP_RECIPIENT_UNKNOWN,
+  type WhatsAppAckStatus,
   type WhatsAppAuthState,
   type WhatsAppConnectionUpdate,
   type WhatsAppIncomingMessage,
   type WhatsAppMessageKey,
+  type WhatsAppMessageUpdate,
   type WhatsAppPresence,
   type WhatsAppProvider,
+  type WhatsAppRecipientCheck,
   type WhatsAppSendResult,
   type WhatsAppSocket,
 } from '@/providers/whatsapp/types';
@@ -37,6 +49,7 @@ const CREDS_SAVE_FAILED = 'Falha ao salvar credenciais';
 const CREDS_UPDATE_EVENT = 'creds.update';
 const CONNECTION_UPDATE_EVENT = 'connection.update';
 const MESSAGES_UPSERT_EVENT = 'messages.upsert';
+const MESSAGES_UPDATE_EVENT = 'messages.update';
 const JID_USER_SEPARATOR = '@';
 const JID_DEVICE_SEPARATOR = ':';
 
@@ -156,6 +169,37 @@ function mapMessage(
   return { key: mapMessageKey(message.key) };
 }
 
+function mapAckStatus(status: number | null | undefined): WhatsAppAckStatus | undefined {
+  switch (status) {
+    case WAMessageStatus.PENDING:
+      return WHATSAPP_ACK_PENDING;
+    case WAMessageStatus.SERVER_ACK:
+      return WHATSAPP_ACK_SERVER;
+    case WAMessageStatus.DELIVERY_ACK:
+      return WHATSAPP_ACK_DELIVERY;
+    case WAMessageStatus.READ:
+      return WHATSAPP_ACK_READ;
+    case WAMessageStatus.PLAYED:
+      return WHATSAPP_ACK_PLAYED;
+    case WAMessageStatus.ERROR:
+      return WHATSAPP_ACK_ERROR;
+    case undefined:
+    case null:
+      return undefined;
+    default:
+      return undefined;
+  }
+}
+
+function mapMessageUpdate(update: BaileysEventMap['messages.update'][number]): WhatsAppMessageUpdate {
+  const status = mapAckStatus(update.update.status);
+  const hasStatus = status !== undefined;
+  return {
+    key: mapMessageKey(update.key),
+    ...(hasStatus ? { status } : {}),
+  };
+}
+
 class BaileysWhatsAppSocket implements WhatsAppSocket {
   constructor(
     private readonly socket: WASocket,
@@ -199,6 +243,30 @@ class BaileysWhatsAppSocket implements WhatsAppSocket {
       listener(payload.messages.map(mapMessage));
     };
     this.socket.ev.on(MESSAGES_UPSERT_EVENT, handleUpsert);
+  }
+
+  onMessagesUpdate(listener: (updates: readonly WhatsAppMessageUpdate[]) => void): void {
+    const handleUpdate = (payload: BaileysEventMap['messages.update']): void => {
+      listener(payload.map(mapMessageUpdate));
+    };
+    this.socket.ev.on(MESSAGES_UPDATE_EVENT, handleUpdate);
+  }
+
+  async checkRecipient(jid: string): Promise<WhatsAppRecipientCheck> {
+    const results = await this.socket.onWhatsApp(jid);
+    const isResultMissing = results === undefined;
+    if (isResultMissing) {
+      return { status: WHATSAPP_RECIPIENT_UNKNOWN };
+    }
+    const first = results[0];
+    const isFirstMissing = first === undefined;
+    if (isFirstMissing) {
+      return { status: WHATSAPP_RECIPIENT_NOT_FOUND };
+    }
+    const exists = first.exists;
+    const resolvedJid = first.jid;
+    const status = exists ? WHATSAPP_RECIPIENT_EXISTS : WHATSAPP_RECIPIENT_NOT_FOUND;
+    return { status, jid: resolvedJid };
   }
 
   async saveCredentials(): Promise<void> {

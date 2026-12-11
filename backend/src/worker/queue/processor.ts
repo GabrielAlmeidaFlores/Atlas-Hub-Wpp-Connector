@@ -2,11 +2,19 @@ import { randomInt as cryptoRandomInt } from 'node:crypto';
 import { createLogger } from '@/shared/core/logger';
 import { sleep } from '@/shared/core/sleep';
 import {
+  ENDPOINT_WEBHOOK_EVENT_ACCEPTED,
   ENDPOINT_WEBHOOK_EVENT_FAILED,
-  ENDPOINT_WEBHOOK_EVENT_SENT,
+  MESSAGE_ERROR_INVALID_RECIPIENT,
+  MESSAGE_ERROR_INVALID_RECIPIENT_MESSAGE,
+  MESSAGE_STATUS_ACCEPTED,
+  MESSAGE_STATUS_DELIVERED,
+  MESSAGE_STATUS_DELIVERY_UNKNOWN,
   MESSAGE_STATUS_FAILED,
+  MESSAGE_STATUS_INVALID_RECIPIENT,
+  MESSAGE_STATUS_READ,
   MESSAGE_STATUS_SENDING,
   MESSAGE_STATUS_SENT,
+  MESSAGE_STATUS_SERVER_ACK,
   MESSAGE_STATUS_UNKNOWN,
   OUTBOUND_MAX_ATTEMPTS,
 } from '@/shared/core/constants';
@@ -14,8 +22,9 @@ import type { ConnectionService } from '@/shared/connection/connection-service';
 import type { JobRepository } from '@/shared/messages/job-repository';
 import type { MessageJob } from '@/shared/messages/types';
 import type { HumanBehaviorPort } from '@/worker/whatsapp/human-behavior';
-import { executeHumanSend } from '@/worker/whatsapp/human-behavior';
+import { executeHumanSend, InvalidRecipientError } from '@/worker/whatsapp/human-behavior';
 import { toWhatsAppJid } from '@/worker/whatsapp/jid';
+import { registerPendingSend } from '@/worker/delivery/pending-sends';
 import type { UnreadTracker } from '@/worker/whatsapp/unread-tracker';
 import type { WorkerConfig } from '@/worker/config';
 import type { EndpointWebhookEvent } from '@/shared/endpoints/types';
@@ -75,7 +84,7 @@ export async function processJob(
   job: MessageJob,
   port: HumanBehaviorPort,
 ): Promise<ProcessOutcome> {
-  const isSent = job.status === MESSAGE_STATUS_SENT;
+  const isSent = isTerminalJob(job);
   const isSending = job.status === MESSAGE_STATUS_SENDING;
   const isUnknown = job.status === MESSAGE_STATUS_UNKNOWN;
   const isTerminal = isSent || isSending || isUnknown;
@@ -144,21 +153,46 @@ export async function processJob(
     if (isProviderMessageIdMissing) {
       throw new Error(PROVIDER_MESSAGE_MISSING);
     }
-    const sentAt = new Date(now()).toISOString();
-    await dependencies.jobs.markSent(job.messageId, providerMessageId, sentAt);
+    const acceptedAtMs = now();
+    registerPendingSend(providerMessageId, job.messageId, acceptedAtMs);
+    const acceptedAt = new Date(acceptedAtMs).toISOString();
+    await dependencies.jobs.markAccepted(job.messageId, providerMessageId, acceptedAt);
     await dispatchWebhookSafely(
       dependencies,
       {
         ...job,
-        status: MESSAGE_STATUS_SENT,
+        status: MESSAGE_STATUS_ACCEPTED,
         attempts: attemptNumber,
         providerMessageId,
-        updatedAt: sentAt,
+        acceptedAt,
+        updatedAt: acceptedAt,
       },
-      ENDPOINT_WEBHOOK_EVENT_SENT,
+      ENDPOINT_WEBHOOK_EVENT_ACCEPTED,
     );
     return OUTCOME_SENT;
   } catch (error) {
+    const isInvalidRecipient = error instanceof InvalidRecipientError;
+    if (isInvalidRecipient) {
+      const invalidAt = new Date(now()).toISOString();
+      const invalidError = {
+        code: MESSAGE_ERROR_INVALID_RECIPIENT,
+        message: MESSAGE_ERROR_INVALID_RECIPIENT_MESSAGE,
+      };
+      await dependencies.jobs.markInvalidRecipient(job.messageId, invalidError, invalidAt);
+      await dispatchWebhookSafely(
+        dependencies,
+        {
+          ...job,
+          status: MESSAGE_STATUS_INVALID_RECIPIENT,
+          attempts: attemptNumber,
+          errorCode: invalidError.code,
+          errorMessage: invalidError.message,
+          updatedAt: invalidAt,
+        },
+        ENDPOINT_WEBHOOK_EVENT_FAILED,
+      );
+      return OUTCOME_FAILED;
+    }
     const isError = error instanceof Error;
     const message = isError ? error.message : String(error);
     log.warn(SEND_ERROR, { messageId: job.messageId, error: message });
@@ -191,8 +225,23 @@ export async function processJob(
 
 export function isTerminalJob(job: MessageJob): boolean {
   const isSent = job.status === MESSAGE_STATUS_SENT;
+  const isAccepted = job.status === MESSAGE_STATUS_ACCEPTED;
+  const isServerAck = job.status === MESSAGE_STATUS_SERVER_ACK;
+  const isDelivered = job.status === MESSAGE_STATUS_DELIVERED;
+  const isRead = job.status === MESSAGE_STATUS_READ;
   const isFailed = job.status === MESSAGE_STATUS_FAILED;
+  const isInvalidRecipient = job.status === MESSAGE_STATUS_INVALID_RECIPIENT;
+  const isDeliveryUnknown = job.status === MESSAGE_STATUS_DELIVERY_UNKNOWN;
   const isUnknown = job.status === MESSAGE_STATUS_UNKNOWN;
-  const isTerminal = isSent || isFailed || isUnknown;
+  const isTerminal =
+    isSent ||
+    isAccepted ||
+    isServerAck ||
+    isDelivered ||
+    isRead ||
+    isFailed ||
+    isInvalidRecipient ||
+    isDeliveryUnknown ||
+    isUnknown;
   return isTerminal;
 }

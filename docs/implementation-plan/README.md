@@ -88,6 +88,8 @@ Construir uma API e um painel administrativo para:
 50. [`49-WORKER-HEALTH-DASHBOARD-PLAN.md`](./49-WORKER-HEALTH-DASHBOARD-PLAN.md) — plano do painel de saúde do worker.
 51. [`50-WORKER-HEALTH-DASHBOARD-PLAN-REVIEW.md`](./50-WORKER-HEALTH-DASHBOARD-PLAN-REVIEW.md) — revisão independente do plano 49.
 52. [`51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md`](./51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md) — implementação do painel de saúde do worker.
+53. [`53-DELIVERY-ACK-AND-RECIPIENT-VALIDATION-PLAN.md`](./53-DELIVERY-ACK-AND-RECIPIENT-VALIDATION-PLAN.md) — plano de entrega real, validação de destinatário e ACK.
+54. [`54-DELIVERY-ACK-IMPLEMENTATION.md`](./54-DELIVERY-ACK-IMPLEMENTATION.md) — implementação dos status, validação de destinatário, ACK, timeout e worker daemon.
 
 ## Princípios
 

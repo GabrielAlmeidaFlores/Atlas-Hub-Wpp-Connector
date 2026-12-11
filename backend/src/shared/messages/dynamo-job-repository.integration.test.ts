@@ -93,4 +93,47 @@ describe('DynamoJobRepository integration', () => {
     expect(found).toHaveLength(1);
     expect(found[0]?.messageId).toBe(messageId);
   });
+
+  it('tracks delivery ACK fields and finds a job by providerMessageId', async () => {
+    const messageId = ulid();
+    const providerMessageId = `provider-${messageId}`;
+    createdMessageIds.push(messageId);
+
+    const createdAt = new Date().toISOString();
+    await repository.createQueued({
+      messageId,
+      apiKeyId: API_KEY_ID,
+      to: '+5515997752074',
+      text: 'Mensagem de ACK',
+      createdAt,
+      ttl: Math.floor(Date.now() / 1_000) + MESSAGE_TTL_SECONDS,
+    });
+
+    const acceptedAt = new Date().toISOString();
+    await repository.markAccepted(messageId, providerMessageId, acceptedAt);
+
+    const accepted = await repository.findByProviderMessageId(providerMessageId);
+    expect(accepted?.messageId).toBe(messageId);
+    expect(accepted?.status).toBe('ACCEPTED');
+    expect(accepted?.acceptedAt).toBe(acceptedAt);
+    expect(accepted?.text).toBeUndefined();
+
+    const deliveredAt = new Date().toISOString();
+    await expect(repository.markDelivered(messageId, deliveredAt)).resolves.toBe(true);
+    await expect(repository.markRead(messageId, deliveredAt)).resolves.toBe(true);
+    await expect(repository.markDelivered(messageId, deliveredAt)).resolves.toBe(false);
+
+    const read = await repository.findById(messageId);
+    expect(read?.status).toBe('READ');
+    expect(read?.deliveredAt).toBe(deliveredAt);
+    expect(read?.readAt).toBe(deliveredAt);
+    expect(read?.textPreview).toBeUndefined();
+
+    const pending = await repository.listByStatusUpdatedAt({
+      status: 'ACCEPTED',
+      limit: 10,
+      to: deliveredAt,
+    });
+    expect(pending.items.some((item) => item.messageId === messageId)).toBe(false);
+  });
 });

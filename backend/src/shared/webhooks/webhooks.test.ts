@@ -105,7 +105,9 @@ describe('webhook payload', () => {
     expect(payload.message.text).toBeUndefined();
     expect(payload.message.to).toBeUndefined();
     expect(payload.message.leadName).toBe('Renato');
-    expect(payload.message.statusLabel).toBe('Mensagem enviada com sucesso');
+    expect(payload.message.statusLabel).toBe(
+      'Mensagem aceita pelo WhatsApp; aguardando confirmação de entrega',
+    );
     expect(payload.message.sentAt).toBe(OCCURRED_AT);
   });
 

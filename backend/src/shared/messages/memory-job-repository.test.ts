@@ -112,4 +112,25 @@ describe('MemoryJobRepository', () => {
     expect(job?.errorCode).toBeUndefined();
     expect(job?.errorMessage).toBeUndefined();
   });
+
+  it('does not regress delivery status after READ', async () => {
+    const repository = new MemoryJobRepository();
+    await repository.createQueued(buildInput());
+    await repository.markAccepted(MESSAGE_ID, 'provider-1', UPDATED_AT);
+    await expect(repository.markDelivered(MESSAGE_ID, UPDATED_AT)).resolves.toBe(true);
+    await expect(repository.markRead(MESSAGE_ID, UPDATED_AT)).resolves.toBe(true);
+
+    await expect(repository.markDelivered(MESSAGE_ID, UPDATED_AT)).resolves.toBe(false);
+    await expect(
+      repository.markDeliveryFailed(
+        MESSAGE_ID,
+        { code: 'DELIVERY_FAILED', message: 'erro' },
+        UPDATED_AT,
+      ),
+    ).resolves.toBe(false);
+
+    const job = await repository.findById(MESSAGE_ID);
+    expect(job?.status).toBe('READ');
+    expect(job?.textPreview).toBeUndefined();
+  });
 });

@@ -1,5 +1,17 @@
 export type MessageStatus =
-  'QUEUED' | 'PROCESSING' | 'SENDING' | 'SENT' | 'RETRYING' | 'FAILED' | 'UNKNOWN';
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'SENDING'
+  | 'ACCEPTED'
+  | 'SERVER_ACK'
+  | 'DELIVERED'
+  | 'READ'
+  | 'SENT'
+  | 'RETRYING'
+  | 'FAILED'
+  | 'INVALID_RECIPIENT'
+  | 'DELIVERY_UNKNOWN'
+  | 'UNKNOWN';
 
 export type ConnectionStatus = 'UNPAIRED' | 'PAIRING' | 'PAIRED' | 'CONNECTED' | 'LOGGED_OUT';
 
@@ -75,6 +87,12 @@ export interface JobView {
   readonly endpointId?: string;
   readonly variantId?: string;
   readonly strategy?: string;
+  readonly acceptedAt?: string;
+  readonly deliveredAt?: string;
+  readonly readAt?: string;
+  readonly lastAckAt?: string;
+  readonly errorCode?: string;
+  readonly errorMessage?: string;
 }
 
 export interface JobsResponse {
@@ -139,7 +157,12 @@ export interface EndpointSelection {
   readonly fallbackVariantId?: string;
 }
 
-export type EndpointWebhookEvent = 'message.sent' | 'message.failed';
+export type EndpointWebhookEvent =
+  | 'message.accepted'
+  | 'message.delivered'
+  | 'message.read'
+  | 'message.sent'
+  | 'message.failed';
 
 export interface EndpointWebhookView {
   readonly webhookId: string;

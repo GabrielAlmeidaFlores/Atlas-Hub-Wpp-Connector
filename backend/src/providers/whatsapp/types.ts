@@ -27,6 +27,40 @@ export interface WhatsAppIncomingMessage {
   readonly key: WhatsAppMessageKey;
 }
 
+export const WHATSAPP_ACK_PENDING = 'PENDING';
+export const WHATSAPP_ACK_SERVER = 'SERVER_ACK';
+export const WHATSAPP_ACK_DELIVERY = 'DELIVERY_ACK';
+export const WHATSAPP_ACK_READ = 'READ';
+export const WHATSAPP_ACK_PLAYED = 'PLAYED';
+export const WHATSAPP_ACK_ERROR = 'ERROR';
+
+export type WhatsAppAckStatus =
+  | typeof WHATSAPP_ACK_PENDING
+  | typeof WHATSAPP_ACK_SERVER
+  | typeof WHATSAPP_ACK_DELIVERY
+  | typeof WHATSAPP_ACK_READ
+  | typeof WHATSAPP_ACK_PLAYED
+  | typeof WHATSAPP_ACK_ERROR;
+
+export interface WhatsAppMessageUpdate {
+  readonly key: WhatsAppMessageKey;
+  readonly status?: WhatsAppAckStatus;
+}
+
+export const WHATSAPP_RECIPIENT_EXISTS = 'EXISTS';
+export const WHATSAPP_RECIPIENT_NOT_FOUND = 'NOT_FOUND';
+export const WHATSAPP_RECIPIENT_UNKNOWN = 'UNKNOWN';
+
+export type WhatsAppRecipientStatus =
+  | typeof WHATSAPP_RECIPIENT_EXISTS
+  | typeof WHATSAPP_RECIPIENT_NOT_FOUND
+  | typeof WHATSAPP_RECIPIENT_UNKNOWN;
+
+export interface WhatsAppRecipientCheck {
+  readonly status: WhatsAppRecipientStatus;
+  readonly jid?: string;
+}
+
 export interface WhatsAppConnectionUpdate {
   readonly qr?: string;
   readonly connection?: WhatsAppConnectionState;
@@ -51,8 +85,10 @@ export interface WhatsAppSendPort {
 export interface WhatsAppSocket extends WhatsAppSendPort {
   waitForOpen(): Promise<void>;
   getPhoneNumber(): string | undefined;
+  checkRecipient(jid: string): Promise<WhatsAppRecipientCheck>;
   onConnectionUpdate(listener: (update: WhatsAppConnectionUpdate) => void): void;
   onMessagesUpsert(listener: (messages: readonly WhatsAppIncomingMessage[]) => void): void;
+  onMessagesUpdate(listener: (updates: readonly WhatsAppMessageUpdate[]) => void): void;
   saveCredentials(): Promise<void>;
   close(): Promise<void>;
 }

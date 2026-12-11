@@ -8,15 +8,37 @@ import {
   type RandomInt,
 } from '@/worker/whatsapp/human-timing';
 import { sleep } from '@/shared/core/sleep';
-import type {
-  WhatsAppMessageKey,
-  WhatsAppPresence,
-  WhatsAppSendResult,
+import { WHATSAPP_JID_SUFFIX } from '@/shared/core/constants';
+import {
+  WHATSAPP_RECIPIENT_NOT_FOUND,
+  WHATSAPP_RECIPIENT_UNKNOWN,
+  type WhatsAppMessageKey,
+  type WhatsAppPresence,
+  type WhatsAppRecipientCheck,
+  type WhatsAppSendResult,
 } from '@/providers/whatsapp/types';
+
+const INVALID_RECIPIENT_ERROR = 'Número não está no WhatsApp';
+const RECIPIENT_CHECK_UNAVAILABLE = 'Não foi possível verificar o destinatário';
+
+export class InvalidRecipientError extends Error {
+  constructor() {
+    super(INVALID_RECIPIENT_ERROR);
+    this.name = 'InvalidRecipientError';
+  }
+}
+
+export class RecipientCheckUnavailableError extends Error {
+  constructor() {
+    super(RECIPIENT_CHECK_UNAVAILABLE);
+    this.name = 'RecipientCheckUnavailableError';
+  }
+}
 
 export interface HumanBehaviorPort {
   sendPresence(presence: WhatsAppPresence, jid?: string): Promise<void>;
   readMessages(keys: readonly WhatsAppMessageKey[]): Promise<void>;
+  checkRecipient(jid: string): Promise<WhatsAppRecipientCheck>;
   sendText(jid: string, text: string): Promise<WhatsAppSendResult>;
 }
 
@@ -96,6 +118,21 @@ export async function executeHumanSend(
   const sleepFn = options.sleep ?? DEFAULT_SLEEP;
   const timingConfig = buildTimingConfig(options);
 
+  const shouldValidateRecipient = options.jid.endsWith(WHATSAPP_JID_SUFFIX);
+  let targetJid = options.jid;
+  if (shouldValidateRecipient) {
+    const recipient = await port.checkRecipient(options.jid);
+    const isRecipientUnknown = recipient.status === WHATSAPP_RECIPIENT_UNKNOWN;
+    if (isRecipientUnknown) {
+      throw new RecipientCheckUnavailableError();
+    }
+    const isRecipientInvalid = recipient.status === WHATSAPP_RECIPIENT_NOT_FOUND;
+    if (isRecipientInvalid) {
+      throw new InvalidRecipientError();
+    }
+    targetJid = recipient.jid ?? options.jid;
+  }
+
   await safePresence(port, PRESENCE_AVAILABLE);
   await safeRead(port, options.unreadKeys);
 
@@ -106,12 +143,12 @@ export async function executeHumanSend(
   for (const segment of plan.segments) {
     const presence =
       segment.presence === TIMING_PRESENCE_COMPOSING ? PRESENCE_COMPOSING : PRESENCE_PAUSED;
-    await safePresence(port, presence, options.jid);
+    await safePresence(port, presence, targetJid);
     const hasDuration = segment.durationMs > 0;
     if (hasDuration) {
       await sleepFn(segment.durationMs);
     }
   }
 
-  return port.sendText(options.jid, options.text);
+  return port.sendText(targetJid, options.text);
 }

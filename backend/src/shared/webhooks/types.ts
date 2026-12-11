@@ -29,6 +29,9 @@ export interface EndpointWebhookPayload {
     readonly strategy?: string;
     readonly attempts: number;
     readonly sentAt?: string;
+    readonly acceptedAt?: string;
+    readonly deliveredAt?: string;
+    readonly readAt?: string;
     readonly error?: {
       readonly code?: string;
       readonly message?: string;

@@ -61,7 +61,10 @@ interface WebhookRow {
 }
 
 const WEBHOOK_EVENT_OPTIONS: ReadonlyArray<{ value: EndpointWebhookEvent; label: string }> = [
-  { value: 'message.sent', label: 'message.sent' },
+  { value: 'message.accepted', label: 'message.accepted' },
+  { value: 'message.delivered', label: 'message.delivered' },
+  { value: 'message.read', label: 'message.read' },
+  { value: 'message.sent', label: 'message.sent (legado)' },
   { value: 'message.failed', label: 'message.failed' },
 ];
 
@@ -186,7 +189,7 @@ function newWebhookRow(): WebhookRow {
     url: '',
     secret: '',
     enabled: true,
-    events: ['message.sent'],
+    events: ['message.delivered', 'message.failed'],
     includeText: false,
     includeRecipient: false,
     hasSecret: false,

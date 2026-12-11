@@ -16,6 +16,7 @@
     "pairing:build": "esbuild src/worker/pairing-local.ts --bundle --platform=node --format=cjs --target=node20 --outfile=.esbuild/pairing-local.cjs --external:@aws-sdk/* --alias:@=./src",
     "pairing:dev": "npm run pairing:build && dotenv run -f .env.local -- node .esbuild/pairing-local.cjs",
     "pairing:reset": "dotenv run -f .env.local -- tsx local/reset-pairing.ts",
+    "worker:daemon": "tsx src/worker/daemon-main.ts",
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",

@@ -22,7 +22,9 @@ import {
   DYNAMODB_TTL_ATTRIBUTE,
   DYNAMODB_WAIT_MAX_SECONDS,
   DLQ_QUEUE_PREFIX,
+  JOBS_PROVIDER_MESSAGE_ID_INDEX,
   JOBS_STATUS_CREATED_AT_INDEX,
+  JOBS_STATUS_UPDATED_AT_INDEX,
   OUTBOUND_QUEUE_PREFIX,
   SQS_CONTENT_DEDUP_ATTRIBUTE,
   SQS_FALSE,
@@ -58,6 +60,8 @@ import { getSqsClient } from '@/shared/queue/client';
 const ATTR_MESSAGE_ID = 'messageId';
 const ATTR_STATUS = 'status';
 const ATTR_CREATED_AT = 'createdAt';
+const ATTR_UPDATED_AT = 'updatedAt';
+const ATTR_PROVIDER_MESSAGE_ID = 'providerMessageId';
 const ATTR_PK = 'pk';
 const ATTR_SK = 'sk';
 const ATTR_TOKEN_HASH = 'tokenHash';
@@ -128,6 +132,8 @@ const jobsTable: TableDefinition = {
     { AttributeName: ATTR_MESSAGE_ID, AttributeType: ATTR_TYPE_STRING },
     { AttributeName: ATTR_STATUS, AttributeType: ATTR_TYPE_STRING },
     { AttributeName: ATTR_CREATED_AT, AttributeType: ATTR_TYPE_STRING },
+    { AttributeName: ATTR_UPDATED_AT, AttributeType: ATTR_TYPE_STRING },
+    { AttributeName: ATTR_PROVIDER_MESSAGE_ID, AttributeType: ATTR_TYPE_STRING },
   ],
   KeySchema: [{ AttributeName: ATTR_MESSAGE_ID, KeyType: KEY_TYPE_HASH }],
   GlobalSecondaryIndexes: [
@@ -137,6 +143,19 @@ const jobsTable: TableDefinition = {
         { AttributeName: ATTR_STATUS, KeyType: KEY_TYPE_HASH },
         { AttributeName: ATTR_CREATED_AT, KeyType: KEY_TYPE_RANGE },
       ],
+      Projection: { ProjectionType: PROJECTION_ALL },
+    },
+    {
+      IndexName: JOBS_STATUS_UPDATED_AT_INDEX,
+      KeySchema: [
+        { AttributeName: ATTR_STATUS, KeyType: KEY_TYPE_HASH },
+        { AttributeName: ATTR_UPDATED_AT, KeyType: KEY_TYPE_RANGE },
+      ],
+      Projection: { ProjectionType: PROJECTION_ALL },
+    },
+    {
+      IndexName: JOBS_PROVIDER_MESSAGE_ID_INDEX,
+      KeySchema: [{ AttributeName: ATTR_PROVIDER_MESSAGE_ID, KeyType: KEY_TYPE_HASH }],
       Projection: { ProjectionType: PROJECTION_ALL },
     },
   ],

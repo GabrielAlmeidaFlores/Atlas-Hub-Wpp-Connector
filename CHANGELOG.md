@@ -265,6 +265,21 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Implementação documentada em `docs/implementation-plan/51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md`.
 - Corrigidos IAM de `BatchGetItem`, disponibilidade de detalhes da DLQ, cálculo de duração máxima, idade de itens da DLQ, falhas com CloudWatch indisponível, estados de alarme e sinalização de listas truncadas.
 - Detalhes parciais da DLQ agora têm aviso explícito, e períodos sem tráfego deixam de exibir 100% de sucesso.
+- Plano de entrega real, validação de destinatário e ACK em `docs/implementation-plan/53-DELIVERY-ACK-AND-RECIPIENT-VALIDATION-PLAN.md`, com evidência do teste em PRD para `+5515997752074` e as decisões pendentes de produto.
+- Documentado que o status `SENT` atual representa apenas aceite do protocolo Baileys, não entrega ao destinatário.
+- Novos status `ACCEPTED`, `SERVER_ACK`, `DELIVERED`, `READ`, `INVALID_RECIPIENT` e `DELIVERY_UNKNOWN`; novos envios deixam de usar `SENT`, mantido como legado.
+- Validação de destinatário com `onWhatsApp` antes do envio, marcando `INVALID_RECIPIENT` sem enviar mensagem.
+- ACK de entrega via `messages.update` do Baileys, com avanço monotônico de status e webhooks `message.accepted`, `message.delivered` e `message.read`.
+- GSI `providerMessageId-index` na tabela de jobs para localizar o job pelo ACK.
+- Worker daemon com socket persistente (`src/worker/daemon.ts` e `src/worker/daemon-main.ts`) e script `npm run worker:daemon`.
+- Função `deliveryTimeoutWorker` a cada 5 minutos, marcando `DELIVERY_UNKNOWN` após 30 minutos sem ACK.
+- Textos de webhook por estado real de entrega, incluindo número inválido e entrega não confirmada.
+- Painel de Jobs com os novos status, timestamps de aceite/entrega/leitura e erro visível.
+- Admin de endpoints com eventos `message.accepted`, `message.delivered` e `message.read`; padrão de novos webhooks passa a ser entrega + falha.
+- Implementação documentada em `docs/implementation-plan/54-DELIVERY-ACK-IMPLEMENTATION.md`.
+- ACK com retry de localização, JID canônico no envio, tratamento separado de verificação inconclusiva e liberação de lock/socket em falha de inicialização do daemon.
+- Transições de ACK condicionais no DynamoDB, sem regressão de `READ` para `DELIVERED` ou sobrescrita de entrega por erro/timeout.
+- `textPreview` removido ao final da entrega, mantendo o preview apenas até o último ACK.
 
 ## [Unreleased] — endpoints dinâmicos
 

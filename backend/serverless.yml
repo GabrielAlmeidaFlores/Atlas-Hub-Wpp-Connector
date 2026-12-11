@@ -522,6 +522,16 @@ functions:
           maximumConcurrency: 2
           functionResponseType: ReportBatchItemFailures
 
+  deliveryTimeoutWorker:
+    handler: src/functions/delivery-timeout-worker.handler
+    name: ${self:service}-${self:provider.stage}-deliveryTimeoutWorker
+    role: !GetAtt DeliveryTimeoutWorkerLambdaRole.Arn
+    timeout: 120
+    memorySize: 512
+    description: Mark accepted messages without delivery ACK as DELIVERY_UNKNOWN
+    events:
+      - schedule: rate(5 minutes)
+
 resources:
   Conditions:
     HasAlarmEmail: !Not [!Equals ['${self:custom.alarmEmail}', '']]
@@ -539,6 +549,8 @@ resources:
           - AttributeName: createdAt
             AttributeType: S
           - AttributeName: updatedAt
+            AttributeType: S
+          - AttributeName: providerMessageId
             AttributeType: S
         KeySchema:
           - AttributeName: messageId
@@ -558,6 +570,12 @@ resources:
                 KeyType: HASH
               - AttributeName: updatedAt
                 KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          - IndexName: providerMessageId-index
+            KeySchema:
+              - AttributeName: providerMessageId
+                KeyType: HASH
             Projection:
               ProjectionType: ALL
         TimeToLiveSpecification:
@@ -1253,6 +1271,39 @@ resources:
                     - dynamodb:DeleteItem
                     - dynamodb:Query
                   Resource: !GetAtt StateTable.Arn
+
+    DeliveryTimeoutWorkerLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-deliveryTimeoutWorker-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: DeliveryTimeout
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:Query
+                    - dynamodb:UpdateItem
+                  Resource:
+                    - !GetAtt JobsTable.Arn
+                    - !Join ['', [!GetAtt JobsTable.Arn, '/index/*']]
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                  Resource: !GetAtt EndpointsTable.Arn
+                - Effect: Allow
+                  Action:
+                    - sqs:SendMessage
+                  Resource: !GetAtt WebhookQueue.Arn
 
     OutboundWorkerLambdaRole:
       Type: AWS::IAM::Role

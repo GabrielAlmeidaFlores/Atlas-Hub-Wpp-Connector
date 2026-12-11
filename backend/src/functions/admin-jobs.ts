@@ -12,6 +12,7 @@ import {
   MANUAL_PROVIDER_ID,
   MAX_LIST_LIMIT,
   MESSAGE_STATUSES,
+  MESSAGE_STATUS_ACCEPTED,
   MESSAGE_STATUS_FAILED,
   MESSAGE_STATUS_QUEUED,
   MESSAGE_STATUS_RETRYING,
@@ -118,7 +119,7 @@ function toItems(result: JobListResult): readonly MessageJob[] {
 
 function toJobView(job: MessageJob): Record<string, unknown> {
   const text = job.text ?? EMPTY_STRING;
-  const textPreview = text.slice(0, TEXT_PREVIEW_LENGTH);
+  const textPreview = job.textPreview ?? text.slice(0, TEXT_PREVIEW_LENGTH);
   const textLength = text.length;
   const providerMessageId = job.providerMessageId;
   const hasProviderMessageId = providerMessageId !== undefined;
@@ -128,6 +129,18 @@ function toJobView(job: MessageJob): Record<string, unknown> {
   const hasVariantId = variantId !== undefined;
   const strategy = job.strategy;
   const hasStrategy = strategy !== undefined;
+  const acceptedAt = job.acceptedAt;
+  const hasAcceptedAt = acceptedAt !== undefined;
+  const deliveredAt = job.deliveredAt;
+  const hasDeliveredAt = deliveredAt !== undefined;
+  const readAt = job.readAt;
+  const hasReadAt = readAt !== undefined;
+  const lastAckAt = job.lastAckAt;
+  const hasLastAckAt = lastAckAt !== undefined;
+  const errorCode = job.errorCode;
+  const hasErrorCode = errorCode !== undefined;
+  const errorMessage = job.errorMessage;
+  const hasErrorMessage = errorMessage !== undefined;
   return {
     messageId: job.messageId,
     status: job.status,
@@ -140,6 +153,12 @@ function toJobView(job: MessageJob): Record<string, unknown> {
     ...(hasEndpointId ? { endpointId } : {}),
     ...(hasVariantId ? { variantId } : {}),
     ...(hasStrategy ? { strategy } : {}),
+    ...(hasAcceptedAt ? { acceptedAt } : {}),
+    ...(hasDeliveredAt ? { deliveredAt } : {}),
+    ...(hasReadAt ? { readAt } : {}),
+    ...(hasLastAckAt ? { lastAckAt } : {}),
+    ...(hasErrorCode ? { errorCode } : {}),
+    ...(hasErrorMessage ? { errorMessage } : {}),
   };
 }
 
@@ -218,7 +237,7 @@ export function createAdminJobsHandler(
           const now = new Date().toISOString();
           const isSent = body.resolution === RESOLUTION_SENT;
           if (isSent) {
-            await dependencies.jobs.markSent(
+            await dependencies.jobs.markAccepted(
               jobId,
               body.providerMessageId ?? MANUAL_PROVIDER_ID,
               now,
@@ -236,7 +255,8 @@ export function createAdminJobsHandler(
           await recordAudit(AUDIT_ACTION_JOB_RESOLVE, jobId, {
             resolution: body.resolution,
           });
-          return ok(event, { messageId: jobId, status: body.resolution });
+          const resolvedStatus = isSent ? MESSAGE_STATUS_ACCEPTED : MESSAGE_STATUS_FAILED;
+          return ok(event, { messageId: jobId, status: resolvedStatus });
         }
         case ROUTE_REQUEUE: {
           const jobId = event.pathParameters?.[JOB_ID_FIELD];

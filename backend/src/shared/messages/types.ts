@@ -9,6 +9,7 @@ export interface MessageJob {
   readonly leadName?: string | undefined;
   readonly apiKeyId: string;
   readonly text?: string | undefined;
+  readonly textPreview?: string | undefined;
   readonly idempotencyKey?: string | undefined;
   readonly endpointId?: string | undefined;
   readonly variantId?: string | undefined;
@@ -24,6 +25,11 @@ export interface MessageJob {
   readonly errorCode?: string | undefined;
   readonly errorMessage?: string | undefined;
   readonly sendStartedAt?: string | undefined;
+  readonly acceptedAt?: string | undefined;
+  readonly serverAckAt?: string | undefined;
+  readonly deliveredAt?: string | undefined;
+  readonly readAt?: string | undefined;
+  readonly lastAckAt?: string | undefined;
   readonly ttl?: number | undefined;
 }
 
@@ -61,6 +67,7 @@ export interface JobStatusUpdatedQuery {
   readonly limit: number;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
+  readonly cursor?: string | undefined;
 }
 
 export interface JobListResult {

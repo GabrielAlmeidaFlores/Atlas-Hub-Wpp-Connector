@@ -160,6 +160,7 @@ export const WEBHOOK_DLQ_QUEUE_PREFIX = 'atlas-hub-wpp-connector-webhook-dlq';
 export const QUEUE_FIFO_SUFFIX = '.fifo';
 export const JOBS_STATUS_CREATED_AT_INDEX = 'status-createdAt-index';
 export const JOBS_STATUS_UPDATED_AT_INDEX = 'status-updatedAt-index';
+export const JOBS_PROVIDER_MESSAGE_ID_INDEX = 'providerMessageId-index';
 export const API_KEYS_OWNER_CREATED_AT_INDEX = 'ownerId-createdAt-index';
 export const AUDIT_ACTOR_CREATED_AT_INDEX = 'actorId-createdAt-index';
 
@@ -183,20 +184,56 @@ export const SQS_FALSE = 'false';
 export const MESSAGE_STATUS_QUEUED = 'QUEUED';
 export const MESSAGE_STATUS_PROCESSING = 'PROCESSING';
 export const MESSAGE_STATUS_SENDING = 'SENDING';
+export const MESSAGE_STATUS_ACCEPTED = 'ACCEPTED';
+export const MESSAGE_STATUS_SERVER_ACK = 'SERVER_ACK';
+export const MESSAGE_STATUS_DELIVERED = 'DELIVERED';
+export const MESSAGE_STATUS_READ = 'READ';
 export const MESSAGE_STATUS_SENT = 'SENT';
 export const MESSAGE_STATUS_RETRYING = 'RETRYING';
 export const MESSAGE_STATUS_FAILED = 'FAILED';
+export const MESSAGE_STATUS_INVALID_RECIPIENT = 'INVALID_RECIPIENT';
+export const MESSAGE_STATUS_DELIVERY_UNKNOWN = 'DELIVERY_UNKNOWN';
 export const MESSAGE_STATUS_UNKNOWN = 'UNKNOWN';
 export const MESSAGE_STATUSES = [
   MESSAGE_STATUS_QUEUED,
   MESSAGE_STATUS_PROCESSING,
   MESSAGE_STATUS_SENDING,
+  MESSAGE_STATUS_ACCEPTED,
+  MESSAGE_STATUS_SERVER_ACK,
+  MESSAGE_STATUS_DELIVERED,
+  MESSAGE_STATUS_READ,
   MESSAGE_STATUS_SENT,
   MESSAGE_STATUS_RETRYING,
   MESSAGE_STATUS_FAILED,
+  MESSAGE_STATUS_INVALID_RECIPIENT,
+  MESSAGE_STATUS_DELIVERY_UNKNOWN,
   MESSAGE_STATUS_UNKNOWN,
 ] as const;
 export const JOB_STATUS_FILTER_ALL = 'ALL';
+
+export const MESSAGE_ACK_PENDING = 'PENDING';
+export const MESSAGE_ACK_SERVER = 'SERVER_ACK';
+export const MESSAGE_ACK_DELIVERY = 'DELIVERY_ACK';
+export const MESSAGE_ACK_READ = 'READ';
+export const MESSAGE_ACK_PLAYED = 'PLAYED';
+export const MESSAGE_ACK_ERROR = 'ERROR';
+export const MESSAGE_ACK_STATUSES = [
+  MESSAGE_ACK_PENDING,
+  MESSAGE_ACK_SERVER,
+  MESSAGE_ACK_DELIVERY,
+  MESSAGE_ACK_READ,
+  MESSAGE_ACK_PLAYED,
+  MESSAGE_ACK_ERROR,
+] as const;
+
+export const ACK_DRAIN_MS = 5_000;
+export const ACK_LOOKUP_RETRY_DELAY_MS = 1_000;
+export const ACK_LOOKUP_MAX_ATTEMPTS = 5;
+export const PENDING_SEND_TTL_MS = 120_000;
+export const DELIVERY_ACK_TIMEOUT_SECONDS = 1_800;
+export const DELIVERY_ACK_TIMEOUT_CHECK_MINUTES = 5;
+export const DELIVERY_ACK_TIMEOUT_BATCH_LIMIT = 100;
+export const DELIVERY_ACK_MAX_PAGES = 10;
 
 export const MESSAGE_TEXT_MIN_LENGTH = 1;
 export const MESSAGE_TEXT_MAX_LENGTH = 4096;
@@ -521,9 +558,15 @@ export const ENDPOINT_MAX_WEBHOOKS = 5;
 export const ENDPOINT_WEBHOOK_SECRET_MIN_LENGTH = 16;
 export const ENDPOINT_WEBHOOK_SECRET_MAX_LENGTH = 256;
 export const ENDPOINT_WEBHOOK_URL_MAX_LENGTH = 2048;
+export const ENDPOINT_WEBHOOK_EVENT_ACCEPTED = 'message.accepted';
+export const ENDPOINT_WEBHOOK_EVENT_DELIVERED = 'message.delivered';
+export const ENDPOINT_WEBHOOK_EVENT_READ = 'message.read';
 export const ENDPOINT_WEBHOOK_EVENT_SENT = 'message.sent';
 export const ENDPOINT_WEBHOOK_EVENT_FAILED = 'message.failed';
 export const ENDPOINT_WEBHOOK_EVENTS = [
+  ENDPOINT_WEBHOOK_EVENT_ACCEPTED,
+  ENDPOINT_WEBHOOK_EVENT_DELIVERED,
+  ENDPOINT_WEBHOOK_EVENT_READ,
   ENDPOINT_WEBHOOK_EVENT_SENT,
   ENDPOINT_WEBHOOK_EVENT_FAILED,
 ] as const;
@@ -537,8 +580,23 @@ export const WEBHOOK_MAX_RECEIVE_COUNT = 10;
 export const OUTBOUND_MAX_ATTEMPTS = 20;
 export const MESSAGE_ORIGIN_ENDPOINT = 'endpoint';
 export const MESSAGE_ORIGIN_WEBHOOK = 'webhook';
-export const WEBHOOK_STATUS_LABEL_SENT = 'Mensagem enviada com sucesso';
+export const WEBHOOK_STATUS_LABEL_ACCEPTED =
+  'Mensagem aceita pelo WhatsApp; aguardando confirmação de entrega';
+export const WEBHOOK_STATUS_LABEL_DELIVERED = 'Mensagem entregue ao destinatário';
+export const WEBHOOK_STATUS_LABEL_READ = 'Mensagem lida pelo destinatário';
+export const WEBHOOK_STATUS_LABEL_INVALID_RECIPIENT = 'Número não está no WhatsApp';
+export const WEBHOOK_STATUS_LABEL_DELIVERY_UNKNOWN =
+  'Mensagem aceita, mas a entrega não foi confirmada';
+export const WEBHOOK_STATUS_LABEL_SENT = WEBHOOK_STATUS_LABEL_ACCEPTED;
 export const WEBHOOK_STATUS_LABEL_FAILED = 'Falha no envio';
+
+export const MESSAGE_ERROR_INVALID_RECIPIENT = 'INVALID_RECIPIENT';
+export const MESSAGE_ERROR_INVALID_RECIPIENT_MESSAGE = 'Número não está no WhatsApp';
+export const MESSAGE_ERROR_DELIVERY_FAILED = 'DELIVERY_FAILED';
+export const MESSAGE_ERROR_DELIVERY_FAILED_MESSAGE = 'WhatsApp reportou erro de entrega';
+export const MESSAGE_ERROR_DELIVERY_UNKNOWN = 'DELIVERY_UNKNOWN';
+export const MESSAGE_ERROR_DELIVERY_UNKNOWN_MESSAGE =
+  'Mensagem aceita, mas a entrega não foi confirmada';
 export const WEBHOOK_LEAD_NAME_FALLBACK = 'Lead sem nome';
 export const WEBHOOK_OUTCOME_SUCCESS = 'success';
 export const WEBHOOK_OUTCOME_RETRY = 'retry';

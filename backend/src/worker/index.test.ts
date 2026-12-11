@@ -29,11 +29,13 @@ function createSocket(
   return {
     sendPresence: vi.fn().mockResolvedValue(undefined),
     readMessages: vi.fn().mockResolvedValue(undefined),
+    checkRecipient: vi.fn().mockResolvedValue({ status: 'EXISTS' }),
     sendText,
     waitForOpen: vi.fn().mockResolvedValue(undefined),
     getPhoneNumber: vi.fn().mockReturnValue('5511999999999'),
     onConnectionUpdate: vi.fn(),
     onMessagesUpsert: vi.fn(),
+    onMessagesUpdate: vi.fn(),
     saveCredentials: vi.fn().mockResolvedValue(undefined),
     close: vi.fn().mockResolvedValue(undefined),
   };
@@ -99,7 +101,7 @@ describe('worker handler', () => {
     expect(deleteMessage).toHaveBeenCalledWith('receipt-1');
     expect(saveCredentials).toHaveBeenCalled();
     await expect(jobs.findById(job.messageId)).resolves.toMatchObject({
-      status: 'SENT',
+      status: 'ACCEPTED',
       providerMessageId: 'provider-worker',
     });
     const pacing = await state.get(STATE_PK_PACING, STATE_SK_OUTBOUND);

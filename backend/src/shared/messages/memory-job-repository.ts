@@ -3,13 +3,20 @@ import {
   KEY_SEPARATOR,
   MESSAGE_ATTEMPTS_INCREMENT,
   MESSAGE_INITIAL_ATTEMPTS,
+  MESSAGE_STATUS_ACCEPTED,
+  MESSAGE_STATUS_DELIVERED,
+  MESSAGE_STATUS_DELIVERY_UNKNOWN,
   MESSAGE_STATUS_FAILED,
+  MESSAGE_STATUS_INVALID_RECIPIENT,
   MESSAGE_STATUS_PROCESSING,
   MESSAGE_STATUS_QUEUED,
+  MESSAGE_STATUS_READ,
   MESSAGE_STATUS_RETRYING,
   MESSAGE_STATUS_SENDING,
   MESSAGE_STATUS_SENT,
+  MESSAGE_STATUS_SERVER_ACK,
   MESSAGE_STATUS_UNKNOWN,
+  TEXT_PREVIEW_LENGTH,
 } from '@/shared/core/constants';
 import type { JobRepository } from '@/shared/messages/job-repository';
 import type {
@@ -33,6 +40,34 @@ function byCreatedAtDescending(first: MessageJob, second: MessageJob): number {
 
 function byUpdatedAtDescending(first: MessageJob, second: MessageJob): number {
   return second.updatedAt.localeCompare(first.updatedAt);
+}
+
+function findIndexByMessageId(items: readonly MessageJob[], messageId: string): number {
+  let index = 0;
+  const initialIndexInBounds = index < items.length;
+  let hasItemsRemaining = initialIndexInBounds;
+  while (hasItemsRemaining) {
+    const candidate = items[index];
+    const isMatch = candidate?.messageId === messageId;
+    if (isMatch) {
+      return index;
+    }
+    index += 1;
+    hasItemsRemaining = index < items.length;
+  }
+  return -1;
+}
+
+function omitText(job: MessageJob): MessageJob {
+  const record: Record<string, unknown> = { ...job };
+  delete record['text'];
+  return record as unknown as MessageJob;
+}
+
+function omitTextPreview(job: MessageJob): MessageJob {
+  const record: Record<string, unknown> = { ...job };
+  delete record['textPreview'];
+  return record as unknown as MessageJob;
 }
 
 export class MemoryJobRepository implements JobRepository {
@@ -84,6 +119,7 @@ export class MemoryJobRepository implements JobRepository {
       ...(hasLeadName ? { leadName } : {}),
       apiKeyId: input.apiKeyId,
       text: input.text,
+      textPreview: input.text.slice(0, TEXT_PREVIEW_LENGTH),
       attempts: MESSAGE_INITIAL_ATTEMPTS,
       createdAt: input.createdAt,
       updatedAt: input.createdAt,
@@ -111,6 +147,16 @@ export class MemoryJobRepository implements JobRepository {
   findMany(messageIds: readonly string[]): Promise<readonly MessageJob[]> {
     const jobs = messageIds.flatMap(this.jobsFor);
     return Promise.resolve(jobs);
+  }
+
+  findByProviderMessageId(providerMessageId: string): Promise<MessageJob | null> {
+    for (const candidate of this.jobs.values()) {
+      const isMatch = candidate.providerMessageId === providerMessageId;
+      if (isMatch) {
+        return Promise.resolve(candidate);
+      }
+    }
+    return Promise.resolve(null);
   }
 
   private readonly jobsFor = (messageId: string): readonly MessageJob[] => {
@@ -155,6 +201,116 @@ export class MemoryJobRepository implements JobRepository {
       sendStartedAt: updatedAt,
     });
     return Promise.resolve();
+  }
+
+  markAccepted(messageId: string, providerMessageId: string, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    this.jobs.set(messageId, {
+      ...omitText(job),
+      status: MESSAGE_STATUS_ACCEPTED,
+      updatedAt,
+      providerMessageId,
+      acceptedAt: updatedAt,
+      lastAckAt: updatedAt,
+    });
+    return Promise.resolve();
+  }
+
+  markServerAck(messageId: string, updatedAt: string): Promise<boolean> {
+    const job = this.requireJob(messageId);
+    const isStale =
+      job.deliveredAt !== undefined || job.readAt !== undefined || job.errorCode !== undefined;
+    if (isStale) {
+      return Promise.resolve(false);
+    }
+    this.jobs.set(messageId, {
+      ...job,
+      status: MESSAGE_STATUS_SERVER_ACK,
+      updatedAt,
+      serverAckAt: updatedAt,
+      lastAckAt: updatedAt,
+    });
+    return Promise.resolve(true);
+  }
+
+  markDelivered(messageId: string, updatedAt: string): Promise<boolean> {
+    const job = this.requireJob(messageId);
+    const isStale = job.readAt !== undefined || job.errorCode !== undefined;
+    if (isStale) {
+      return Promise.resolve(false);
+    }
+    this.jobs.set(messageId, {
+      ...omitTextPreview(job),
+      status: MESSAGE_STATUS_DELIVERED,
+      updatedAt,
+      deliveredAt: job.deliveredAt ?? updatedAt,
+      lastAckAt: updatedAt,
+    });
+    return Promise.resolve(true);
+  }
+
+  markRead(messageId: string, updatedAt: string): Promise<boolean> {
+    const job = this.requireJob(messageId);
+    const isStale = job.errorCode !== undefined;
+    if (isStale) {
+      return Promise.resolve(false);
+    }
+    this.jobs.set(messageId, {
+      ...omitTextPreview(job),
+      status: MESSAGE_STATUS_READ,
+      updatedAt,
+      deliveredAt: job.deliveredAt ?? updatedAt,
+      readAt: updatedAt,
+      lastAckAt: updatedAt,
+    });
+    return Promise.resolve(true);
+  }
+
+  markInvalidRecipient(messageId: string, error: JobError, updatedAt: string): Promise<void> {
+    const job = this.requireJob(messageId);
+    this.jobs.set(messageId, {
+      ...job,
+      status: MESSAGE_STATUS_INVALID_RECIPIENT,
+      updatedAt,
+      errorCode: error.code,
+      errorMessage: error.message,
+    });
+    return Promise.resolve();
+  }
+
+  markDeliveryFailed(messageId: string, error: JobError, updatedAt: string): Promise<boolean> {
+    const job = this.requireJob(messageId);
+    const isStale =
+      job.deliveredAt !== undefined || job.readAt !== undefined || job.errorCode !== undefined;
+    if (isStale) {
+      return Promise.resolve(false);
+    }
+    this.jobs.set(messageId, {
+      ...omitTextPreview(job),
+      status: MESSAGE_STATUS_FAILED,
+      updatedAt,
+      errorCode: error.code,
+      errorMessage: error.message,
+      lastAckAt: updatedAt,
+    });
+    return Promise.resolve(true);
+  }
+
+  markDeliveryUnknown(messageId: string, error: JobError, updatedAt: string): Promise<boolean> {
+    const job = this.requireJob(messageId);
+    const isStale =
+      job.deliveredAt !== undefined || job.readAt !== undefined || job.errorCode !== undefined;
+    if (isStale) {
+      return Promise.resolve(false);
+    }
+    this.jobs.set(messageId, {
+      ...omitTextPreview(job),
+      status: MESSAGE_STATUS_DELIVERY_UNKNOWN,
+      updatedAt,
+      errorCode: error.code,
+      errorMessage: error.message,
+    });
+    return Promise.resolve(true);
   }
 
   markSent(messageId: string, providerMessageId: string, updatedAt: string): Promise<void> {
@@ -278,9 +434,13 @@ export class MemoryJobRepository implements JobRepository {
       .filter(matchesStatus)
       .filter(matchesRange)
       .sort(byUpdatedAtDescending);
-    const items = filtered.slice(0, query.limit);
+    const cursor = query.cursor;
+    const hasCursor = cursor !== undefined && cursor.length > 0;
+    const cursorIndex = hasCursor ? findIndexByMessageId(filtered, cursor) : -1;
+    const startIndex = cursorIndex + 1;
+    const items = filtered.slice(startIndex, startIndex + query.limit);
     const lastItem = items[items.length - 1];
-    const hasMore = items.length < filtered.length;
+    const hasMore = startIndex + query.limit < filtered.length;
     const nextCursor = hasMore ? lastItem?.messageId : undefined;
     const resolvedNextCursor = nextCursor ?? EMPTY_STRING;
     const hasNextCursor = resolvedNextCursor.length > 0;
