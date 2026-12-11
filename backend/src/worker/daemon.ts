@@ -1,4 +1,4 @@
-import { randomInt as cryptoRandomInt } from 'node:crypto';
+import { randomInt as cryptoRandomInt, randomUUID } from 'node:crypto';
 import { createLogger } from '@/shared/core/logger';
 import { sleep } from '@/shared/core/sleep';
 import {
@@ -12,7 +12,7 @@ import {
   STATE_ATTRIBUTE_OWNER_ID,
   STATE_PK_LOCK,
   STATE_SK_WORKER,
-  WORKER_LOCK_OWNER,
+  WORKER_DAEMON_OWNER_PREFIX,
   WORKER_LOCK_TTL_SECONDS,
 } from '@/shared/core/constants';
 import type { ConnectionService } from '@/shared/connection/connection-service';
@@ -75,14 +75,18 @@ function errorMessage(error: unknown): string {
   return isError ? error.message : String(error);
 }
 
-async function renewWorkerLock(state: StateRepository, nowMs: number): Promise<boolean> {
+async function renewWorkerLock(
+  state: StateRepository,
+  nowMs: number,
+  ownerId: string,
+): Promise<boolean> {
   const record = await state.get(STATE_PK_LOCK, STATE_SK_WORKER);
   const isRecordMissing = record === null;
   if (isRecordMissing) {
     return false;
   }
   const owner = record.value[STATE_ATTRIBUTE_OWNER_ID];
-  const isOwner = owner === WORKER_LOCK_OWNER;
+  const isOwner = owner === ownerId;
   const isNotOwner = !isOwner;
   if (isNotOwner) {
     return false;
@@ -92,7 +96,7 @@ async function renewWorkerLock(state: StateRepository, nowMs: number): Promise<b
     pk: STATE_PK_LOCK,
     sk: STATE_SK_WORKER,
     value: {
-      [STATE_ATTRIBUTE_OWNER_ID]: WORKER_LOCK_OWNER,
+      [STATE_ATTRIBUTE_OWNER_ID]: ownerId,
       [STATE_ATTRIBUTE_CREATED_AT]: nowSeconds,
       [STATE_ATTRIBUTE_EXPIRES_AT]: nowSeconds + WORKER_LOCK_TTL_SECONDS,
     },
@@ -117,8 +121,9 @@ export async function runWorkerDaemon(
   const now = dependencies.now ?? DEFAULT_NOW;
   const randomInt = dependencies.randomInt ?? DEFAULT_RANDOM_INT;
   const sleepFn = dependencies.sleep ?? DEFAULT_SLEEP;
+  const ownerId = `${WORKER_DAEMON_OWNER_PREFIX}-${randomUUID()}`;
 
-  const hasLock = await acquireWorkerLock(dependencies.state, now());
+  const hasLock = await acquireWorkerLock(dependencies.state, now(), ownerId);
   const isLockUnavailable = !hasLock;
   if (isLockUnavailable) {
     throw new Error(DAEMON_LOCK_UNAVAILABLE);
@@ -191,7 +196,7 @@ export async function runWorkerDaemon(
       }
       const shouldRenewLock = nowMs - lastLockRenewAt >= LOCK_RENEW_INTERVAL_MS;
       if (shouldRenewLock) {
-        const renewed = await renewWorkerLock(dependencies.state, nowMs);
+        const renewed = await renewWorkerLock(dependencies.state, nowMs, ownerId);
         const isLost = !renewed;
         if (isLost) {
           log.error(DAEMON_LOCK_LOST);
@@ -285,6 +290,6 @@ export async function runWorkerDaemon(
         log.warn(DAEMON_SOCKET_CLOSE_FAILED, { error: errorMessage(error) });
       }
     }
-    await releaseWorkerLock(dependencies.state);
+    await releaseWorkerLock(dependencies.state, ownerId);
   }
 }

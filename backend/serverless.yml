@@ -532,6 +532,16 @@ functions:
     events:
       - schedule: rate(5 minutes)
 
+  workerSupervisor:
+    handler: src/functions/worker-supervisor.handler
+    name: ${self:service}-${self:provider.stage}-workerSupervisor
+    role: !GetAtt WorkerSupervisorLambdaRole.Arn
+    timeout: 30
+    memorySize: 256
+    description: Toggle the outbound SQS event source while an external daemon is active
+    events:
+      - schedule: rate(1 minute)
+
 resources:
   Conditions:
     HasAlarmEmail: !Not [!Equals ['${self:custom.alarmEmail}', '']]
@@ -1271,6 +1281,36 @@ resources:
                     - dynamodb:DeleteItem
                     - dynamodb:Query
                   Resource: !GetAtt StateTable.Arn
+
+    WorkerSupervisorLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-workerSupervisor-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: WorkerSupervisor
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - lambda:ListEventSourceMappings
+                  Resource: '*'
+                - Effect: Allow
+                  Action:
+                    - lambda:UpdateEventSourceMapping
+                  Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:event-source-mapping:*'
 
     DeliveryTimeoutWorkerLambdaRole:
       Type: AWS::IAM::Role

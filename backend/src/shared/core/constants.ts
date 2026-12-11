@@ -447,7 +447,9 @@ export const STATE_ATTRIBUTE_NEXT_ALLOWED_AT = 'nextAllowedAt';
 export const STATE_ATTRIBUTE_HEARTBEAT_AT = 'heartbeatAt';
 export const HEARTBEAT_TTL_SECONDS = 300;
 export const WORKER_LOCK_OWNER = 'wpp-worker';
+export const WORKER_DAEMON_OWNER_PREFIX = 'wpp-worker-daemon';
 export const WORKER_LOCK_TTL_SECONDS = 960;
+export const WORKER_LOCK_RETRY_SECONDS = 60;
 
 export const WHATSAPP_JID_SUFFIX = '@s.whatsapp.net';
 export const WHATSAPP_GROUP_JID_SUFFIX = '@g.us';

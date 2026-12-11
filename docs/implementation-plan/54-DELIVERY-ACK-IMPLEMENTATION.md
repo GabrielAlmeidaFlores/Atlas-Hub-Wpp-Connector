@@ -97,7 +97,15 @@ O daemon:
 - encerra socket, salva credenciais e libera o lock em SIGTERM/SIGINT;
 - libera o lock e fecha o socket mesmo se a conexão inicial falhar.
 
-Enquanto o daemon roda, o Lambda pode continuar publicado: o lock impede processamento concorrente. Para produção, a recomendação é desabilitar o evento SQS do `outboundWorker` depois de validar o daemon em EC2/ECS.
+Enquanto o daemon roda, o Lambda pode continuar publicado. Um supervisor agendado a cada minuto lê o lock: se o dono é um daemon com lock válido, desabilita o event source SQS do `outboundWorker`; quando o lock expira ou pertence ao Lambda, reabilita.
+
+Se o Lambda for invocado durante a janela de transição, ele espera 60 s e devolve as mensagens como falha, sem descartá-las.
+
+O daemon é portátil. Pode rodar no PC, em EC2 ou em ECS/Fargate com o mesmo código, mudando apenas variáveis de ambiente e credenciais. O runbook está em `docs/runbooks/LOCAL-WORKER.md`.
+
+O owner do lock do daemon é único por processo. Isso impede que um daemon antigo, retomado depois do TTL, sobrescreva o lock adquirido pelo Lambda.
+
+Para produção, a recomendação é desabilitar o evento SQS do `outboundWorker` apenas se o daemon for a única forma de execução. No modelo híbrido PC + Lambda, o evento SQS permanece habilitado e o lock decide quem processa.
 
 ## 6. Timeout
 

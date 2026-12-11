@@ -3,6 +3,7 @@
 .env
 .env.local
 .env.*.local
+.env.worker
 .serverless/
 coverage/
 dist/

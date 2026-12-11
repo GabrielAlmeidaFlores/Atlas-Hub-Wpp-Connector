@@ -9,6 +9,8 @@ import { WebhookQueue } from '@/shared/webhooks/queue';
 import { WebhookService } from '@/shared/webhooks/service';
 import {
   ACK_DRAIN_MS,
+  MILLISECONDS_PER_SECOND,
+  WORKER_LOCK_RETRY_SECONDS,
   SEND_POLICY_PK,
   SEND_POLICY_SEND_COUNT_SK,
   SEND_POLICY_SEND_COUNT_TTL_SECONDS,
@@ -89,6 +91,8 @@ function allFailures(event: SQSEvent): SQSBatchItemFailure[] {
   return event.Records.map(failure);
 }
 
+
+
 async function scheduleCooldown(
   state: StateRepository,
   randomInt: (min: number, max: number) => number,
@@ -112,6 +116,7 @@ export function createWorkerHandler(
     const isLockUnavailable = !lock;
     if (isLockUnavailable) {
       log.warn(LOCK_UNAVAILABLE);
+      await sleep(WORKER_LOCK_RETRY_SECONDS * MILLISECONDS_PER_SECOND);
       return { batchItemFailures: allFailures(event) };
     }
 
