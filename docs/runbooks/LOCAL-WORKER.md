@@ -54,13 +54,38 @@ O daemon:
 - mantém `messages.update` aberto para ACKs;
 - libera o lock no SIGTERM/SIGINT.
 
-## Evitar suspensão no macOS
+## Instalação automática no macOS
+
+Para iniciar no login e reiniciar sozinho após falhas:
 
 ```bash
-caffeinate -dimsu npm run worker:daemon:env
+./scripts/worker-local-install.sh
 ```
 
-Para manter após fechar o terminal, use um agente `launchd` com `KeepAlive`.
+O instalador:
+
+- empacota o daemon em `~/Library/Application Support/atlas-hub-wpp-worker`;
+- copia `backend/.env.worker` para o diretório instalado;
+- registra o LaunchAgent `com.atlas-hub.wpp-worker`;
+- inicia o worker imediatamente.
+
+Para parar e devolver o processamento ao Lambda:
+
+```bash
+./scripts/worker-local-stop.sh
+```
+
+O supervisor reabilita o Lambda em até 1 minuto.
+
+Para atualizar o worker após mudanças no código, rode o instalador novamente.
+
+## Evitar suspensão no macOS
+
+O script usa `caffeinate -ims`, que evita suspensão por inatividade mantendo a tela livre para dormir. Para executar manualmente:
+
+```bash
+caffeinate -ims npm run worker:daemon:env
+```
 
 ## Fallback
 
