@@ -35,7 +35,14 @@ export AWS_PROFILE=default
 4. Inicie o daemon:
 
 ```bash
-npm run worker:daemon:env
+cd ..
+./scripts/worker-local.sh
+```
+
+O script usa `caffeinate` no macOS para evitar suspensão. Alternativa direta:
+
+```bash
+cd backend && npm run worker:daemon:env
 ```
 
 O daemon:
