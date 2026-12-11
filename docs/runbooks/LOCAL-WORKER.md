@@ -93,6 +93,22 @@ caffeinate -ims npm run worker:daemon:env
 - Queda sem aviso: o lock expira em até 16 minutos; o supervisor reabilita o Lambda em seguida.
 - Enquanto o daemon está ativo, o supervisor desabilita o event source SQS do Lambda. Se uma invocação ocorrer na transição, o Lambda espera 60 s e devolve as mensagens como falha, sem descartá-las.
 
+## Tampa fechada e hibernação
+
+Nenhum processo roda durante hibernação. Para o worker continuar ativo com a tampa fechada, o Mac precisa ser impedido de dormir:
+
+```bash
+sudo ./scripts/worker-local-power.sh
+```
+
+O script desabilita sleep, standby e hibernação, e ativa `disablesleep`. Reverter:
+
+```bash
+sudo pmset -a sleep 1 disksleep 10 hibernatemode 3 standby 1 powernap 1 disablesleep 0
+```
+
+Atenção: com a tampa fechada e na bateria, o consumo será alto e o equipamento aquecerá. O ideal é manter o Mac na energia.
+
 ## Limitações
 
 - ACK tardio só é recebido enquanto o daemon estiver online.
