@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { createLogger } from '@/shared/core/logger';
 import { ConnectionService } from '@/shared/connection/connection-service';
 import { DynamoEndpointRepository } from '@/shared/endpoints/dynamo-repository';
@@ -17,8 +18,31 @@ const SIGNAL_TERM = 'SIGTERM';
 const SIGNAL_INT = 'SIGINT';
 const SIGNAL_SHUTDOWN = 'Sinal de encerramento recebido; finalizando daemon';
 const MAIN_FAILED = 'Daemon do worker falhou';
+const MACOS_PLATFORM = 'darwin';
+const CAFFEINATE_COMMAND = 'caffeinate';
+const CAFFEINATE_ARG_IDLE = '-i';
+const CAFFEINATE_ARG_DISK = '-m';
+const CAFFEINATE_ARG_SYSTEM = '-s';
+const CAFFEINATE_ARG_WAIT = '-w';
+const SPAWN_STDIO_IGNORE = 'ignore';
 
 const log = createLogger(MAIN_NAME);
+
+const isMacOs = process.platform === MACOS_PLATFORM;
+if (isMacOs) {
+  const keepAwake = spawn(
+    CAFFEINATE_COMMAND,
+    [
+      CAFFEINATE_ARG_IDLE,
+      CAFFEINATE_ARG_DISK,
+      CAFFEINATE_ARG_SYSTEM,
+      CAFFEINATE_ARG_WAIT,
+      String(process.pid),
+    ],
+    { stdio: SPAWN_STDIO_IGNORE },
+  );
+  keepAwake.unref();
+}
 
 const stateRepository = new DynamoStateRepository();
 const endpointService = new EndpointService(new DynamoEndpointRepository(), stateRepository);

@@ -34,9 +34,6 @@ cd "$(dirname "$0")"
 set -a
 source ./env
 set +a
-if command -v caffeinate >/dev/null 2>&1; then
-  exec caffeinate -ims node ./daemon.cjs
-fi
 exec node ./daemon.cjs
 RUN
 chmod +x "$INSTALL_DIR/run.sh"

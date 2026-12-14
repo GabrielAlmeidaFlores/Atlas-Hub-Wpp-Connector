@@ -21,8 +21,4 @@ if ! command -v npm >/dev/null 2>&1; then
   exit 1
 fi
 
-if command -v caffeinate >/dev/null 2>&1; then
-  exec caffeinate -ims npm run worker:daemon:env
-fi
-
 exec npm run worker:daemon:env
