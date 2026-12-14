@@ -1,4 +1,7 @@
-import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
+import {
+  ConditionalCheckFailedException,
+  TransactionCanceledException,
+} from '@aws-sdk/client-dynamodb';
 import {
   BatchGetCommand,
   DeleteCommand,
@@ -81,8 +84,9 @@ const ACK_SENT_VALUE = ':sent';
 const ACK_SERVER_VALUE = ':serverAck';
 const ACK_DELIVERED_VALUE = ':delivered';
 const CONDITION_SERVER_ACK = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SENT_VALUE})`;
-const CONDITION_DELIVERED = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE}, ${ACK_SENT_VALUE})`;
-const CONDITION_READ = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE}, ${ACK_DELIVERED_VALUE}, ${ACK_SENT_VALUE})`;
+const ACK_DELIVERY_UNKNOWN_VALUE = ':deliveryUnknown';
+const CONDITION_DELIVERED = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE}, ${ACK_SENT_VALUE}, ${ACK_DELIVERY_UNKNOWN_VALUE})`;
+const CONDITION_READ = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE}, ${ACK_DELIVERED_VALUE}, ${ACK_SENT_VALUE}, ${ACK_DELIVERY_UNKNOWN_VALUE})`;
 const CONDITION_DELIVERY_FAILED = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE}, ${ACK_SENT_VALUE})`;
 const CONDITION_DELIVERY_UNKNOWN = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE})`;
 const UPDATE_PROCESSING = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, attempts = if_not_exists(attempts, ${ZERO_VALUE}) + ${ONE_VALUE}`;
@@ -90,8 +94,8 @@ const UPDATE_SENDING = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDA
 const UPDATE_SENT = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, providerMessageId = ${PROVIDER_VALUE} REMOVE ${TEXT_NAME}, errorCode, errorMessage`;
 const UPDATE_ACCEPTED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, providerMessageId = ${PROVIDER_VALUE}, acceptedAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_NAME}, errorCode, errorMessage`;
 const UPDATE_SERVER_ACK = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, serverAckAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE}`;
-const UPDATE_DELIVERED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, deliveredAt = if_not_exists(deliveredAt, ${UPDATED_VALUE}), lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
-const UPDATE_READ = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, deliveredAt = if_not_exists(deliveredAt, ${UPDATED_VALUE}), readAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
+const UPDATE_DELIVERED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, deliveredAt = if_not_exists(deliveredAt, ${UPDATED_VALUE}), lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}, errorCode, errorMessage`;
+const UPDATE_READ = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, deliveredAt = if_not_exists(deliveredAt, ${UPDATED_VALUE}), readAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}, errorCode, errorMessage`;
 const UPDATE_DELIVERY_FAILED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, errorCode = ${ERROR_CODE_VALUE}, errorMessage = ${ERROR_MESSAGE_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
 const UPDATE_DELIVERY_UNKNOWN = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, errorCode = ${ERROR_CODE_VALUE}, errorMessage = ${ERROR_MESSAGE_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
 const UPDATE_GROUP_SENT = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE} REMOVE errorCode, errorMessage`;
@@ -122,6 +126,8 @@ function buildJobItem(input: CreateQueuedJobInput): Record<string, unknown> {
   const hasRequestReceivedAt = requestReceivedAt !== undefined;
   const requestPayloadBytes = input.requestPayloadBytes;
   const hasRequestPayloadBytes = requestPayloadBytes !== undefined;
+  const metadata = input.metadata;
+  const hasMetadata = metadata !== undefined;
   return {
     messageId: input.messageId,
     status: MESSAGE_STATUS_QUEUED,
@@ -142,6 +148,7 @@ function buildJobItem(input: CreateQueuedJobInput): Record<string, unknown> {
     ...(hasRequestId ? { requestId } : {}),
     ...(hasRequestReceivedAt ? { requestReceivedAt } : {}),
     ...(hasRequestPayloadBytes ? { requestPayloadBytes } : {}),
+    ...(hasMetadata ? { metadata } : {}),
   };
 }
 
@@ -435,6 +442,7 @@ export class DynamoJobRepository implements JobRepository {
         [ACK_ACCEPTED_VALUE]: MESSAGE_STATUS_ACCEPTED,
         [ACK_SERVER_VALUE]: MESSAGE_STATUS_SERVER_ACK,
         [ACK_SENT_VALUE]: MESSAGE_STATUS_SENT,
+        [ACK_DELIVERY_UNKNOWN_VALUE]: MESSAGE_STATUS_DELIVERY_UNKNOWN,
       },
     );
   }
@@ -458,15 +466,12 @@ export class DynamoJobRepository implements JobRepository {
         [ACK_SERVER_VALUE]: MESSAGE_STATUS_SERVER_ACK,
         [ACK_DELIVERED_VALUE]: MESSAGE_STATUS_DELIVERED,
         [ACK_SENT_VALUE]: MESSAGE_STATUS_SENT,
+        [ACK_DELIVERY_UNKNOWN_VALUE]: MESSAGE_STATUS_DELIVERY_UNKNOWN,
       },
     );
   }
 
-  async markInvalidRecipient(
-    messageId: string,
-    error: JobError,
-    updatedAt: string,
-  ): Promise<void> {
+  async markInvalidRecipient(messageId: string, error: JobError, updatedAt: string): Promise<void> {
     await this.updateError(messageId, error, updatedAt, MESSAGE_STATUS_INVALID_RECIPIENT);
   }
 

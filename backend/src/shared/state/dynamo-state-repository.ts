@@ -29,9 +29,11 @@ import type {
   CounterKey,
   CounterReservation,
   CounterReservationResult,
+  StateIndexQuery,
   StateRecord,
 } from '@/shared/state/types';
 
+const PUT_IF_ABSENT_CONDITION = 'attribute_not_exists(pk)';
 const LOCK_ACQUIRE_CONDITION = 'attribute_not_exists(pk) OR expiresAt < :now';
 const LOCK_RELEASE_CONDITION = 'ownerId = :ownerId';
 const NOW_VALUE = ':now';
@@ -53,6 +55,10 @@ const RESERVE_COUNTER_CONDITION = `attribute_not_exists(${COUNTER_NAME}) OR ${CO
 const LIMIT_VALUE = ':limit';
 const RELEASE_COUNTER_EXISTS_CONDITION = `attribute_exists(${COUNTER_NAME})`;
 const STATE_LIST_DEFAULT_LIMIT = 50;
+
+function toStateRecordFromUnknown(item: unknown): StateRecord {
+  return toStateRecord(item as Record<string, unknown>);
+}
 
 function toStateRecord(item: Record<string, unknown>): StateRecord {
   const {
@@ -170,6 +176,24 @@ export class DynamoStateRepository implements StateRepository {
     return records;
   }
 
+  async listByIndex(query: StateIndexQuery): Promise<readonly StateRecord[]> {
+    const names = { [PK_NAME]: query.partitionAttribute, '#range': query.rangeAttribute };
+    const values = { [PK_VALUE]: query.partitionValue, ':rangeMax': query.rangeMax };
+    const keyCondition = `${PK_CONDITION} AND #range <= :rangeMax`;
+    const result = await this.documentClient.send(
+      new QueryCommand({
+        TableName: STATE_TABLE_NAME,
+        IndexName: query.indexName,
+        KeyConditionExpression: keyCondition,
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
+        Limit: query.maxItems,
+      }),
+    );
+    const items = result.Items ?? [];
+    return items.map(toStateRecordFromUnknown);
+  }
+
   async put(record: StateRecord): Promise<void> {
     const ttl = record.ttl;
     const hasTtl = ttl !== undefined;
@@ -184,6 +208,32 @@ export class DynamoStateRepository implements StateRepository {
         },
       }),
     );
+  }
+
+  async putIfAbsent(record: StateRecord): Promise<boolean> {
+    const ttl = record.ttl;
+    const hasTtl = ttl !== undefined;
+    try {
+      await this.documentClient.send(
+        new PutCommand({
+          TableName: STATE_TABLE_NAME,
+          Item: {
+            [STATE_ATTRIBUTE_PK]: record.pk,
+            [STATE_ATTRIBUTE_SK]: record.sk,
+            ...record.value,
+            ...(hasTtl ? { [STATE_ATTRIBUTE_TTL]: ttl } : {}),
+          },
+          ConditionExpression: PUT_IF_ABSENT_CONDITION,
+        }),
+      );
+      return true;
+    } catch (error) {
+      const isConditionalFailure = error instanceof ConditionalCheckFailedException;
+      if (isConditionalFailure) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   async delete(pk: string, sk: string): Promise<void> {

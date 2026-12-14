@@ -3,13 +3,16 @@ import type {
   CounterKey,
   CounterReservation,
   CounterReservationResult,
+  StateIndexQuery,
   StateRecord,
 } from '@/shared/state/types';
 
 export interface StateRepository {
   get(pk: string, sk: string): Promise<StateRecord | null>;
   listByPk(pk: string, maxItems?: number): Promise<readonly StateRecord[]>;
+  listByIndex(query: StateIndexQuery): Promise<readonly StateRecord[]>;
   put(record: StateRecord): Promise<void>;
+  putIfAbsent(record: StateRecord): Promise<boolean>;
   delete(pk: string, sk: string): Promise<void>;
   deleteByPk(pk: string): Promise<number>;
   acquireLock(input: AcquireLockInput): Promise<boolean>;

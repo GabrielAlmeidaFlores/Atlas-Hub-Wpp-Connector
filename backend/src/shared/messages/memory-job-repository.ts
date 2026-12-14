@@ -87,7 +87,8 @@ function canAcceptServerAck(status: MessageStatus): boolean {
 
 function canAcceptDelivered(status: MessageStatus): boolean {
   const isServerAck = status === MESSAGE_STATUS_SERVER_ACK;
-  const canApply = canAcceptServerAck(status) || isServerAck;
+  const isDeliveryUnknown = status === MESSAGE_STATUS_DELIVERY_UNKNOWN;
+  const canApply = canAcceptServerAck(status) || isServerAck || isDeliveryUnknown;
   return canApply;
 }
 
@@ -98,7 +99,9 @@ function canAcceptRead(status: MessageStatus): boolean {
 }
 
 function canAcceptDeliveryFailure(status: MessageStatus): boolean {
-  return canAcceptDelivered(status);
+  const isServerAck = status === MESSAGE_STATUS_SERVER_ACK;
+  const canApply = canAcceptServerAck(status) || isServerAck;
+  return canApply;
 }
 
 function canAcceptDeliveryUnknown(status: MessageStatus): boolean {
@@ -150,6 +153,8 @@ export class MemoryJobRepository implements JobRepository {
     const hasRequestReceivedAt = requestReceivedAt !== undefined;
     const requestPayloadBytes = input.requestPayloadBytes;
     const hasRequestPayloadBytes = requestPayloadBytes !== undefined;
+    const metadata = input.metadata;
+    const hasMetadata = metadata !== undefined;
     const job: MessageJob = {
       messageId: input.messageId,
       status: MESSAGE_STATUS_QUEUED,
@@ -170,6 +175,7 @@ export class MemoryJobRepository implements JobRepository {
       ...(hasRequestId ? { requestId } : {}),
       ...(hasRequestReceivedAt ? { requestReceivedAt } : {}),
       ...(hasRequestPayloadBytes ? { requestPayloadBytes } : {}),
+      ...(hasMetadata ? { metadata } : {}),
     };
     this.jobs.set(job.messageId, job);
     if (hasIdempotencyKey) {
@@ -279,7 +285,7 @@ export class MemoryJobRepository implements JobRepository {
       return Promise.resolve(false);
     }
     this.jobs.set(messageId, {
-      ...omitTextPreview(job),
+      ...omitErrorFields(omitTextPreview(job)),
       status: MESSAGE_STATUS_DELIVERED,
       updatedAt,
       deliveredAt: job.deliveredAt ?? updatedAt,
@@ -296,7 +302,7 @@ export class MemoryJobRepository implements JobRepository {
       return Promise.resolve(false);
     }
     this.jobs.set(messageId, {
-      ...omitTextPreview(job),
+      ...omitErrorFields(omitTextPreview(job)),
       status: MESSAGE_STATUS_READ,
       updatedAt,
       deliveredAt: job.deliveredAt ?? updatedAt,
@@ -374,6 +380,8 @@ export class MemoryJobRepository implements JobRepository {
     const hasIdempotencyKey = idempotencyKey !== undefined;
     const ttl = job.ttl;
     const hasTtl = ttl !== undefined;
+    const metadata = job.metadata;
+    const hasMetadata = metadata !== undefined;
     this.jobs.set(messageId, {
       messageId: job.messageId,
       status: MESSAGE_STATUS_SENT,
@@ -385,6 +393,7 @@ export class MemoryJobRepository implements JobRepository {
       providerMessageId,
       ...(hasIdempotencyKey ? { idempotencyKey } : {}),
       ...(hasTtl ? { ttl } : {}),
+      ...(hasMetadata ? { metadata } : {}),
     });
     return Promise.resolve();
   }
@@ -429,6 +438,8 @@ export class MemoryJobRepository implements JobRepository {
     const hasIdempotencyKey = idempotencyKey !== undefined;
     const ttl = job.ttl;
     const hasTtl = ttl !== undefined;
+    const metadata = job.metadata;
+    const hasMetadata = metadata !== undefined;
     this.jobs.set(messageId, {
       messageId: job.messageId,
       status: MESSAGE_STATUS_QUEUED,
@@ -440,6 +451,7 @@ export class MemoryJobRepository implements JobRepository {
       updatedAt,
       ...(hasIdempotencyKey ? { idempotencyKey } : {}),
       ...(hasTtl ? { ttl } : {}),
+      ...(hasMetadata ? { metadata } : {}),
     });
     return Promise.resolve();
   }

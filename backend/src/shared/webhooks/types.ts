@@ -22,12 +22,18 @@ export interface EndpointWebhookPayload {
     readonly status: string;
     readonly statusLabel?: string;
     readonly to?: string;
+    readonly from?: string;
+    readonly fromJid?: string;
+    readonly direction?: string;
+    readonly messageType?: string;
+    readonly receivedAt?: string;
     readonly leadName?: string;
     readonly text?: string;
     readonly textPreview: string;
     readonly variantId?: string;
     readonly strategy?: string;
     readonly attempts: number;
+    readonly metadata?: Readonly<Record<string, unknown>>;
     readonly sentAt?: string;
     readonly acceptedAt?: string;
     readonly deliveredAt?: string;
@@ -37,6 +43,15 @@ export interface EndpointWebhookPayload {
       readonly message?: string;
     };
   };
+}
+
+export interface InboundWebhookMessage {
+  readonly providerMessageId: string;
+  readonly contactPhone: string;
+  readonly contactJid: string;
+  readonly messageType?: string | undefined;
+  readonly text?: string | undefined;
+  readonly occurredAt: string;
 }
 
 export interface WebhookQueueMessage {

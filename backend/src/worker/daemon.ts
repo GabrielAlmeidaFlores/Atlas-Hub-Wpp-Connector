@@ -20,6 +20,7 @@ import type { JobRepository } from '@/shared/messages/job-repository';
 import type { OutboundQueue } from '@/shared/queue/outbound-queue';
 import type { StateRepository } from '@/shared/state/state-repository';
 import type { WebhookService } from '@/shared/webhooks/service';
+import { processInboundMessages } from '@/shared/webhooks/inbound-service';
 import {
   WHATSAPP_CONNECTION_CLOSE,
   type WhatsAppConnectionUpdate,
@@ -45,7 +46,8 @@ const DAEMON_CREDENTIALS_SAVE_FAILED = 'Falha ao salvar credenciais do daemon';
 const DAEMON_ACK_FAILED = 'Falha ao processar ACK';
 const DAEMON_PROCESS_FAILED = 'Falha ao processar job no daemon';
 const DAEMON_CONNECTED = 'Daemon do worker conectado ao WhatsApp';
-const DAEMON_CONNECTION_CLOSED = 'Conexão do daemon encerrada; o supervisor deve reiniciar o processo';
+const DAEMON_CONNECTION_CLOSED =
+  'Conexão do daemon encerrada; o supervisor deve reiniciar o processo';
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const LOCK_RENEW_INTERVAL_MS = (WORKER_LOCK_TTL_SECONDS * MILLISECONDS_PER_SECOND) / 2;
 const OUTCOME_RETRY: ProcessOutcome = 'RETRY';
@@ -139,6 +141,10 @@ export async function runWorkerDaemon(
 
     const handleUpsert = (messages: readonly WhatsAppIncomingMessage[]): void => {
       dependencies.unread.addMessages(messages);
+      const webhooks = dependencies.webhooks;
+      const isWebhooksMissing = webhooks === undefined;
+      if (isWebhooksMissing) return;
+      void processInboundMessages({ state: dependencies.state, webhooks, now }, messages);
     };
     const handleAckError = (error: unknown): void => {
       log.warn(DAEMON_ACK_FAILED, { error: errorMessage(error) });

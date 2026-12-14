@@ -91,6 +91,7 @@ export interface JobView {
   readonly deliveredAt?: string;
   readonly readAt?: string;
   readonly lastAckAt?: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
   readonly errorCode?: string;
   readonly errorMessage?: string;
 }
@@ -162,7 +163,8 @@ export type EndpointWebhookEvent =
   | 'message.delivered'
   | 'message.read'
   | 'message.sent'
-  | 'message.failed';
+  | 'message.failed'
+  | 'message.received';
 
 export interface EndpointWebhookView {
   readonly webhookId: string;
@@ -191,6 +193,7 @@ export interface EndpointMapping {
   readonly variants?: readonly EndpointVariant[];
   readonly selection?: EndpointSelection;
   readonly idempotencyKey?: string;
+  readonly metadataPath?: string;
 }
 
 export interface EndpointRecord {

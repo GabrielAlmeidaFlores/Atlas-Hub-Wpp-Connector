@@ -39,6 +39,9 @@ import {
   SQS_VISIBILITY_TIMEOUT_SECONDS,
   WEBHOOK_DLQ_QUEUE_PREFIX,
   WEBHOOK_MAX_RECEIVE_COUNT,
+  WEBHOOK_OUTBOX_INDEX_NAME,
+  WEBHOOK_OUTBOX_PARTITION_ATTRIBUTE,
+  WEBHOOK_OUTBOX_RANGE_ATTRIBUTE,
   WEBHOOK_QUEUE_PREFIX,
 } from '@/shared/core/constants';
 import {
@@ -167,10 +170,22 @@ const stateTable: TableDefinition = {
   AttributeDefinitions: [
     { AttributeName: ATTR_PK, AttributeType: ATTR_TYPE_STRING },
     { AttributeName: ATTR_SK, AttributeType: ATTR_TYPE_STRING },
+    { AttributeName: WEBHOOK_OUTBOX_PARTITION_ATTRIBUTE, AttributeType: ATTR_TYPE_STRING },
+    { AttributeName: WEBHOOK_OUTBOX_RANGE_ATTRIBUTE, AttributeType: ATTR_TYPE_STRING },
   ],
   KeySchema: [
     { AttributeName: ATTR_PK, KeyType: KEY_TYPE_HASH },
     { AttributeName: ATTR_SK, KeyType: KEY_TYPE_RANGE },
+  ],
+  GlobalSecondaryIndexes: [
+    {
+      IndexName: WEBHOOK_OUTBOX_INDEX_NAME,
+      KeySchema: [
+        { AttributeName: WEBHOOK_OUTBOX_PARTITION_ATTRIBUTE, KeyType: KEY_TYPE_HASH },
+        { AttributeName: WEBHOOK_OUTBOX_RANGE_ATTRIBUTE, KeyType: KEY_TYPE_RANGE },
+      ],
+      Projection: { ProjectionType: PROJECTION_ALL },
+    },
   ],
 };
 

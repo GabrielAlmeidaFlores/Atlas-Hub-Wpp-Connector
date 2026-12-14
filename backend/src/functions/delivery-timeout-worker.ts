@@ -2,28 +2,25 @@ import {
   DELIVERY_ACK_MAX_PAGES,
   DELIVERY_ACK_TIMEOUT_BATCH_LIMIT,
   DELIVERY_ACK_TIMEOUT_SECONDS,
-  ENDPOINT_WEBHOOK_EVENT_FAILED,
   MESSAGE_ERROR_DELIVERY_UNKNOWN,
   MESSAGE_ERROR_DELIVERY_UNKNOWN_MESSAGE,
   MESSAGE_STATUS_ACCEPTED,
-  MESSAGE_STATUS_DELIVERY_UNKNOWN,
   MESSAGE_STATUS_SERVER_ACK,
   WHATSAPP_GROUP_JID_SUFFIX,
 } from '@/shared/core/constants';
 import { createLogger } from '@/shared/core/logger';
-import { DynamoEndpointRepository } from '@/shared/endpoints/dynamo-repository';
-import { EndpointService } from '@/shared/endpoints/service';
 import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
 import type { JobRepository } from '@/shared/messages/job-repository';
-import type { MessageJob, MessageStatus } from '@/shared/messages/types';
-import { DynamoStateRepository } from '@/shared/state/dynamo-state-repository';
-import { WebhookQueue } from '@/shared/webhooks/queue';
-import { WebhookService } from '@/shared/webhooks/service';
+import type { MessageStatus } from '@/shared/messages/types';
+import type { WebhookService } from '@/shared/webhooks/service';
 
 const TIMEOUT_NAME = 'deliveryTimeout';
-const TIMEOUT_WEBHOOK_FAILED = 'Falha ao disparar webhook de timeout';
+const DELIVERY_UNKNOWN_MARKED = 'Entrega não confirmada marcada como DELIVERY_UNKNOWN';
 const MILLISECONDS_PER_SECOND = 1_000;
-const PENDING_STATUSES: readonly MessageStatus[] = [MESSAGE_STATUS_ACCEPTED, MESSAGE_STATUS_SERVER_ACK];
+const PENDING_STATUSES: readonly MessageStatus[] = [
+  MESSAGE_STATUS_ACCEPTED,
+  MESSAGE_STATUS_SERVER_ACK,
+];
 
 const log = createLogger(TIMEOUT_NAME);
 
@@ -80,22 +77,7 @@ async function expireStatus(
         continue;
       }
       expired += 1;
-      const updatedJob: MessageJob = {
-        ...job,
-        status: MESSAGE_STATUS_DELIVERY_UNKNOWN,
-        errorCode: error.code,
-        errorMessage: error.message,
-        updatedAt: expiredAt,
-      };
-      try {
-        await dependencies.webhooks?.dispatch(updatedJob, ENDPOINT_WEBHOOK_EVENT_FAILED);
-      } catch (dispatchError) {
-        const isError = dispatchError instanceof Error;
-        log.warn(TIMEOUT_WEBHOOK_FAILED, {
-          messageId: job.messageId,
-          error: isError ? dispatchError.message : String(dispatchError),
-        });
-      }
+      log.info(DELIVERY_UNKNOWN_MARKED, { messageId: job.messageId });
     }
     const nextCursor = result.nextCursor;
     const hasNext = nextCursor !== undefined && nextCursor.length > 0;
@@ -128,11 +110,6 @@ export function createDeliveryTimeoutHandler(
   return async (): Promise<DeliveryTimeoutResult> => runDeliveryTimeout(dependencies);
 }
 
-const stateRepository = new DynamoStateRepository();
-const endpointService = new EndpointService(new DynamoEndpointRepository(), stateRepository);
-const webhookService = new WebhookService(endpointService, WebhookQueue.create());
-
 export const handler = createDeliveryTimeoutHandler({
   jobs: new DynamoJobRepository(),
-  webhooks: webhookService,
 });

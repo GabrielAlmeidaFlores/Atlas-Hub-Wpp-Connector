@@ -49,6 +49,7 @@ export interface EndpointMapping {
   readonly variants?: readonly EndpointVariant[] | undefined;
   readonly selection?: EndpointSelection | undefined;
   readonly idempotencyKey?: string | undefined;
+  readonly metadataPath?: string | undefined;
 }
 
 export interface EndpointWebhook {
@@ -199,6 +200,7 @@ export interface EndpointMappingResult {
   readonly variantId?: string;
   readonly strategy?: EndpointSelectionStrategy;
   readonly reservation?: EndpointVariantReservation;
+  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
   readonly errors: readonly string[];
 }
 

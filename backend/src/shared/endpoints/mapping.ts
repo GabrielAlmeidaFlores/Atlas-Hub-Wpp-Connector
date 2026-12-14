@@ -1,4 +1,5 @@
 import {
+  ENDPOINT_INVALID_METADATA,
   ENDPOINT_INVALID_PHONE,
   ENDPOINT_TEMPLATE_MISSING,
   ENDPOINT_TEXT_MAX_LENGTH,
@@ -19,6 +20,7 @@ import type {
   EndpointSource,
   EndpointVariantReservation,
 } from '@/shared/endpoints/types';
+import { metadataSchema } from '@/shared/messages/schemas';
 import type { StateRepository } from '@/shared/state/state-repository';
 
 const TEXT_TOO_LONG = 'TEXT_TOO_LONG';
@@ -131,10 +133,24 @@ export async function mapEndpointPayload(
   const idempotencyValue =
     idempotencyPath === undefined ? undefined : scalarText(readPath(source, idempotencyPath));
   const hasIdempotency = idempotencyValue !== undefined;
+  const metadataPath = endpoint.mapping.metadataPath;
+  const metadataValue = metadataPath === undefined ? undefined : readPath(source, metadataPath);
+  const hasMetadataValue = metadataValue !== undefined && metadataValue !== null;
+  let metadata: Readonly<Record<string, unknown>> | undefined;
+  if (hasMetadataValue) {
+    const parsedMetadata = metadataSchema.safeParse(metadataValue);
+    const isMetadataInvalid = !parsedMetadata.success;
+    if (isMetadataInvalid) {
+      await releaseReservation(dependencies, selected.reservation);
+      return { matched: true, errors: [ENDPOINT_INVALID_METADATA] };
+    }
+    metadata = parsedMetadata.data;
+  }
   const variantId = selected.variant?.variantId;
   const hasVariantId = variantId !== undefined;
   const reservation = selected.reservation;
   const hasReservation = reservation !== undefined;
+  const hasMetadata = metadata !== undefined;
   return {
     matched: true,
     to: phone,
@@ -144,6 +160,7 @@ export async function mapEndpointPayload(
     ...(hasVariantId ? { variantId } : {}),
     ...(hasReservation ? { reservation } : {}),
     ...(hasIdempotency ? { idempotencyKey: idempotencyValue } : {}),
+    ...(hasMetadata ? { metadata } : {}),
     errors: [],
   };
 }

@@ -101,6 +101,11 @@ provider:
     DLQ_URL: !Ref OutboundDlq
     WEBHOOK_QUEUE_URL: !Ref WebhookQueue
     WEBHOOK_DLQ_URL: !Ref WebhookDlq
+    WEBHOOK_OUTBOX_MAX_ATTEMPTS: ${env:WEBHOOK_OUTBOX_MAX_ATTEMPTS, '20'}
+    WEBHOOK_OUTBOX_RETRY_BASE_SECONDS: ${env:WEBHOOK_OUTBOX_RETRY_BASE_SECONDS, '30'}
+    WEBHOOK_OUTBOX_RETRY_MAX_SECONDS: ${env:WEBHOOK_OUTBOX_RETRY_MAX_SECONDS, '3600'}
+    WEBHOOK_OUTBOX_BATCH_LIMIT: ${env:WEBHOOK_OUTBOX_BATCH_LIMIT, '100'}
+    WEBHOOK_OUTBOX_MAX_PAGES: ${env:WEBHOOK_OUTBOX_MAX_PAGES, '10'}
     OUTBOUND_WORKER_FUNCTION_NAME: ${self:service}-${self:provider.stage}-outboundWorker
     ALARM_NAME_PREFIX: ${self:service}-
     COGNITO_USER_POOL_ID: !Ref CognitoUserPool
@@ -532,6 +537,16 @@ functions:
     events:
       - schedule: rate(5 minutes)
 
+  webhookOutboxReconciler:
+    handler: src/functions/webhook-outbox-reconciler.handler
+    name: ${self:service}-${self:provider.stage}-webhookOutboxReconciler
+    role: !GetAtt WebhookOutboxReconcilerRole.Arn
+    timeout: 120
+    memorySize: 256
+    description: Publish pending durable webhook outbox items
+    events:
+      - schedule: rate(5 minutes)
+
   workerSupervisor:
     handler: src/functions/worker-supervisor.handler
     name: ${self:service}-${self:provider.stage}-workerSupervisor
@@ -602,11 +617,24 @@ resources:
             AttributeType: S
           - AttributeName: sk
             AttributeType: S
+          - AttributeName: outboxStatus
+            AttributeType: S
+          - AttributeName: outboxNextAttemptAt
+            AttributeType: S
         KeySchema:
           - AttributeName: pk
             KeyType: HASH
           - AttributeName: sk
             KeyType: RANGE
+        GlobalSecondaryIndexes:
+          - IndexName: outboxStatus-nextAttemptAt-index
+            KeySchema:
+              - AttributeName: outboxStatus
+                KeyType: HASH
+              - AttributeName: outboxNextAttemptAt
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
         TimeToLiveSpecification:
           Enabled: true
           AttributeName: ttl
@@ -867,6 +895,25 @@ resources:
         Dimensions:
           - Name: FunctionName
             Value: !Ref OutboundWorkerLambdaFunction
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 1
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+        AlarmActions:
+          - !Ref OpsAlarmTopic
+
+    WebhookOutboxReconcilerErrorsAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-webhook-outbox-errors-${self:provider.stage}
+        AlarmDescription: Webhook outbox reconciler errors
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref WebhookOutboxReconcilerLambdaFunction
         Statistic: Sum
         Period: 300
         EvaluationPeriods: 1
@@ -1416,6 +1463,36 @@ resources:
                     - sqs:DeleteMessage
                     - sqs:ChangeMessageVisibility
                     - sqs:GetQueueAttributes
+                  Resource: !GetAtt WebhookQueue.Arn
+
+    WebhookOutboxReconcilerRole:
+      Type: AWS::IAM::Role
+      Properties:
+        RoleName: atlas-wpp-webhookOutboxReconciler-${self:provider.stage}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal: { Service: lambda.amazonaws.com }
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        Policies:
+          - PolicyName: WebhookOutboxReconciler
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                    - dynamodb:UpdateItem
+                  Resource: !GetAtt StateTable.Arn
+                - Effect: Allow
+                  Action:
+                    - sqs:SendMessage
                   Resource: !GetAtt WebhookQueue.Arn
 
     WebhookIngestLambdaRole:

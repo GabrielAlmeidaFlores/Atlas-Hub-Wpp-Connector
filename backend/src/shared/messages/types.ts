@@ -18,6 +18,7 @@ export interface MessageJob {
   readonly requestId?: string | undefined;
   readonly requestReceivedAt?: string | undefined;
   readonly requestPayloadBytes?: number | undefined;
+  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
   readonly attempts: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -49,6 +50,7 @@ export interface CreateQueuedJobInput {
   readonly requestId?: string;
   readonly requestReceivedAt?: string;
   readonly requestPayloadBytes?: number;
+  readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
 export interface JobError {
@@ -79,6 +81,7 @@ export interface SendMessagePayload {
   readonly to: string;
   readonly text: string;
   readonly idempotencyKey?: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
 export interface QueuePayload {

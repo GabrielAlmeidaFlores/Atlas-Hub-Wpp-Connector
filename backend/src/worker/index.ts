@@ -21,6 +21,7 @@ import type { JobRepository } from '@/shared/messages/job-repository';
 import { OutboundQueue } from '@/shared/queue/outbound-queue';
 import { DynamoStateRepository } from '@/shared/state/dynamo-state-repository';
 import type { StateRepository } from '@/shared/state/state-repository';
+import { processInboundMessages } from '@/shared/webhooks/inbound-service';
 import { whatsAppProvider } from '@/providers/whatsapp';
 import type {
   WhatsAppIncomingMessage,
@@ -91,8 +92,6 @@ function allFailures(event: SQSEvent): SQSBatchItemFailure[] {
   return event.Records.map(failure);
 }
 
-
-
 async function scheduleCooldown(
   state: StateRepository,
   randomInt: (min: number, max: number) => number,
@@ -133,8 +132,17 @@ export function createWorkerHandler(
       const authState = await dependencies.provider.loadAuthState(dependencies.state);
       socket = dependencies.provider.connect(authState);
 
+      const pendingInbound: Promise<number>[] = [];
       const onUpsert = (messages: readonly WhatsAppIncomingMessage[]): void => {
         dependencies.unread.addMessages(messages);
+        const webhooks = dependencies.webhooks;
+        const isWebhooksMissing = webhooks === undefined;
+        if (isWebhooksMissing) return;
+        const inboundTask = processInboundMessages(
+          { state: dependencies.state, webhooks, now },
+          messages,
+        );
+        pendingInbound.push(inboundTask);
       };
       socket.onMessagesUpsert(onUpsert);
       const pendingAcks: WhatsAppMessageUpdate[] = [];
@@ -231,6 +239,7 @@ export function createWorkerHandler(
           log.warn(ACK_PROCESS_FAILED, { error: errorMessage(result.reason) });
         }
       }
+      await Promise.allSettled(pendingInbound);
 
       return { batchItemFailures: failures };
     } catch (error) {
@@ -254,7 +263,12 @@ export function createWorkerHandler(
 
 const stateRepository = new DynamoStateRepository();
 const endpointService = new EndpointService(new DynamoEndpointRepository(), stateRepository);
-const webhookService = new WebhookService(endpointService, WebhookQueue.create());
+const webhookService = new WebhookService(
+  endpointService,
+  WebhookQueue.create(),
+  Date.now,
+  stateRepository,
+);
 
 export const handler = createWorkerHandler({
   state: stateRepository,

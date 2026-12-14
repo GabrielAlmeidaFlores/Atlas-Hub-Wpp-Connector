@@ -27,6 +27,7 @@ export interface EnqueueMessageInput {
   readonly requestId?: string | undefined;
   readonly requestReceivedAt?: string | undefined;
   readonly requestPayloadBytes?: number | undefined;
+  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
   readonly now?: number;
 }
 
@@ -65,6 +66,8 @@ export async function enqueueMessage(input: EnqueueMessageInput): Promise<Enqueu
   const hasRequestReceivedAt = requestReceivedAt !== undefined;
   const requestPayloadBytes = input.requestPayloadBytes;
   const hasRequestPayloadBytes = requestPayloadBytes !== undefined;
+  const metadata = input.metadata;
+  const hasMetadata = metadata !== undefined;
   const jobInput: CreateQueuedJobInput = {
     messageId,
     apiKeyId: input.apiKeyId,
@@ -81,6 +84,7 @@ export async function enqueueMessage(input: EnqueueMessageInput): Promise<Enqueu
     ...(hasRequestId ? { requestId } : {}),
     ...(hasRequestReceivedAt ? { requestReceivedAt } : {}),
     ...(hasRequestPayloadBytes ? { requestPayloadBytes } : {}),
+    ...(hasMetadata ? { metadata } : {}),
   };
   const job = await input.jobs.createQueued(jobInput);
   const isDuplicate = job.messageId !== messageId;

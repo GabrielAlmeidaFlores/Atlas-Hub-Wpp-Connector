@@ -83,6 +83,7 @@ export function createMessagesCreateHandler(
           to: body.to,
           text: body.text,
           ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+          ...(body.metadata === undefined ? {} : { metadata: body.metadata }),
         });
       } catch (error) {
         await dependencies.policy.release(policyDecision.reservation);

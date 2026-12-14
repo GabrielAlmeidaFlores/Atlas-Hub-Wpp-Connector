@@ -66,6 +66,7 @@ const WEBHOOK_EVENT_OPTIONS: ReadonlyArray<{ value: EndpointWebhookEvent; label:
   { value: 'message.read', label: 'message.read' },
   { value: 'message.sent', label: 'message.sent (legado)' },
   { value: 'message.failed', label: 'message.failed' },
+  { value: 'message.received', label: 'message.received' },
 ];
 
 const WEBHOOK_SECRET_MIN_LENGTH = 16;
@@ -147,6 +148,7 @@ const EMPTY_FORM = {
   leadNamePath: '',
   text: '',
   idempotencyKey: '',
+  metadataPath: '',
   conditions: '[]',
   messageMode: 'text' as 'text' | 'variants',
   strategy: 'fixed' as EndpointSelectionStrategy,
@@ -469,10 +471,13 @@ export function EndpointsPage(): ReactNode {
       const hasIdempotencyKey = idempotencyKey.length > 0;
       const leadNamePath = form.leadNamePath.trim();
       const hasLeadNamePath = leadNamePath.length > 0;
+      const metadataPath = form.metadataPath.trim();
+      const hasMetadataPath = metadataPath.length > 0;
       const mappingBase = {
         to: form.to.trim(),
         ...(hasLeadNamePath ? { leadName: leadNamePath } : {}),
         ...(hasIdempotencyKey ? { idempotencyKey } : {}),
+        ...(hasMetadataPath ? { metadataPath } : {}),
       };
       const timezone = form.timezone.trim().length > 0 ? form.timezone.trim() : DEFAULT_TIMEZONE;
       const mapping = isVariantsMode
@@ -537,6 +542,7 @@ export function EndpointsPage(): ReactNode {
       leadNamePath: endpoint.mapping.leadName ?? '',
       text: endpoint.mapping.text ?? '',
       idempotencyKey: endpoint.mapping.idempotencyKey ?? '',
+      metadataPath: endpoint.mapping.metadataPath ?? '',
       conditions: JSON.stringify(endpoint.conditions, null, 2),
       messageMode: hasVariants ? 'variants' : 'text',
       strategy: selection?.strategy ?? 'fixed',
@@ -1034,6 +1040,14 @@ export function EndpointsPage(): ReactNode {
               value={form.idempotencyKey}
               onChange={(event) => setForm({ ...form, idempotencyKey: event.target.value })}
               placeholder="body.deliveryId"
+            />
+          </Field>
+          <Field label="Caminho da metadata (opcional)" htmlFor="endpoint-metadata">
+            <Input
+              id="endpoint-metadata"
+              value={form.metadataPath}
+              onChange={(event) => setForm({ ...form, metadataPath: event.target.value })}
+              placeholder="body.metadata"
             />
           </Field>
           <FormSection

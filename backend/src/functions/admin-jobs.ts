@@ -141,6 +141,8 @@ function toJobView(job: MessageJob): Record<string, unknown> {
   const hasErrorCode = errorCode !== undefined;
   const errorMessage = job.errorMessage;
   const hasErrorMessage = errorMessage !== undefined;
+  const metadata = job.metadata;
+  const hasMetadata = metadata !== undefined;
   return {
     messageId: job.messageId,
     status: job.status,
@@ -159,6 +161,7 @@ function toJobView(job: MessageJob): Record<string, unknown> {
     ...(hasLastAckAt ? { lastAckAt } : {}),
     ...(hasErrorCode ? { errorCode } : {}),
     ...(hasErrorMessage ? { errorMessage } : {}),
+    ...(hasMetadata ? { metadata } : {}),
   };
 }
 

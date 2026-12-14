@@ -5,6 +5,7 @@ import type {
   CounterKey,
   CounterReservation,
   CounterReservationResult,
+  StateIndexQuery,
   StateRecord,
 } from '@/shared/state/types';
 
@@ -38,9 +39,43 @@ export class MemoryStateRepository implements StateRepository {
     return Promise.resolve(records);
   }
 
+  listByIndex(query: StateIndexQuery): Promise<readonly StateRecord[]> {
+    const matches: StateRecord[] = [];
+    for (const record of this.records.values()) {
+      const partition = record.value[query.partitionAttribute];
+      const range = record.value[query.rangeAttribute];
+      const isPartitionMatch = partition === query.partitionValue;
+      const isRangeString = typeof range === 'string';
+      const isRangeDue = isRangeString && range <= query.rangeMax;
+      const matchesQuery = isPartitionMatch && isRangeDue;
+      if (matchesQuery) {
+        matches.push(record);
+      }
+    }
+    const compareByRange = (first: StateRecord, second: StateRecord): number => {
+      const firstValue = first.value[query.rangeAttribute];
+      const secondValue = second.value[query.rangeAttribute];
+      const firstRange = typeof firstValue === 'string' ? firstValue : '';
+      const secondRange = typeof secondValue === 'string' ? secondValue : '';
+      return firstRange.localeCompare(secondRange);
+    };
+    const sorted = matches.sort(compareByRange);
+    return Promise.resolve(sorted.slice(0, query.maxItems));
+  }
+
   put(record: StateRecord): Promise<void> {
     this.records.set(mapKey(record.pk, record.sk), record);
     return Promise.resolve();
+  }
+
+  putIfAbsent(record: StateRecord): Promise<boolean> {
+    const key = mapKey(record.pk, record.sk);
+    const exists = this.records.has(key);
+    if (exists) {
+      return Promise.resolve(false);
+    }
+    this.records.set(key, record);
+    return Promise.resolve(true);
   }
 
   delete(pk: string, sk: string): Promise<void> {
