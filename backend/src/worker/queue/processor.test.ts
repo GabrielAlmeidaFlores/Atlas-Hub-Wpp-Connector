@@ -158,4 +158,47 @@ describe('processJob', () => {
 
     expect(outcome).toBe('SKIPPED');
   });
+
+  it('marks group recipients as SENT without delivery ACK tracking', async () => {
+    const jobs = new MemoryJobRepository();
+    const state = new MemoryStateRepository();
+    const connections = new ConnectionService(state);
+    await connections.setStatus(CONNECTION_STATUS_PAIRED);
+    const job = await jobs.createQueued({
+      messageId: '01JGROUP',
+      apiKeyId: 'key-1',
+      to: '120363410159607639@g.us',
+      text: 'Novo lead',
+      createdAt: '2026-12-02T18:00:00.000Z',
+      ttl: 2_592_000,
+    });
+    const checkRecipient = vi.fn().mockResolvedValue({ status: 'EXISTS' });
+    const port: HumanBehaviorPort = {
+      sendPresence: vi.fn().mockResolvedValue(undefined),
+      readMessages: vi.fn().mockResolvedValue(undefined),
+      checkRecipient,
+      sendText: vi.fn().mockResolvedValue({ messageId: 'provider-group' }),
+    };
+
+    const outcome = await processJob(
+      {
+        jobs,
+        connections,
+        unread: new UnreadTracker(),
+        config: CONFIG,
+        now: () => 1_000,
+        randomInt: (min: number): number => min,
+        sleep: () => Promise.resolve(),
+      },
+      job,
+      port,
+    );
+
+    expect(outcome).toBe('SENT');
+    expect(checkRecipient).not.toHaveBeenCalled();
+    await expect(jobs.findById(job.messageId)).resolves.toMatchObject({
+      status: 'SENT',
+      providerMessageId: 'provider-group',
+    });
+  });
 });

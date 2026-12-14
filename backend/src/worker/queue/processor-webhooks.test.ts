@@ -78,6 +78,49 @@ describe('queue processor webhooks', () => {
     );
   });
 
+  it('dispatches message.accepted without errors from a previous attempt', async () => {
+    const { jobs, connections } = await setup();
+    const job = await jobs.createQueued({
+      messageId: 'message-retried',
+      apiKeyId: 'key-1',
+      to: '+5511999999999',
+      text: 'Olá',
+      createdAt: '2026-12-07T12:00:00.000Z',
+      ttl: 2_592_000,
+    });
+    await jobs.markRetrying(
+      job.messageId,
+      { code: 'SEND_ERROR', message: 'Connection Closed' },
+      '2026-12-07T12:00:01.000Z',
+    );
+    const retryingJob = await jobs.findById(job.messageId);
+    const dispatch = vi.fn().mockResolvedValue(undefined);
+    const webhooks = { dispatch } as unknown as WebhookService;
+    const port = createPort(vi.fn().mockResolvedValue({ messageId: 'provider-2' }));
+
+    const outcome = await processJob(
+      {
+        jobs,
+        connections,
+        unread: new UnreadTracker(),
+        config: CONFIG,
+        webhooks,
+        now: () => Date.parse('2026-12-07T12:00:02.000Z'),
+        randomInt: (min: number): number => min,
+        sleep: () => Promise.resolve(),
+      },
+      retryingJob ?? job,
+      port,
+    );
+
+    expect(outcome).toBe('SENT');
+    const dispatchedJob = dispatch.mock.calls[0]?.[0] as
+      | { readonly errorCode?: string; readonly errorMessage?: string }
+      | undefined;
+    expect(dispatchedJob?.errorCode).toBeUndefined();
+    expect(dispatchedJob?.errorMessage).toBeUndefined();
+  });
+
   it('keeps the message sent when webhook dispatch throws', async () => {
     const { jobs, connections } = await setup();
     const job = await jobs.createQueued({

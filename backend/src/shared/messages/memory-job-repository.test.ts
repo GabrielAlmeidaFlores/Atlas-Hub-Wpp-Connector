@@ -133,4 +133,27 @@ describe('MemoryJobRepository', () => {
     expect(job?.status).toBe('READ');
     expect(job?.textPreview).toBeUndefined();
   });
+
+  it('clears previous errors on ACCEPTED and allows delivery timeout', async () => {
+    const repository = new MemoryJobRepository();
+    await repository.createQueued(buildInput());
+    await repository.markRetrying(MESSAGE_ID, { code: 'SEND_ERROR', message: 'Connection Closed' }, UPDATED_AT);
+    await repository.markAccepted(MESSAGE_ID, 'provider-1', UPDATED_AT);
+
+    const accepted = await repository.findById(MESSAGE_ID);
+    expect(accepted?.status).toBe('ACCEPTED');
+    expect(accepted?.errorCode).toBeUndefined();
+    expect(accepted?.errorMessage).toBeUndefined();
+
+    await expect(
+      repository.markDeliveryUnknown(
+        MESSAGE_ID,
+        { code: 'DELIVERY_UNKNOWN', message: 'não confirmada' },
+        UPDATED_AT,
+      ),
+    ).resolves.toBe(true);
+    await expect(repository.findById(MESSAGE_ID)).resolves.toMatchObject({
+      status: 'DELIVERY_UNKNOWN',
+    });
+  });
 });

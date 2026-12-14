@@ -136,4 +136,37 @@ describe('DynamoJobRepository integration', () => {
     });
     expect(pending.items.some((item) => item.messageId === messageId)).toBe(false);
   });
+
+  it('clears stale errors on ACCEPTED and still expires without delivery ACK', async () => {
+    const messageId = ulid();
+    const providerMessageId = `provider-retry-${messageId}`;
+    createdMessageIds.push(messageId);
+
+    const createdAt = new Date().toISOString();
+    await repository.createQueued({
+      messageId,
+      apiKeyId: API_KEY_ID,
+      to: '120363410159607639@g.us',
+      text: 'Mensagem de grupo',
+      createdAt,
+      ttl: Math.floor(Date.now() / 1_000) + MESSAGE_TTL_SECONDS,
+    });
+    await repository.markRetrying(
+      messageId,
+      { code: 'SEND_ERROR', message: 'Connection Closed' },
+      createdAt,
+    );
+    const acceptedAt = new Date().toISOString();
+    await repository.markAccepted(messageId, providerMessageId, acceptedAt);
+
+    const accepted = await repository.findById(messageId);
+    expect(accepted?.status).toBe('ACCEPTED');
+    expect(accepted?.errorCode).toBeUndefined();
+    expect(accepted?.errorMessage).toBeUndefined();
+
+    await expect(repository.markGroupSent(messageId, acceptedAt)).resolves.toBe(true);
+    await expect(repository.findById(messageId)).resolves.toMatchObject({
+      status: 'SENT',
+    });
+  });
 });

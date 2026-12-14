@@ -4,6 +4,8 @@ import { sleep } from '@/shared/core/sleep';
 import {
   ENDPOINT_WEBHOOK_EVENT_ACCEPTED,
   ENDPOINT_WEBHOOK_EVENT_FAILED,
+  ENDPOINT_WEBHOOK_EVENT_SENT,
+  WHATSAPP_GROUP_JID_SUFFIX,
   MESSAGE_ERROR_INVALID_RECIPIENT,
   MESSAGE_ERROR_INVALID_RECIPIENT_MESSAGE,
   MESSAGE_STATUS_ACCEPTED,
@@ -44,6 +46,13 @@ const OUTCOME_RETRY = 'RETRY';
 const OUTCOME_SKIPPED = 'SKIPPED';
 
 const log = createLogger(WORKER_NAME);
+
+function withoutErrorFields(job: MessageJob): MessageJob {
+  const record: Record<string, unknown> = { ...job };
+  delete record['errorCode'];
+  delete record['errorMessage'];
+  return record as unknown as MessageJob;
+}
 
 const DEFAULT_NOW = (): number => Date.now();
 const DEFAULT_RANDOM_INT = (min: number, max: number): number => cryptoRandomInt(min, max + 1);
@@ -154,13 +163,29 @@ export async function processJob(
       throw new Error(PROVIDER_MESSAGE_MISSING);
     }
     const acceptedAtMs = now();
-    registerPendingSend(providerMessageId, job.messageId, acceptedAtMs);
     const acceptedAt = new Date(acceptedAtMs).toISOString();
+    const isGroupRecipient = jid.endsWith(WHATSAPP_GROUP_JID_SUFFIX);
+    if (isGroupRecipient) {
+      await dependencies.jobs.markSent(job.messageId, providerMessageId, acceptedAt);
+      await dispatchWebhookSafely(
+        dependencies,
+        {
+          ...withoutErrorFields(job),
+          status: MESSAGE_STATUS_SENT,
+          attempts: attemptNumber,
+          providerMessageId,
+          updatedAt: acceptedAt,
+        },
+        ENDPOINT_WEBHOOK_EVENT_SENT,
+      );
+      return OUTCOME_SENT;
+    }
+    registerPendingSend(providerMessageId, job.messageId, acceptedAtMs);
     await dependencies.jobs.markAccepted(job.messageId, providerMessageId, acceptedAt);
     await dispatchWebhookSafely(
       dependencies,
       {
-        ...job,
+        ...withoutErrorFields(job),
         status: MESSAGE_STATUS_ACCEPTED,
         attempts: attemptNumber,
         providerMessageId,

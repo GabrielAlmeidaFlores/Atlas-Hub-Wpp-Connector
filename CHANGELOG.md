@@ -280,6 +280,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - ACK com retry de localização, JID canônico no envio, tratamento separado de verificação inconclusiva e liberação de lock/socket em falha de inicialização do daemon.
 - Transições de ACK condicionais no DynamoDB, sem regressão de `READ` para `DELIVERED` ou sobrescrita de entrega por erro/timeout.
 - `textPreview` removido ao final da entrega, mantendo o preview apenas até o último ACK.
+- `markAccepted` e `markSent` limpam `errorCode`/`errorMessage` de tentativas anteriores, evitando mensagens presas em `ACCEPTED` com erro antigo.
+- Transições de ACK e timeout passam a validar o status atual do job no DynamoDB, evitando bloqueio por erro residual.
+- Mensagens de grupo (`@g.us`) voltam a usar `SENT` e não entram no timeout de entrega, eliminando `DELIVERY_UNKNOWN` indevido em notificações de grupo.
+- Webhooks de sucesso não carregam mais `errorCode`/`errorMessage` de tentativas anteriores.
+- Worker de timeout reclassifica jobs de grupo já presos em `ACCEPTED` para `SENT`, sem disparar falha.
 - Worker daemon portátil para PC/EC2/ECS, com owner de lock único e fallback automático para o Lambda.
 - Supervisor desabilita o event source SQS do Lambda enquanto o daemon mantém o lock e o reabilita quando ele cai; a transição não descarta mensagens.
 - Runbook do worker local em `docs/runbooks/LOCAL-WORKER.md` e exemplo `backend/.env.worker.example`.

@@ -23,6 +23,7 @@ export interface JobRepository {
   markInvalidRecipient(messageId: string, error: JobError, updatedAt: string): Promise<void>;
   markDeliveryFailed(messageId: string, error: JobError, updatedAt: string): Promise<boolean>;
   markDeliveryUnknown(messageId: string, error: JobError, updatedAt: string): Promise<boolean>;
+  markGroupSent(messageId: string, updatedAt: string): Promise<boolean>;
   markSent(messageId: string, providerMessageId: string, updatedAt: string): Promise<void>;
   markRetrying(messageId: string, error: JobError, updatedAt: string): Promise<void>;
   markFailed(messageId: string, error: JobError, updatedAt: string): Promise<void>;

@@ -76,21 +76,25 @@ const STATUS_ATTRIBUTE = 'status';
 const TEXT_ATTRIBUTE = 'text';
 const TEXT_PREVIEW_ATTRIBUTE = 'textPreview';
 const TEXT_PREVIEW_NAME = '#textPreview';
-const CONDITION_SERVER_ACK =
-  'attribute_not_exists(deliveredAt) AND attribute_not_exists(readAt) AND attribute_not_exists(errorCode)';
-const CONDITION_DELIVERED = 'attribute_not_exists(readAt) AND attribute_not_exists(errorCode)';
-const CONDITION_READ = 'attribute_not_exists(errorCode)';
-const CONDITION_DELIVERY_FAILED =
-  'attribute_not_exists(deliveredAt) AND attribute_not_exists(readAt) AND attribute_not_exists(errorCode)';
+const ACK_ACCEPTED_VALUE = ':accepted';
+const ACK_SENT_VALUE = ':sent';
+const ACK_SERVER_VALUE = ':serverAck';
+const ACK_DELIVERED_VALUE = ':delivered';
+const CONDITION_SERVER_ACK = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SENT_VALUE})`;
+const CONDITION_DELIVERED = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE}, ${ACK_SENT_VALUE})`;
+const CONDITION_READ = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE}, ${ACK_DELIVERED_VALUE}, ${ACK_SENT_VALUE})`;
+const CONDITION_DELIVERY_FAILED = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE}, ${ACK_SENT_VALUE})`;
+const CONDITION_DELIVERY_UNKNOWN = `${STATUS_NAME} IN (${ACK_ACCEPTED_VALUE}, ${ACK_SERVER_VALUE})`;
 const UPDATE_PROCESSING = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, attempts = if_not_exists(attempts, ${ZERO_VALUE}) + ${ONE_VALUE}`;
 const UPDATE_SENDING = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, sendStartedAt = ${UPDATED_VALUE}`;
-const UPDATE_SENT = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, providerMessageId = ${PROVIDER_VALUE} REMOVE ${TEXT_NAME}`;
-const UPDATE_ACCEPTED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, providerMessageId = ${PROVIDER_VALUE}, acceptedAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_NAME}`;
+const UPDATE_SENT = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, providerMessageId = ${PROVIDER_VALUE} REMOVE ${TEXT_NAME}, errorCode, errorMessage`;
+const UPDATE_ACCEPTED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, providerMessageId = ${PROVIDER_VALUE}, acceptedAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_NAME}, errorCode, errorMessage`;
 const UPDATE_SERVER_ACK = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, serverAckAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE}`;
 const UPDATE_DELIVERED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, deliveredAt = if_not_exists(deliveredAt, ${UPDATED_VALUE}), lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
 const UPDATE_READ = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, deliveredAt = if_not_exists(deliveredAt, ${UPDATED_VALUE}), readAt = ${UPDATED_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
 const UPDATE_DELIVERY_FAILED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, errorCode = ${ERROR_CODE_VALUE}, errorMessage = ${ERROR_MESSAGE_VALUE}, lastAckAt = ${UPDATED_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
 const UPDATE_DELIVERY_UNKNOWN = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, errorCode = ${ERROR_CODE_VALUE}, errorMessage = ${ERROR_MESSAGE_VALUE} REMOVE ${TEXT_PREVIEW_NAME}`;
+const UPDATE_GROUP_SENT = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE} REMOVE errorCode, errorMessage`;
 const UPDATE_ERROR = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}, errorCode = ${ERROR_CODE_VALUE}, errorMessage = ${ERROR_MESSAGE_VALUE}`;
 const UPDATE_UNKNOWN = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE}`;
 const UPDATE_QUEUED = `SET ${STATUS_NAME} = ${STATUS_VALUE}, updatedAt = ${UPDATED_VALUE} REMOVE errorCode, errorMessage, sendStartedAt`;
@@ -405,6 +409,11 @@ export class DynamoJobRepository implements JobRepository {
         [UPDATED_VALUE]: updatedAt,
       },
       CONDITION_SERVER_ACK,
+      { [STATUS_NAME]: STATUS_ATTRIBUTE },
+      {
+        [ACK_ACCEPTED_VALUE]: MESSAGE_STATUS_ACCEPTED,
+        [ACK_SENT_VALUE]: MESSAGE_STATUS_SENT,
+      },
     );
   }
 
@@ -421,6 +430,12 @@ export class DynamoJobRepository implements JobRepository {
         [UPDATED_VALUE]: updatedAt,
       },
       CONDITION_DELIVERED,
+      { [STATUS_NAME]: STATUS_ATTRIBUTE },
+      {
+        [ACK_ACCEPTED_VALUE]: MESSAGE_STATUS_ACCEPTED,
+        [ACK_SERVER_VALUE]: MESSAGE_STATUS_SERVER_ACK,
+        [ACK_SENT_VALUE]: MESSAGE_STATUS_SENT,
+      },
     );
   }
 
@@ -437,6 +452,13 @@ export class DynamoJobRepository implements JobRepository {
         [UPDATED_VALUE]: updatedAt,
       },
       CONDITION_READ,
+      { [STATUS_NAME]: STATUS_ATTRIBUTE },
+      {
+        [ACK_ACCEPTED_VALUE]: MESSAGE_STATUS_ACCEPTED,
+        [ACK_SERVER_VALUE]: MESSAGE_STATUS_SERVER_ACK,
+        [ACK_DELIVERED_VALUE]: MESSAGE_STATUS_DELIVERED,
+        [ACK_SENT_VALUE]: MESSAGE_STATUS_SENT,
+      },
     );
   }
 
@@ -467,6 +489,12 @@ export class DynamoJobRepository implements JobRepository {
         [ERROR_MESSAGE_VALUE]: error.message,
       },
       CONDITION_DELIVERY_FAILED,
+      { [STATUS_NAME]: STATUS_ATTRIBUTE },
+      {
+        [ACK_ACCEPTED_VALUE]: MESSAGE_STATUS_ACCEPTED,
+        [ACK_SERVER_VALUE]: MESSAGE_STATUS_SERVER_ACK,
+        [ACK_SENT_VALUE]: MESSAGE_STATUS_SENT,
+      },
     );
   }
 
@@ -488,7 +516,30 @@ export class DynamoJobRepository implements JobRepository {
         [ERROR_CODE_VALUE]: error.code,
         [ERROR_MESSAGE_VALUE]: error.message,
       },
-      CONDITION_DELIVERY_FAILED,
+      CONDITION_DELIVERY_UNKNOWN,
+      { [STATUS_NAME]: STATUS_ATTRIBUTE },
+      {
+        [ACK_ACCEPTED_VALUE]: MESSAGE_STATUS_ACCEPTED,
+        [ACK_SERVER_VALUE]: MESSAGE_STATUS_SERVER_ACK,
+      },
+    );
+  }
+
+  async markGroupSent(messageId: string, updatedAt: string): Promise<boolean> {
+    return this.updateJob(
+      messageId,
+      UPDATE_GROUP_SENT,
+      { [STATUS_NAME]: STATUS_ATTRIBUTE },
+      {
+        [STATUS_VALUE]: MESSAGE_STATUS_SENT,
+        [UPDATED_VALUE]: updatedAt,
+      },
+      CONDITION_DELIVERY_UNKNOWN,
+      { [STATUS_NAME]: STATUS_ATTRIBUTE },
+      {
+        [ACK_ACCEPTED_VALUE]: MESSAGE_STATUS_ACCEPTED,
+        [ACK_SERVER_VALUE]: MESSAGE_STATUS_SERVER_ACK,
+      },
     );
   }
 
@@ -639,6 +690,8 @@ export class DynamoJobRepository implements JobRepository {
     names: Record<string, string>,
     values: Record<string, unknown>,
     conditionExpression: string = JOB_EXISTS_CONDITION,
+    conditionNames: Record<string, string> = {},
+    conditionValues: Record<string, unknown> = {},
   ): Promise<boolean> {
     try {
       await this.documentClient.send(
@@ -647,8 +700,8 @@ export class DynamoJobRepository implements JobRepository {
           Key: { messageId },
           UpdateExpression: updateExpression,
           ConditionExpression: conditionExpression,
-          ExpressionAttributeNames: names,
-          ExpressionAttributeValues: values,
+          ExpressionAttributeNames: { ...names, ...conditionNames },
+          ExpressionAttributeValues: { ...values, ...conditionValues },
         }),
       );
       return true;

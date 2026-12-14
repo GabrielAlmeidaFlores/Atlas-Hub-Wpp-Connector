@@ -43,4 +43,25 @@ describe('delivery timeout worker', () => {
       ENDPOINT_WEBHOOK_EVENT_FAILED,
     );
   });
+
+  it('reclassifies expired group jobs as SENT without dispatching failure', async () => {
+    const jobs = new MemoryJobRepository();
+    const created = await jobs.createQueued({
+      messageId: '01JTIMEOUT-GROUP',
+      apiKeyId: 'key-1',
+      to: '120363410159607639@g.us',
+      text: 'Novo lead',
+      createdAt: '2026-12-11T13:00:00.000Z',
+      ttl: 2_592_000,
+    });
+    await jobs.markAccepted(created.messageId, 'provider-group', '2026-12-11T14:00:00.000Z');
+    const dispatch = vi.fn().mockResolvedValue(undefined);
+    const webhooks = { dispatch } as unknown as WebhookService;
+
+    const result = await runDeliveryTimeout({ jobs, webhooks, now: () => NOW });
+
+    expect(result.expired).toBe(1);
+    await expect(jobs.findById(created.messageId)).resolves.toMatchObject({ status: 'SENT' });
+    expect(dispatch).not.toHaveBeenCalled();
+  });
 });

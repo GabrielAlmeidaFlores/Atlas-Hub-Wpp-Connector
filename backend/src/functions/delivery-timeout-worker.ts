@@ -8,6 +8,7 @@ import {
   MESSAGE_STATUS_ACCEPTED,
   MESSAGE_STATUS_DELIVERY_UNKNOWN,
   MESSAGE_STATUS_SERVER_ACK,
+  WHATSAPP_GROUP_JID_SUFFIX,
 } from '@/shared/core/constants';
 import { createLogger } from '@/shared/core/logger';
 import { DynamoEndpointRepository } from '@/shared/endpoints/dynamo-repository';
@@ -65,6 +66,14 @@ async function expireStatus(
       message: MESSAGE_ERROR_DELIVERY_UNKNOWN_MESSAGE,
     };
     for (const job of result.items) {
+      const isGroupJob = job.to.endsWith(WHATSAPP_GROUP_JID_SUFFIX);
+      if (isGroupJob) {
+        const groupApplied = await dependencies.jobs.markGroupSent(job.messageId, expiredAt);
+        if (groupApplied) {
+          expired += 1;
+        }
+        continue;
+      }
       const applied = await dependencies.jobs.markDeliveryUnknown(job.messageId, error, expiredAt);
       const isNotApplied = !applied;
       if (isNotApplied) {

@@ -26,6 +26,7 @@ import type {
   JobListResult,
   JobStatusUpdatedQuery,
   MessageJob,
+  MessageStatus,
 } from '@/shared/messages/types';
 
 const JOB_ALREADY_EXISTS = 'Job já existe';
@@ -68,6 +69,43 @@ function omitTextPreview(job: MessageJob): MessageJob {
   const record: Record<string, unknown> = { ...job };
   delete record['textPreview'];
   return record as unknown as MessageJob;
+}
+
+function omitErrorFields(job: MessageJob): MessageJob {
+  const record: Record<string, unknown> = { ...job };
+  delete record['errorCode'];
+  delete record['errorMessage'];
+  return record as unknown as MessageJob;
+}
+
+function canAcceptServerAck(status: MessageStatus): boolean {
+  const isAccepted = status === MESSAGE_STATUS_ACCEPTED;
+  const isSent = status === MESSAGE_STATUS_SENT;
+  const canApply = isAccepted || isSent;
+  return canApply;
+}
+
+function canAcceptDelivered(status: MessageStatus): boolean {
+  const isServerAck = status === MESSAGE_STATUS_SERVER_ACK;
+  const canApply = canAcceptServerAck(status) || isServerAck;
+  return canApply;
+}
+
+function canAcceptRead(status: MessageStatus): boolean {
+  const isDelivered = status === MESSAGE_STATUS_DELIVERED;
+  const canApply = canAcceptDelivered(status) || isDelivered;
+  return canApply;
+}
+
+function canAcceptDeliveryFailure(status: MessageStatus): boolean {
+  return canAcceptDelivered(status);
+}
+
+function canAcceptDeliveryUnknown(status: MessageStatus): boolean {
+  const isAccepted = status === MESSAGE_STATUS_ACCEPTED;
+  const isServerAck = status === MESSAGE_STATUS_SERVER_ACK;
+  const canApply = isAccepted || isServerAck;
+  return canApply;
 }
 
 export class MemoryJobRepository implements JobRepository {
@@ -206,7 +244,7 @@ export class MemoryJobRepository implements JobRepository {
   markAccepted(messageId: string, providerMessageId: string, updatedAt: string): Promise<void> {
     const job = this.requireJob(messageId);
     this.jobs.set(messageId, {
-      ...omitText(job),
+      ...omitErrorFields(omitText(job)),
       status: MESSAGE_STATUS_ACCEPTED,
       updatedAt,
       providerMessageId,
@@ -218,8 +256,8 @@ export class MemoryJobRepository implements JobRepository {
 
   markServerAck(messageId: string, updatedAt: string): Promise<boolean> {
     const job = this.requireJob(messageId);
-    const isStale =
-      job.deliveredAt !== undefined || job.readAt !== undefined || job.errorCode !== undefined;
+    const canApply = canAcceptServerAck(job.status);
+    const isStale = !canApply;
     if (isStale) {
       return Promise.resolve(false);
     }
@@ -235,7 +273,8 @@ export class MemoryJobRepository implements JobRepository {
 
   markDelivered(messageId: string, updatedAt: string): Promise<boolean> {
     const job = this.requireJob(messageId);
-    const isStale = job.readAt !== undefined || job.errorCode !== undefined;
+    const canApply = canAcceptDelivered(job.status);
+    const isStale = !canApply;
     if (isStale) {
       return Promise.resolve(false);
     }
@@ -251,7 +290,8 @@ export class MemoryJobRepository implements JobRepository {
 
   markRead(messageId: string, updatedAt: string): Promise<boolean> {
     const job = this.requireJob(messageId);
-    const isStale = job.errorCode !== undefined;
+    const canApply = canAcceptRead(job.status);
+    const isStale = !canApply;
     if (isStale) {
       return Promise.resolve(false);
     }
@@ -280,8 +320,8 @@ export class MemoryJobRepository implements JobRepository {
 
   markDeliveryFailed(messageId: string, error: JobError, updatedAt: string): Promise<boolean> {
     const job = this.requireJob(messageId);
-    const isStale =
-      job.deliveredAt !== undefined || job.readAt !== undefined || job.errorCode !== undefined;
+    const canApply = canAcceptDeliveryFailure(job.status);
+    const isStale = !canApply;
     if (isStale) {
       return Promise.resolve(false);
     }
@@ -298,8 +338,8 @@ export class MemoryJobRepository implements JobRepository {
 
   markDeliveryUnknown(messageId: string, error: JobError, updatedAt: string): Promise<boolean> {
     const job = this.requireJob(messageId);
-    const isStale =
-      job.deliveredAt !== undefined || job.readAt !== undefined || job.errorCode !== undefined;
+    const canApply = canAcceptDeliveryUnknown(job.status);
+    const isStale = !canApply;
     if (isStale) {
       return Promise.resolve(false);
     }
@@ -309,6 +349,21 @@ export class MemoryJobRepository implements JobRepository {
       updatedAt,
       errorCode: error.code,
       errorMessage: error.message,
+    });
+    return Promise.resolve(true);
+  }
+
+  markGroupSent(messageId: string, updatedAt: string): Promise<boolean> {
+    const job = this.requireJob(messageId);
+    const canApply = canAcceptDeliveryUnknown(job.status);
+    const isStale = !canApply;
+    if (isStale) {
+      return Promise.resolve(false);
+    }
+    this.jobs.set(messageId, {
+      ...omitErrorFields(job),
+      status: MESSAGE_STATUS_SENT,
+      updatedAt,
     });
     return Promise.resolve(true);
   }

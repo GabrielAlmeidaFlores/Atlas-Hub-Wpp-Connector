@@ -32,7 +32,10 @@ UNKNOWN
 
 Regras:
 
-- `ACCEPTED` é gravado logo após `sendMessage` retornar `providerMessageId`.
+- `ACCEPTED` é gravado logo após `sendMessage` retornar `providerMessageId` e limpa erros de tentativas anteriores.
+- Mensagens para grupos (`@g.us`) usam o status legado `SENT`, pois o WhatsApp não emite ACK de entrega individual para grupos e elas não entram no timeout de 30 minutos.
+- Jobs de grupo que já estavam em `ACCEPTED` são reclassificados para `SENT` pelo worker de timeout, sem disparar webhook de falha.
+- As transições de ACK usam o status atual do job como condição no DynamoDB, não a ausência de `errorCode`.
 - ACKs só avançam o status; um ACK atrasado nunca regride `DELIVERED` ou `READ`.
 - `ERROR` do WhatsApp marca `FAILED` com código `DELIVERY_FAILED`.
 - `onWhatsApp` falso marca `INVALID_RECIPIENT` sem chamar `sendMessage`.
