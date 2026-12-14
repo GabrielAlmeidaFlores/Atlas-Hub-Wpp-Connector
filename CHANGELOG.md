@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Added
 
+- Confirmação real de entrega (`DELIVERED`/`READ`): ACK tardio promove `DELIVERY_UNKNOWN`, `READ` direto emite `message.delivered` uma vez, timeout não dispara mais `message.failed` e provider escuta `message-receipt.update`.
+- `metadata` opcional no envio (`POST /messages` e `metadataPath` em endpoints), `message.metadata` no payload do webhook e labels por status.
+- Webhook durável com outbox no `StateTable`, reconciler agendado, backoff/`FAILED` e alarme de erros; worker trata `409 IDEMPOTENCY_KEY_REUSED` como permanente.
+- Evento genérico de webhook `message.received` para mensagens individuais recebidas (`messages.upsert`), com captura no daemon/Lambda, preview/texto opcional, deduplicação, roteamento pelo último endpoint do contato e outbox durável.
+- Plano e runbook do fluxo `message.delivered` → `card.move` e `message.received` (`docs/implementation-plan/55-CONVERSATION-STARTED-WEBHOOK-PLAN.md`, revisão 5; revisões 56–59 são históricas do escopo anterior).
 - Política de pacing do worker com warm-up, rampa diária e quotas por minuto, hora e dia.
 - Modelo de digitação com WPM, distribuições log-normal/Gaussiana e pausas de pensamento.
 - Cooldown aplicado também após falha terminal e retry.

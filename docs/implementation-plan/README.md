@@ -90,6 +90,11 @@ Construir uma API e um painel administrativo para:
 52. [`51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md`](./51-WORKER-HEALTH-DASHBOARD-IMPLEMENTATION.md) — implementação do painel de saúde do worker.
 53. [`53-DELIVERY-ACK-AND-RECIPIENT-VALIDATION-PLAN.md`](./53-DELIVERY-ACK-AND-RECIPIENT-VALIDATION-PLAN.md) — plano de entrega real, validação de destinatário e ACK.
 54. [`54-DELIVERY-ACK-IMPLEMENTATION.md`](./54-DELIVERY-ACK-IMPLEMENTATION.md) — implementação dos status, validação de destinatário, ACK, timeout e worker daemon.
+55. [`55-CONVERSATION-STARTED-WEBHOOK-PLAN.md`](./55-CONVERSATION-STARTED-WEBHOOK-PLAN.md) — plano (revisão 5) de confirmação real de entrega (`DELIVERED`/`READ`), webhook `message.delivered` com `metadata.cardId`, `card.move` no board e webhook genérico `message.received` com roteamento abstrato pelo último endpoint do contato.
+56. [`56-CONVERSATION-STARTED-WEBHOOK-PLAN-REVIEW.md`](./56-CONVERSATION-STARTED-WEBHOOK-PLAN-REVIEW.md) — histórico: revisão do escopo anterior (`conversation.started`), posteriormente reorientado no plano 55.
+57. [`57-CONVERSATION-STARTED-WEBHOOK-PLAN-REREVIEW.md`](./57-CONVERSATION-STARTED-WEBHOOK-PLAN-REREVIEW.md) — histórico: primeira re-revisão do escopo anterior.
+58. [`58-CONVERSATION-STARTED-WEBHOOK-PLAN-REVIEW-2.md`](./58-CONVERSATION-STARTED-WEBHOOK-PLAN-REVIEW-2.md) — histórico: segunda revisão do escopo anterior.
+59. [`59-CONVERSATION-STARTED-WEBHOOK-PLAN-REREVIEW-2.md`](./59-CONVERSATION-STARTED-WEBHOOK-PLAN-REREVIEW-2.md) — histórico: segunda re-revisão do escopo anterior; não cobre a revisão 4.
 
 ## Princípios
 
