@@ -4,10 +4,7 @@ import {
   UpdateEventSourceMappingCommand,
 } from '@aws-sdk/client-lambda';
 import { createLogger } from '@/shared/core/logger';
-import {
-  AWS_REGION,
-  OUTBOUND_WORKER_FUNCTION_NAME,
-} from '@/shared/core/env';
+import { AWS_REGION, OUTBOUND_WORKER_FUNCTION_NAME } from '@/shared/core/env';
 import {
   MILLISECONDS_PER_SECOND,
   STATE_ATTRIBUTE_EXPIRES_AT,

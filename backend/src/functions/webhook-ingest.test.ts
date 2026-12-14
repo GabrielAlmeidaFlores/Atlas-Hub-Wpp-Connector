@@ -5,6 +5,7 @@ import { ConnectionService } from '@/shared/connection/connection-service';
 import { MemoryEndpointRepository } from '@/shared/endpoints/memory-repository';
 import { EndpointService } from '@/shared/endpoints/service';
 import { MemoryJobRepository } from '@/shared/messages/memory-job-repository';
+import { findContactRouteEndpointId } from '@/shared/messages/contact-routes';
 import { MemoryStateRepository } from '@/shared/state/memory-state-repository';
 import { SendPolicyService } from '@/worker/state/send-policy';
 import { createWebhookIngestHandler } from '@/functions/webhook-ingest';
@@ -43,6 +44,8 @@ async function setup(): Promise<{
   readonly handler: ReturnType<typeof createWebhookIngestHandler>;
   readonly token: string;
   readonly jobs: MemoryJobRepository;
+  readonly state: MemoryStateRepository;
+  readonly endpointId: string;
 }> {
   const endpointRepository = new MemoryEndpointRepository();
   const state = new MemoryStateRepository();
@@ -73,16 +76,19 @@ async function setup(): Promise<{
       queue: { publish: vi.fn().mockResolvedValue(undefined) },
       connections,
       policy: new SendPolicyService(state),
+      state,
       now: () => 1_000,
     }),
     token: created.token,
     jobs,
+    state,
+    endpointId: created.endpoint.endpointId,
   };
 }
 
 describe('webhookIngest', () => {
   it('creates a queued message for a valid Atlas Hub payload', async () => {
-    const { handler, token, jobs } = await setup();
+    const { handler, token, jobs, state, endpointId } = await setup();
     const response = await handler(event(token));
     expect(response.statusCode).toBe(202);
     const body = JSON.parse(response.body) as { messageId: string; status: string };
@@ -90,6 +96,7 @@ describe('webhookIngest', () => {
     const job = await jobs.findById(body.messageId);
     expect(job?.to).toBe('+5515997582881');
     expect(job?.text).toBe('Olá, Renato!');
+    await expect(findContactRouteEndpointId(state, '+5515997582881')).resolves.toBe(endpointId);
   });
 
   it('rejects an invalid endpoint token', async () => {

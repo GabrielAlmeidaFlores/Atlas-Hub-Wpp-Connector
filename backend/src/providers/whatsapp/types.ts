@@ -25,6 +25,9 @@ export interface WhatsAppMessageKey {
 
 export interface WhatsAppIncomingMessage {
   readonly key: WhatsAppMessageKey;
+  readonly messageType?: string | undefined;
+  readonly text?: string | undefined;
+  readonly messageTimestamp?: string | undefined;
 }
 
 export const WHATSAPP_ACK_PENDING = 'PENDING';

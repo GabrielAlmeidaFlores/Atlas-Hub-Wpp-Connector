@@ -46,7 +46,12 @@ if (isMacOs) {
 
 const stateRepository = new DynamoStateRepository();
 const endpointService = new EndpointService(new DynamoEndpointRepository(), stateRepository);
-const webhookService = new WebhookService(endpointService, WebhookQueue.create());
+const webhookService = new WebhookService(
+  endpointService,
+  WebhookQueue.create(),
+  Date.now,
+  stateRepository,
+);
 const controller = new AbortController();
 
 const handleTerm = (): void => {

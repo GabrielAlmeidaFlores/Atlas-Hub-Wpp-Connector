@@ -6,10 +6,7 @@ import {
   STATE_SK_WORKER,
 } from '@/shared/core/constants';
 import { MemoryStateRepository } from '@/shared/state/memory-state-repository';
-import {
-  runWorkerSupervisor,
-  type WorkerSupervisorPort,
-} from '@/functions/worker-supervisor';
+import { runWorkerSupervisor, type WorkerSupervisorPort } from '@/functions/worker-supervisor';
 
 const NOW = Date.parse('2026-12-11T15:00:00.000Z');
 const FUNCTION_NAME = 'outbound-worker';

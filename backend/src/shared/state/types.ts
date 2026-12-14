@@ -5,6 +5,15 @@ export interface StateRecord {
   readonly ttl?: number;
 }
 
+export interface StateIndexQuery {
+  readonly indexName: string;
+  readonly partitionAttribute: string;
+  readonly partitionValue: string;
+  readonly rangeAttribute: string;
+  readonly rangeMax: string;
+  readonly maxItems: number;
+}
+
 export interface AcquireLockInput {
   readonly pk: string;
   readonly sk: string;

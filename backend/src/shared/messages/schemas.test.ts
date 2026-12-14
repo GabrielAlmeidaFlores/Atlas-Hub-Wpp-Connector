@@ -50,6 +50,39 @@ describe('sendMessageSchema', () => {
       }),
     ).toThrow();
   });
+
+  it('accepts valid metadata', () => {
+    const parsed = sendMessageSchema.parse({
+      to: '+5511999999999',
+      text: 'Olá',
+      metadata: { cardId: 'card-1', nested: { attempt: 1 } },
+    });
+    expect(parsed.metadata).toEqual({ cardId: 'card-1', nested: { attempt: 1 } });
+  });
+
+  it('rejects metadata with forbidden keys, excessive depth or size', () => {
+    expect(() =>
+      sendMessageSchema.parse({
+        to: '+5511999999999',
+        text: 'Olá',
+        metadata: { nested: { Authorization: 'secret' } },
+      }),
+    ).toThrow();
+    expect(() =>
+      sendMessageSchema.parse({
+        to: '+5511999999999',
+        text: 'Olá',
+        metadata: { a: { b: { c: { d: 'deep' } } } },
+      }),
+    ).toThrow();
+    expect(() =>
+      sendMessageSchema.parse({
+        to: '+5511999999999',
+        text: 'Olá',
+        metadata: { big: 'x'.repeat(5000) },
+      }),
+    ).toThrow();
+  });
 });
 
 describe('queuePayloadSchema', () => {

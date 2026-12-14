@@ -1,15 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ENDPOINT_WEBHOOK_EVENT_FAILED } from '@/shared/core/constants';
 import { MemoryJobRepository } from '@/shared/messages/memory-job-repository';
 import type { WebhookService } from '@/shared/webhooks/service';
 import { runDeliveryTimeout } from '@/functions/delivery-timeout-worker';
 
 const NOW = Date.parse('2026-12-11T15:00:00.000Z');
 
-async function createAcceptedJob(
-  jobs: MemoryJobRepository,
-  acceptedAt: string,
-): Promise<string> {
+async function createAcceptedJob(jobs: MemoryJobRepository, acceptedAt: string): Promise<string> {
   const created = await jobs.createQueued({
     messageId: `01JTIMEOUT-${acceptedAt}`,
     apiKeyId: 'key-1',
@@ -38,10 +34,7 @@ describe('delivery timeout worker', () => {
       errorCode: 'DELIVERY_UNKNOWN',
     });
     await expect(jobs.findById(recentJobId)).resolves.toMatchObject({ status: 'ACCEPTED' });
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'DELIVERY_UNKNOWN' }),
-      ENDPOINT_WEBHOOK_EVENT_FAILED,
-    );
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('reclassifies expired group jobs as SENT without dispatching failure', async () => {

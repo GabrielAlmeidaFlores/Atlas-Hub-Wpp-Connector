@@ -686,6 +686,7 @@ const endpointMappingBaseSchema = z
     variants: z.array(endpointVariantSchema).min(1).max(ENDPOINT_VARIANT_MAX).optional(),
     selection: endpointSelectionSchema.optional(),
     idempotencyKey: endpointPathSchema.optional(),
+    metadataPath: endpointPathSchema.optional(),
   })
   .strict();
 

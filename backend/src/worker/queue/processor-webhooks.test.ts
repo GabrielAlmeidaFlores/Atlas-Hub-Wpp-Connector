@@ -115,8 +115,7 @@ describe('queue processor webhooks', () => {
 
     expect(outcome).toBe('SENT');
     const dispatchedJob = dispatch.mock.calls[0]?.[0] as
-      | { readonly errorCode?: string; readonly errorMessage?: string }
-      | undefined;
+      { readonly errorCode?: string; readonly errorMessage?: string } | undefined;
     expect(dispatchedJob?.errorCode).toBeUndefined();
     expect(dispatchedJob?.errorMessage).toBeUndefined();
   });

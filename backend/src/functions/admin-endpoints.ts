@@ -353,14 +353,17 @@ export function createAdminEndpointsHandler(
   };
 }
 
-const endpointService = new EndpointService(
-  new DynamoEndpointRepository(),
-  new DynamoStateRepository(),
-);
+const adminStateRepository = new DynamoStateRepository();
+const endpointService = new EndpointService(new DynamoEndpointRepository(), adminStateRepository);
 
 export const handler = createAdminEndpointsHandler({
   endpoints: endpointService,
   jobs: new DynamoJobRepository(),
   audit: new AuditService(new DynamoAuditRepository()),
-  webhooks: new WebhookService(endpointService, WebhookQueue.create()),
+  webhooks: new WebhookService(
+    endpointService,
+    WebhookQueue.create(),
+    Date.now,
+    adminStateRepository,
+  ),
 });

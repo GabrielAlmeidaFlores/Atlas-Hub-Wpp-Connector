@@ -129,6 +129,20 @@ describe('webhook payload', () => {
     expect(payload.message.error).toEqual({ code: 'SEND_ERROR' });
   });
 
+  it('includes job metadata and uses status-based labels', () => {
+    const payload = buildWebhookPayload({
+      endpoint: { endpointId: ENDPOINT_ID, slug: 'leads', name: 'Leads' },
+      job: job({ status: 'DELIVERED', metadata: { cardId: 'card-1' } }),
+      event: 'message.delivered',
+      deliveryId: DELIVERY_ID,
+      occurredAt: OCCURRED_AT,
+      includeText: false,
+      includeRecipient: true,
+    });
+    expect(payload.message.metadata).toEqual({ cardId: 'card-1' });
+    expect(payload.message.statusLabel).toBe('Mensagem entregue ao destinatário');
+  });
+
   it('uses a fallback lead name when the job has none', () => {
     const payload = buildWebhookPayload({
       endpoint: { endpointId: ENDPOINT_ID, slug: 'leads', name: 'Leads' },
@@ -212,6 +226,30 @@ describe('webhook delivery', () => {
       },
     });
     expect(serverError.outcome).toBe('retry');
+  });
+
+  it('treats 409 IDEMPOTENCY_KEY_REUSED as permanent', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        status: 409,
+        json: vi.fn().mockResolvedValue({ error: 'IDEMPOTENCY_KEY_REUSED' }),
+      }),
+    );
+    const result = await sendWebhook(webhook(), {
+      event: ENDPOINT_WEBHOOK_EVENT_SENT,
+      deliveryId: DELIVERY_ID,
+      version: 1,
+      occurredAt: OCCURRED_AT,
+      source: { endpointId: ENDPOINT_ID, slug: 'leads', name: 'Leads' },
+      message: {
+        messageId: 'message-1',
+        status: MESSAGE_STATUS_SENT,
+        textPreview: 'Mensagem',
+        attempts: 1,
+      },
+    });
+    expect(result.outcome).toBe('permanent');
   });
 
   it('treats other 4xx as permanent', async () => {

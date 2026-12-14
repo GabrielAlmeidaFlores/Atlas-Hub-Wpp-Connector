@@ -13,6 +13,7 @@ import {
   HTTP_TOO_MANY_REQUESTS,
   HTTP_TOO_EARLY,
   WEBHOOK_DELIVERY_TIMEOUT_MS,
+  WEBHOOK_ERROR_CODE_IDEMPOTENCY_KEY_REUSED,
   WEBHOOK_OUTCOME_PERMANENT,
   WEBHOOK_OUTCOME_RETRY,
   WEBHOOK_OUTCOME_SUCCESS,
@@ -65,6 +66,24 @@ function isPermanentStatus(status: number): boolean {
   return isPermanent;
 }
 
+interface WebhookErrorBody {
+  readonly error?: unknown;
+}
+
+async function readErrorCode(response: Response): Promise<string | undefined> {
+  const hasJson = typeof response.json === 'function';
+  const isJsonMissing = !hasJson;
+  if (isJsonMissing) return undefined;
+  try {
+    const body = (await response.json()) as WebhookErrorBody;
+    const error = body.error;
+    const isString = typeof error === 'string';
+    return isString ? error : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function sendWebhook(
   webhook: EndpointWebhook,
   payload: WebhookQueueMessage['payload'],
@@ -92,6 +111,14 @@ export async function sendWebhook(
     const status = response.status;
     const isSuccess = isSuccessStatus(status);
     if (isSuccess) return { outcome: WEBHOOK_OUTCOME_SUCCESS, httpStatus: status };
+    const isConflict = status === HTTP_CONFLICT;
+    if (isConflict) {
+      const errorCode = await readErrorCode(response);
+      const isIdempotencyReused = errorCode === WEBHOOK_ERROR_CODE_IDEMPOTENCY_KEY_REUSED;
+      if (isIdempotencyReused) {
+        return { outcome: WEBHOOK_OUTCOME_PERMANENT, httpStatus: status, error: errorCode };
+      }
+    }
     const isRetryable = isRetryableStatus(status);
     if (isRetryable) return { outcome: WEBHOOK_OUTCOME_RETRY, httpStatus: status };
     const isPermanent = isPermanentStatus(status);

@@ -137,7 +137,11 @@ describe('MemoryJobRepository', () => {
   it('clears previous errors on ACCEPTED and allows delivery timeout', async () => {
     const repository = new MemoryJobRepository();
     await repository.createQueued(buildInput());
-    await repository.markRetrying(MESSAGE_ID, { code: 'SEND_ERROR', message: 'Connection Closed' }, UPDATED_AT);
+    await repository.markRetrying(
+      MESSAGE_ID,
+      { code: 'SEND_ERROR', message: 'Connection Closed' },
+      UPDATED_AT,
+    );
     await repository.markAccepted(MESSAGE_ID, 'provider-1', UPDATED_AT);
 
     const accepted = await repository.findById(MESSAGE_ID);

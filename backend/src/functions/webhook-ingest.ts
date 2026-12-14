@@ -46,7 +46,9 @@ import {
 import { ValidationError } from '@/shared/http/validators';
 import { DynamoJobRepository } from '@/shared/messages/dynamo-job-repository';
 import type { JobRepository } from '@/shared/messages/job-repository';
+import { saveContactRoute } from '@/shared/messages/contact-routes';
 import { enqueueMessage, MessageQueueError } from '@/shared/messages/create-message';
+import type { StateRepository } from '@/shared/state/state-repository';
 import { OutboundQueue } from '@/shared/queue/outbound-queue';
 import { DynamoEndpointRepository } from '@/shared/endpoints/dynamo-repository';
 import { EndpointNotFoundError, EndpointRateLimitError } from '@/shared/endpoints/errors';
@@ -68,6 +70,7 @@ const UNEXPECTED_ERROR = 'Unexpected error';
 const PAYLOAD_TOO_LARGE = 'Payload muito grande';
 const REQUEST_FIELD = 'body';
 const REQUEST_LOG_FAILED = 'Falha ao gravar request log';
+const CONTACT_ROUTE_SAVE_FAILED = 'Falha ao salvar rota de contato para inbound';
 const WHATSAPP_UNPAIRED_CODE = 'WHATSAPP_UNPAIRED';
 const WEBHOOK_ORIGIN_HEADER = ENDPOINT_WEBHOOK_HEADER_INTERNAL_EVENT.toLowerCase();
 const POLICY_LIMIT = 'Limite de envio do WhatsApp';
@@ -81,6 +84,7 @@ export interface WebhookIngestDependencies {
   readonly queue: Pick<OutboundQueue, 'publish'>;
   readonly connections: ConnectionService;
   readonly policy: SendPolicyService;
+  readonly state?: StateRepository;
   readonly now?: () => number;
 }
 
@@ -282,6 +286,8 @@ export function createWebhookIngestHandler(
       const webhookOrigin = headers[WEBHOOK_ORIGIN_HEADER];
       const hasWebhookOrigin = webhookOrigin !== undefined;
       const requestPayloadBytes = Buffer.byteLength(raw, UTF8_ENCODING);
+      const metadata = mapping.metadata;
+      const hasMetadata = metadata !== undefined;
       const endpointApiKeyId = `${ENDPOINT_IDEMPOTENCY_API_KEY_PREFIX}${currentEndpoint.endpointId}`;
       const existingJob =
         hasIdempotencyKey && idempotencyKey !== undefined
@@ -325,6 +331,7 @@ export function createWebhookIngestHandler(
           requestId,
           requestReceivedAt: new Date(startedAt).toISOString(),
           requestPayloadBytes,
+          ...(hasMetadata ? { metadata } : {}),
           now: now(),
         });
       } catch (error) {
@@ -341,6 +348,24 @@ export function createWebhookIngestHandler(
       }
       if (isDuplicate) {
         await dependencies.policy.release(policyDecision.reservation);
+      }
+      const state = dependencies.state;
+      const hasState = state !== undefined;
+      if (hasState) {
+        try {
+          await saveContactRoute(
+            state,
+            mapping.to ?? EMPTY_STRING,
+            currentEndpoint.endpointId,
+            now(),
+          );
+        } catch (error) {
+          const isError = error instanceof Error;
+          log.warn(CONTACT_ROUTE_SAVE_FAILED, {
+            endpointId: currentEndpoint.endpointId,
+            error: isError ? error.message : String(error),
+          });
+        }
       }
       const status = isDuplicate
         ? ENDPOINT_REQUEST_STATUS_DUPLICATE
@@ -431,4 +456,5 @@ export const handler = createWebhookIngestHandler({
   queue: OutboundQueue.create(),
   connections: new ConnectionService(stateRepository),
   policy: new SendPolicyService(stateRepository),
+  state: stateRepository,
 });

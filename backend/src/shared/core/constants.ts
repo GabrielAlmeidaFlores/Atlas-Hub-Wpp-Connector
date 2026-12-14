@@ -97,6 +97,11 @@ export const ENV_SEND_POLICY_ENABLED = 'SEND_POLICY_ENABLED';
 export const ENV_SEND_POLICY_SHADOW = 'SEND_POLICY_SHADOW';
 export const ENV_WEBHOOK_QUEUE_URL = 'WEBHOOK_QUEUE_URL';
 export const ENV_WEBHOOK_DLQ_URL = 'WEBHOOK_DLQ_URL';
+export const ENV_WEBHOOK_OUTBOX_MAX_ATTEMPTS = 'WEBHOOK_OUTBOX_MAX_ATTEMPTS';
+export const ENV_WEBHOOK_OUTBOX_RETRY_BASE_SECONDS = 'WEBHOOK_OUTBOX_RETRY_BASE_SECONDS';
+export const ENV_WEBHOOK_OUTBOX_RETRY_MAX_SECONDS = 'WEBHOOK_OUTBOX_RETRY_MAX_SECONDS';
+export const ENV_WEBHOOK_OUTBOX_BATCH_LIMIT = 'WEBHOOK_OUTBOX_BATCH_LIMIT';
+export const ENV_WEBHOOK_OUTBOX_MAX_PAGES = 'WEBHOOK_OUTBOX_MAX_PAGES';
 export const ENV_DLQ_URL = 'DLQ_URL';
 export const ENV_OUTBOUND_WORKER_FUNCTION_NAME = 'OUTBOUND_WORKER_FUNCTION_NAME';
 export const ENV_ALARM_NAME_PREFIX = 'ALARM_NAME_PREFIX';
@@ -265,6 +270,19 @@ export const VALIDATION_MESSAGE_TO = 'Telefone inválido';
 export const VALIDATION_MESSAGE_TEXT = 'Texto inválido';
 export const VALIDATION_MESSAGE_IDEMPOTENCY_KEY = 'Chave de idempotência inválida';
 export const VALIDATION_MESSAGE_MESSAGE_ID = 'messageId inválido';
+export const VALIDATION_MESSAGE_METADATA = 'Metadata inválida';
+export const METADATA_MAX_DEPTH = 3;
+export const METADATA_MAX_BYTES = 4096;
+export const METADATA_FORBIDDEN_KEYS = [
+  'token',
+  'secret',
+  'password',
+  'apikey',
+  'api_key',
+  'authorization',
+  'credential',
+  'credentials',
+] as const;
 
 export const ADMIN_MASTER_GROUP = 'ADMIN_MASTER';
 export const AUTH_TYPE_COGNITO = 'cognito';
@@ -565,12 +583,14 @@ export const ENDPOINT_WEBHOOK_EVENT_DELIVERED = 'message.delivered';
 export const ENDPOINT_WEBHOOK_EVENT_READ = 'message.read';
 export const ENDPOINT_WEBHOOK_EVENT_SENT = 'message.sent';
 export const ENDPOINT_WEBHOOK_EVENT_FAILED = 'message.failed';
+export const ENDPOINT_WEBHOOK_EVENT_RECEIVED = 'message.received';
 export const ENDPOINT_WEBHOOK_EVENTS = [
   ENDPOINT_WEBHOOK_EVENT_ACCEPTED,
   ENDPOINT_WEBHOOK_EVENT_DELIVERED,
   ENDPOINT_WEBHOOK_EVENT_READ,
   ENDPOINT_WEBHOOK_EVENT_SENT,
   ENDPOINT_WEBHOOK_EVENT_FAILED,
+  ENDPOINT_WEBHOOK_EVENT_RECEIVED,
 ] as const;
 export const ENDPOINT_WEBHOOK_HEADER_EVENT = 'X-WPP-Event';
 export const ENDPOINT_WEBHOOK_HEADER_DELIVERY = 'X-WPP-Delivery';
@@ -586,11 +606,22 @@ export const WEBHOOK_STATUS_LABEL_ACCEPTED =
   'Mensagem aceita pelo WhatsApp; aguardando confirmação de entrega';
 export const WEBHOOK_STATUS_LABEL_DELIVERED = 'Mensagem entregue ao destinatário';
 export const WEBHOOK_STATUS_LABEL_READ = 'Mensagem lida pelo destinatário';
+export const WEBHOOK_STATUS_LABEL_SERVER_ACK =
+  'Mensagem recebida pelo servidor do WhatsApp; aguardando entrega';
 export const WEBHOOK_STATUS_LABEL_INVALID_RECIPIENT = 'Número não está no WhatsApp';
 export const WEBHOOK_STATUS_LABEL_DELIVERY_UNKNOWN =
   'Mensagem aceita, mas a entrega não foi confirmada';
 export const WEBHOOK_STATUS_LABEL_SENT = WEBHOOK_STATUS_LABEL_ACCEPTED;
 export const WEBHOOK_STATUS_LABEL_FAILED = 'Falha no envio';
+export const WEBHOOK_STATUS_LABEL_RECEIVED = 'Mensagem recebida do contato';
+export const WEBHOOK_STATUS_RECEIVED = 'RECEIVED';
+export const WEBHOOK_DIRECTION_INBOUND = 'inbound';
+export const INBOUND_CONTACT_ROUTE_PK = 'INBOUND_CONTACT_ROUTE';
+export const INBOUND_CONTACT_ROUTE_TTL_SECONDS = 15_552_000;
+export const INBOUND_DEDUPE_PK = 'INBOUND_MESSAGE_DEDUPE';
+export const INBOUND_DEDUPE_TTL_SECONDS = MESSAGE_TTL_SECONDS;
+export const CONTACT_DIGITS_MIN_LENGTH = 8;
+export const CONTACT_DIGITS_MAX_LENGTH = 15;
 
 export const MESSAGE_ERROR_INVALID_RECIPIENT = 'INVALID_RECIPIENT';
 export const MESSAGE_ERROR_INVALID_RECIPIENT_MESSAGE = 'Número não está no WhatsApp';
@@ -603,6 +634,24 @@ export const WEBHOOK_LEAD_NAME_FALLBACK = 'Lead sem nome';
 export const WEBHOOK_OUTCOME_SUCCESS = 'success';
 export const WEBHOOK_OUTCOME_RETRY = 'retry';
 export const WEBHOOK_OUTCOME_PERMANENT = 'permanent';
+export const WEBHOOK_OUTBOX_PK = 'WEBHOOK_OUTBOX';
+export const WEBHOOK_OUTBOX_FAILED_PK = 'WEBHOOK_OUTBOX_FAILED';
+export const WEBHOOK_OUTBOX_INDEX_NAME = 'outboxStatus-nextAttemptAt-index';
+export const WEBHOOK_OUTBOX_PARTITION_ATTRIBUTE = 'outboxStatus';
+export const WEBHOOK_OUTBOX_RANGE_ATTRIBUTE = 'outboxNextAttemptAt';
+export const WEBHOOK_OUTBOX_PERSIST_MAX_ATTEMPTS = 3;
+export const WEBHOOK_OUTBOX_PERSIST_RETRY_BASE_MS = 100;
+export const WEBHOOK_OUTBOX_STATUS_PENDING = 'PENDING';
+export const WEBHOOK_OUTBOX_STATUS_FAILED = 'FAILED';
+export const WEBHOOK_OUTBOX_DEFAULT_MAX_ATTEMPTS = 20;
+export const WEBHOOK_OUTBOX_DEFAULT_RETRY_BASE_SECONDS = 30;
+export const WEBHOOK_OUTBOX_DEFAULT_RETRY_MAX_SECONDS = 3600;
+export const WEBHOOK_OUTBOX_DEFAULT_BATCH_LIMIT = 100;
+export const WEBHOOK_OUTBOX_DEFAULT_MAX_PAGES = 10;
+export const WEBHOOK_OUTBOX_TTL_SECONDS = MESSAGE_TTL_SECONDS;
+export const WEBHOOK_ERROR_CODE_IDEMPOTENCY_IN_PROGRESS = 'IDEMPOTENCY_IN_PROGRESS';
+export const WEBHOOK_ERROR_CODE_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED';
+export const WEBHOOK_HTTP_RESPONSE_BODY_LIMIT = 2048;
 export const ENDPOINT_WEBHOOK_FIELD_URL = 'url';
 export const ENDPOINT_WEBHOOK_FIELD_EVENTS = 'events';
 export const ENDPOINT_FIELD_WEBHOOKS = 'webhooks';
@@ -617,6 +666,7 @@ export const ENDPOINT_PHONE_MIN_DIGITS = 12;
 export const ENDPOINT_PHONE_MAX_DIGITS = 13;
 export const ENDPOINT_TEMPLATE_MISSING = 'MISSING_TEMPLATE_VALUE';
 export const ENDPOINT_INVALID_PHONE = 'INVALID_PHONE';
+export const ENDPOINT_INVALID_METADATA = 'INVALID_METADATA';
 export const ENDPOINT_RATE_LIMITED = 'RATE_LIMITED';
 export const ENDPOINT_REJECTED = 'ENDPOINT_REJECTED';
 export const ENDPOINT_IGNORED = 'ENDPOINT_IGNORED';
