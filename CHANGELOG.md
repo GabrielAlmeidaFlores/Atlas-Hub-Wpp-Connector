@@ -6,6 +6,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Unreleased]
 
+### Fixed
+
+- Permissão `dynamodb:Query` da role `webhookOutboxReconciler` estendida aos índices da `StateTable` (`outboxStatus-nextAttemptAt-index`), corrigindo o alarme `webhook-outbox-errors` em dev/prod.
+
 ### Added
 
 - Padronização de UI/UX do admin (plano 60): tokens Roboto/raios 4-6-8-9999, `Modal` com tamanhos/corpo rolável/`IconButton`, `Field`/`Input`/`Textarea` com `invalid`/`describedBy`, `Select` com `size`, `Button` com `.btn-success`, `MetricTile`, `CodeBlock`/`DetailList`, skeletons compartilhados, `Card` navy e testes de componentes com Testing Library.

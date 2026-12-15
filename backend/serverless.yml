@@ -1489,7 +1489,9 @@ resources:
                     - dynamodb:DeleteItem
                     - dynamodb:Query
                     - dynamodb:UpdateItem
-                  Resource: !GetAtt StateTable.Arn
+                  Resource:
+                    - !GetAtt StateTable.Arn
+                    - !Join ['', [!GetAtt StateTable.Arn, '/index/*']]
                 - Effect: Allow
                   Action:
                     - sqs:SendMessage
