@@ -7,6 +7,7 @@ import { Button, buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Alert } from '@/components/ui/alert';
+import { MetricTile } from '@/components/ui/metric-tile';
 import { formatEpochAge } from '@/components/worker-health/format';
 
 export interface WorkerDlqPanelProps {
@@ -45,24 +46,28 @@ export function WorkerDlqPanel({
         description="Mensagens que falharam definitivamente e não puderam ser processadas."
       />
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-[6px] border border-border p-3">
-          <p className="text-[11px] text-muted-foreground">Saída</p>
-          <p className="text-lg font-semibold text-foreground">
-            {outbound.available ? outbound.visible : '—'}
-          </p>
-          <Badge tone={dlqTone(outbound.available, outbound.visible)}>
-            {outbound.available ? (outbound.visible > 0 ? 'Com falhas' : 'Vazia') : 'Indisponível'}
-          </Badge>
-        </div>
-        <div className="rounded-[6px] border border-border p-3">
-          <p className="text-[11px] text-muted-foreground">Webhook</p>
-          <p className="text-lg font-semibold text-foreground">
-            {webhook.available ? webhook.visible : '—'}
-          </p>
-          <Badge tone={dlqTone(webhook.available, webhook.visible)}>
-            {webhook.available ? (webhook.visible > 0 ? 'Com falhas' : 'Vazia') : 'Indisponível'}
-          </Badge>
-        </div>
+        <MetricTile
+          label="Saída"
+          value={outbound.available ? outbound.visible : '—'}
+          footer={
+            <Badge tone={dlqTone(outbound.available, outbound.visible)}>
+              {outbound.available
+                ? outbound.visible > 0
+                  ? 'Com falhas'
+                  : 'Vazia'
+                : 'Indisponível'}
+            </Badge>
+          }
+        />
+        <MetricTile
+          label="Webhook"
+          value={webhook.available ? webhook.visible : '—'}
+          footer={
+            <Badge tone={dlqTone(webhook.available, webhook.visible)}>
+              {webhook.available ? (webhook.visible > 0 ? 'Com falhas' : 'Vazia') : 'Indisponível'}
+            </Badge>
+          }
+        />
       </div>
       {recentDlqAvailable ? null : (
         <div className="mt-4">
@@ -95,7 +100,7 @@ export function WorkerDlqPanel({
           {items.map((item) => (
             <li
               key={`${item.queue}-${item.sqsMessageId}`}
-              className="rounded-[6px] border border-border p-3"
+              className="rounded-md border border-border p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0 space-y-0.5">

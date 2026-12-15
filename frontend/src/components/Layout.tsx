@@ -90,7 +90,7 @@ function Sidebar({ onClose }: { readonly onClose?: () => void }): ReactNode {
 
       <div className="border-t border-sidebar-border p-4">
         <div className="mb-3 flex items-center gap-3 px-1 py-1">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9999px] border border-navy-200 bg-navy-50 text-[11px] font-bold text-navy">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-navy-200 bg-navy-50 text-[11px] font-bold text-navy">
             {email.length > 0 ? email.charAt(0).toUpperCase() : 'A'}
           </div>
           <div className="min-w-0">
@@ -131,7 +131,7 @@ export function Layout(): ReactNode {
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 min-[1000px]:hidden">
           <div
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-navy-dark/40 backdrop-blur-[2px]"
             onClick={() => {
               setMobileOpen(false);
             }}

@@ -3,6 +3,8 @@ import type { WorkerHealthDlqItem, WorkerHealthJob } from '@/lib/api/types';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/modal';
 import { formatDateTime } from '@/lib/utils';
+import { DetailList, DetailRow } from '@/components/ui/detail-list';
+import { CodeBlock } from '@/components/ui/code-block';
 
 const STATUS_TONE: Record<string, BadgeTone> = {
   FAILED: 'danger',
@@ -17,21 +19,6 @@ const STATUS_TONE: Record<string, BadgeTone> = {
 export interface FailureDetailsSelection {
   readonly job?: WorkerHealthJob;
   readonly dlq?: WorkerHealthDlqItem;
-}
-
-function DetailRow({
-  label,
-  value,
-}: {
-  readonly label: string;
-  readonly value: string;
-}): ReactNode {
-  return (
-    <div className="grid grid-cols-[130px_minmax(0,1fr)] gap-3 border-b border-border py-2 text-sm last:border-0">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="break-all font-medium text-foreground">{value}</span>
-    </div>
-  );
 }
 
 function formatOptional(value: string | undefined): string {
@@ -66,48 +53,53 @@ export function FailureDetailsModal({ selection, onClose }: FailureDetailsModalP
       }}
       title="Detalhes da falha"
       description="Informações operacionais sem expor o telefone completo ou o texto integral."
-      className="max-w-2xl"
+      size="2xl"
     >
-      <div className="space-y-1">
+      <div className="space-y-3">
         {hasStatus ? (
-          <div className="mb-3 flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{status}</Badge>
             <span className="text-xs text-muted-foreground">
               {messageId ?? dlq?.sqsMessageId ?? 'sem messageId'}
             </span>
           </div>
         ) : null}
-        <DetailRow label="Message ID" value={formatOptional(messageId)} />
-        <DetailRow label="SQS Message ID" value={formatOptional(dlq?.sqsMessageId)} />
-        <DetailRow label="Destino" value={formatOptional(to)} />
-        <DetailRow label="Fila" value={formatOptional(dlq?.queue)} />
-        <DetailRow
-          label="Tentativas"
-          value={hasJob ? String(job.attempts) : String(dlq?.approximateReceiveCount ?? '—')}
-        />
-        <DetailRow label="Erro" value={formatOptional(errorCode)} />
-        <DetailRow label="Mensagem de erro" value={formatOptional(errorMessage)} />
-        <DetailRow
-          label="Criado em"
-          value={createdAt === undefined ? '—' : formatDateTime(createdAt)}
-        />
-        <DetailRow
-          label="Atualizado em"
-          value={updatedAt === undefined ? '—' : formatDateTime(updatedAt)}
-        />
-        {hasJob ? (
-          <>
-            <DetailRow label="Início do envio" value={formatOptional(job.sendStartedAt)} />
-            <DetailRow label="Provider message ID" value={formatOptional(job.providerMessageId)} />
-            <DetailRow label="Endpoint" value={formatOptional(job.endpointId)} />
-            <DetailRow label="Variante" value={formatOptional(job.variantId)} />
-            <DetailRow label="Estratégia" value={formatOptional(job.strategy)} />
-          </>
-        ) : null}
+        <DetailList>
+          <DetailRow label="Message ID" value={formatOptional(messageId)} />
+          <DetailRow label="SQS Message ID" value={formatOptional(dlq?.sqsMessageId)} />
+          <DetailRow label="Destino" value={formatOptional(to)} />
+          <DetailRow label="Fila" value={formatOptional(dlq?.queue)} />
+          <DetailRow
+            label="Tentativas"
+            value={hasJob ? String(job.attempts) : String(dlq?.approximateReceiveCount ?? '—')}
+          />
+          <DetailRow label="Erro" value={formatOptional(errorCode)} />
+          <DetailRow label="Mensagem de erro" value={formatOptional(errorMessage)} />
+          <DetailRow
+            label="Criado em"
+            value={createdAt === undefined ? '—' : formatDateTime(createdAt)}
+          />
+          <DetailRow
+            label="Atualizado em"
+            value={updatedAt === undefined ? '—' : formatDateTime(updatedAt)}
+          />
+          {hasJob ? (
+            <>
+              <DetailRow label="Início do envio" value={formatOptional(job.sendStartedAt)} />
+              <DetailRow
+                label="Provider message ID"
+                value={formatOptional(job.providerMessageId)}
+              />
+              <DetailRow label="Endpoint" value={formatOptional(job.endpointId)} />
+              <DetailRow label="Variante" value={formatOptional(job.variantId)} />
+              <DetailRow label="Estratégia" value={formatOptional(job.strategy)} />
+            </>
+          ) : null}
+        </DetailList>
         {hasDlq && dlq.textPreview !== undefined ? (
-          <div className="mt-3 rounded-[6px] border border-border bg-muted/30 p-3 text-xs text-foreground">
+          <CodeBlock maxHeight="sm" className="whitespace-pre-wrap">
             {dlq.textPreview}
-          </div>
+          </CodeBlock>
         ) : null}
       </div>
     </Modal>

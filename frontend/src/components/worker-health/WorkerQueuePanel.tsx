@@ -5,6 +5,7 @@ import type { WorkerHealthQueue } from '@/lib/api/types';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
+import { MetricTile } from '@/components/ui/metric-tile';
 import { formatAge, formatNumber } from '@/components/worker-health/format';
 
 function queueTone(queue: WorkerHealthQueue): BadgeTone {
@@ -36,24 +37,9 @@ export function WorkerQueuePanel({ queue }: { readonly queue: WorkerHealthQueue 
         </span>
       </div>
       <div className="mt-4 grid grid-cols-3 gap-2">
-        <div className="rounded-[6px] border border-border p-3">
-          <p className="text-[11px] text-muted-foreground">Visíveis</p>
-          <p className="text-lg font-semibold text-foreground">
-            {queue.available ? formatNumber(queue.visible) : '—'}
-          </p>
-        </div>
-        <div className="rounded-[6px] border border-border p-3">
-          <p className="text-[11px] text-muted-foreground">Em voo</p>
-          <p className="text-lg font-semibold text-foreground">
-            {queue.available ? formatNumber(queue.inFlight) : '—'}
-          </p>
-        </div>
-        <div className="rounded-[6px] border border-border p-3">
-          <p className="text-[11px] text-muted-foreground">Atrasadas</p>
-          <p className="text-lg font-semibold text-foreground">
-            {queue.available ? formatNumber(queue.delayed) : '—'}
-          </p>
-        </div>
+        <MetricTile label="Visíveis" value={queue.available ? formatNumber(queue.visible) : '—'} />
+        <MetricTile label="Em voo" value={queue.available ? formatNumber(queue.inFlight) : '—'} />
+        <MetricTile label="Atrasadas" value={queue.available ? formatNumber(queue.delayed) : '—'} />
       </div>
       <Link
         to="/queue"

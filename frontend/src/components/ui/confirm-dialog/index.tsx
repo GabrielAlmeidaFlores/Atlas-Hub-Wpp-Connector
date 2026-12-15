@@ -44,12 +44,12 @@ export function ConfirmProvider({ children }: { readonly children: ReactNode }):
           if (!next) close(false);
         }}
         title={options?.title ?? ''}
-        className="max-w-md"
+        size="md"
       >
         <div className="space-y-5">
           <div
             className={cn(
-              'flex items-start gap-3 rounded-[8px] border p-3.5',
+              'flex items-start gap-3 rounded-lg border p-3.5',
               options?.destructive === false
                 ? 'border-status-warning-border bg-status-warning-subtle'
                 : 'border-status-danger-border bg-status-danger-subtle',

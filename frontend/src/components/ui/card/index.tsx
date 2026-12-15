@@ -3,12 +3,14 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export interface CardProps {
+  readonly variant?: 'default' | 'navy';
   readonly className?: string;
   readonly children: ReactNode;
 }
 
-export function Card({ className, children }: CardProps): ReactNode {
-  return <section className={cn('card', className)}>{children}</section>;
+export function Card({ variant = 'default', className, children }: CardProps): ReactNode {
+  const variantClass = variant === 'navy' ? 'card-navy text-white' : 'card';
+  return <section className={cn(variantClass, className)}>{children}</section>;
 }
 
 export interface CardHeaderProps {

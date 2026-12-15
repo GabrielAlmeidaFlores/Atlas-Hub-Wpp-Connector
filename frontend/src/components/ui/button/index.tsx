@@ -13,7 +13,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   outline: 'btn-outline',
   ghost: 'btn-ghost',
   danger: 'btn-danger',
-  success: 'bg-status-success text-white hover:opacity-90',
+  success: 'btn-success',
   navy: 'btn-navy',
   gold: 'btn-gold',
   link: 'btn-ghost underline-offset-4 hover:underline',
@@ -23,7 +23,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: 'btn-sm',
   md: '',
   lg: 'btn-lg',
-  icon: 'h-8 w-8 p-0',
+  icon: 'h-9 w-9 p-0',
 };
 
 export interface ButtonStyleOptions {

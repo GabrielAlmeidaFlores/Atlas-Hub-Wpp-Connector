@@ -18,7 +18,9 @@ import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Field, Input, Textarea, Checkbox } from '@/components/ui/field';
+import { Field, Input, Textarea } from '@/components/ui/field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { CodeBlock } from '@/components/ui/code-block';
 import { IconButton } from '@/components/ui/icon-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Select } from '@/components/ui/select';
@@ -304,21 +306,9 @@ export function EndpointsPage(): ReactNode {
   const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isCopyingToken, setIsCopyingToken] = useState(false);
-  const {
-    isBusy: isHistoryBusy,
-    start: startHistory,
-    finish: finishHistory,
-  } = useBusyKeys();
-  const {
-    isBusy: isRotateBusy,
-    start: startRotate,
-    finish: finishRotate,
-  } = useBusyKeys();
-  const {
-    isBusy: isDeleteBusy,
-    start: startDelete,
-    finish: finishDelete,
-  } = useBusyKeys();
+  const { isBusy: isHistoryBusy, start: startHistory, finish: finishHistory } = useBusyKeys();
+  const { isBusy: isRotateBusy, start: startRotate, finish: finishRotate } = useBusyKeys();
+  const { isBusy: isDeleteBusy, start: startDelete, finish: finishDelete } = useBusyKeys();
   const [isTestRunning, setIsTestRunning] = useState(false);
 
   const load = async (): Promise<void> => {
@@ -874,7 +864,7 @@ export function EndpointsPage(): ReactNode {
         {created !== null ? (
           <Alert tone="warning" title="Copie o token agora. Ele não será exibido novamente.">
             <div className="mt-2 flex gap-2">
-              <code className="min-w-0 flex-1 break-all rounded-[6px] border border-border bg-card px-3 py-2 text-xs">
+              <code className="min-w-0 flex-1 break-all rounded-md border border-border bg-card px-3 py-2 text-xs">
                 {created.token}
               </code>
               <Button
@@ -976,7 +966,7 @@ export function EndpointsPage(): ReactNode {
         }}
         title={editing === null ? 'Novo endpoint' : `Editar ${editing.slug}`}
         description="Configure a entrada e o mapeamento para WhatsApp."
-        className="max-w-3xl"
+        size="3xl"
       >
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1024,7 +1014,7 @@ export function EndpointsPage(): ReactNode {
           <Checkbox
             label="Endpoint ativo"
             checked={form.enabled}
-            onChange={(event) => setForm({ ...form, enabled: event.target.checked })}
+            onChange={(checked) => setForm({ ...form, enabled: checked })}
           />
           <Field label="Caminhos obrigatórios, um por linha" htmlFor="endpoint-required-paths">
             <Textarea
@@ -1165,7 +1155,7 @@ export function EndpointsPage(): ReactNode {
                 {form.webhooks.map((webhook, index) => (
                   <div
                     key={webhook.webhookId}
-                    className="space-y-3 rounded-[8px] border border-border bg-muted/20 p-3"
+                    className="space-y-3 rounded-lg border border-border bg-muted/20 p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] text-muted-foreground">
@@ -1239,25 +1229,19 @@ export function EndpointsPage(): ReactNode {
                         label="Ativo"
                         className="text-xs"
                         checked={webhook.enabled}
-                        onChange={(event) =>
-                          updateWebhook(index, { enabled: event.target.checked })
-                        }
+                        onChange={(checked) => updateWebhook(index, { enabled: checked })}
                       />
                       <Checkbox
                         label="Incluir texto"
                         className="text-xs"
                         checked={webhook.includeText}
-                        onChange={(event) =>
-                          updateWebhook(index, { includeText: event.target.checked })
-                        }
+                        onChange={(checked) => updateWebhook(index, { includeText: checked })}
                       />
                       <Checkbox
                         label="Incluir destinatário"
                         className="text-xs"
                         checked={webhook.includeRecipient}
-                        onChange={(event) =>
-                          updateWebhook(index, { includeRecipient: event.target.checked })
-                        }
+                        onChange={(checked) => updateWebhook(index, { includeRecipient: checked })}
                       />
                     </div>
                   </div>
@@ -1355,7 +1339,7 @@ export function EndpointsPage(): ReactNode {
                 {form.variants.map((variant, index) => (
                   <div
                     key={variant.variantId}
-                    className="space-y-3 rounded-[8px] border border-border bg-muted/20 p-3"
+                    className="space-y-3 rounded-lg border border-border bg-muted/20 p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-foreground">
@@ -1404,18 +1388,14 @@ export function EndpointsPage(): ReactNode {
                         label="Ativa"
                         className="text-xs"
                         checked={variant.enabled}
-                        onChange={(event) =>
-                          updateVariant(index, { enabled: event.target.checked })
-                        }
+                        onChange={(checked) => updateVariant(index, { enabled: checked })}
                       />
                       {form.strategy === 'time_window' && (
                         <Checkbox
                           label="Janela de horário"
                           className="text-xs"
                           checked={variant.scheduleEnabled}
-                          onChange={(event) =>
-                            updateVariant(index, { scheduleEnabled: event.target.checked })
-                          }
+                          onChange={(checked) => updateVariant(index, { scheduleEnabled: checked })}
                         />
                       )}
                     </div>
@@ -1488,7 +1468,7 @@ export function EndpointsPage(): ReactNode {
           if (!open) setTestFor(null);
         }}
         title={`Testar ${testFor?.slug ?? ''}`}
-        className="max-w-2xl"
+        size="2xl"
       >
         <div className="space-y-4">
           <Field label="Simular horário (opcional)" htmlFor="endpoint-test-now">
@@ -1516,9 +1496,7 @@ export function EndpointsPage(): ReactNode {
             Executar dry-run
           </Button>
           {testResult !== null ? (
-            <pre className="overflow-auto rounded-[6px] border border-border bg-muted/30 p-3 text-xs">
-              {JSON.stringify(testResult, null, 2)}
-            </pre>
+            <CodeBlock maxHeight="md">{JSON.stringify(testResult, null, 2)}</CodeBlock>
           ) : null}
         </div>
       </Modal>
@@ -1529,7 +1507,7 @@ export function EndpointsPage(): ReactNode {
           if (!open) setRequestsFor(null);
         }}
         title={`Histórico ${requestsFor?.slug ?? ''}`}
-        className="max-w-5xl"
+        size="5xl"
       >
         {requests === null ? (
           <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
@@ -1544,10 +1522,10 @@ export function EndpointsPage(): ReactNode {
               const requestTone = REQUEST_TONE[item.requestStatus] ?? 'neutral';
               const messageTone = MESSAGE_TONE[item.messageStatus ?? 'MISSING'] ?? 'neutral';
               return (
-                <div key={item.requestId} className="rounded-[8px] border border-border bg-card">
-                  <button
-                    type="button"
-                    className="w-full p-4 text-left"
+                <div key={item.requestId} className="rounded-lg border border-border bg-card">
+                  <Button
+                    variant="ghost"
+                    className="h-auto w-full justify-start rounded-lg p-4 text-left font-normal hover:bg-muted/40"
                     aria-expanded={isExpanded}
                     onClick={() => setExpandedRequestId(isExpanded ? null : item.requestId)}
                   >
@@ -1589,7 +1567,7 @@ export function EndpointsPage(): ReactNode {
                         {item.messageError ?? item.errorMessage}
                       </p>
                     ) : null}
-                  </button>
+                  </Button>
 
                   {isExpanded ? (
                     <div className="space-y-4 border-t border-border p-4">
@@ -1651,11 +1629,11 @@ export function EndpointsPage(): ReactNode {
                           Mensagem enviada
                         </p>
                         {item.text !== undefined && item.text.length > 0 ? (
-                          <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-[6px] border border-border bg-muted/30 p-3 text-xs text-foreground">
+                          <CodeBlock maxHeight="md" className="whitespace-pre-wrap">
                             {item.text}
-                          </pre>
+                          </CodeBlock>
                         ) : (
-                          <p className="rounded-[6px] border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+                          <p className="rounded-md border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
                             Conteúdo não disponível para esta entrega antiga.
                           </p>
                         )}

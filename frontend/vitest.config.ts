@@ -11,6 +11,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
+    restoreMocks: true,
+    clearMocks: true,
     include: ['src/**/*.test.{ts,tsx}', 'eslint-rules/**/*.test.js'],
   },
 });

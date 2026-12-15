@@ -72,11 +72,7 @@ export function ApiKeysPage(): ReactNode {
   const [createdToken, setCreatedToken] = useState<CreatedApiKey | null>(null);
   const [copied, setCopied] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
-  const {
-    isBusy: isRevokeBusy,
-    start: startRevoke,
-    finish: finishRevoke,
-  } = useBusyKeys();
+  const { isBusy: isRevokeBusy, start: startRevoke, finish: finishRevoke } = useBusyKeys();
   const [form, setForm] = useState({
     name: '',
     permission: 'write' as Permission,
@@ -307,14 +303,14 @@ export function ApiKeysPage(): ReactNode {
             ? 'Copie a chave agora. Ela não será exibida novamente.'
             : 'A chave herda as permissões escolhidas abaixo.'
         }
-        className="max-w-2xl"
+        size="2xl"
       >
         {createdToken !== null ? (
           <div className="space-y-5">
             <Alert tone="warning">
               Guarde esta chave em um local seguro. Ela não poderá ser exibida novamente.
             </Alert>
-            <div className="space-y-3 rounded-[8px] border border-border bg-muted/20 p-4">
+            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
               <div className="grid gap-1 text-sm sm:grid-cols-[110px_minmax(0,1fr)]">
                 <span className="text-muted-foreground">Nome</span>
                 <span className="font-medium text-foreground">{createdToken.name}</span>
@@ -323,7 +319,7 @@ export function ApiKeysPage(): ReactNode {
                   {permissionLabel(createdToken.permission)}
                 </span>
               </div>
-              <p className="break-all rounded-[6px] border border-border bg-card px-3 py-2 font-mono text-xs font-semibold text-foreground">
+              <p className="break-all rounded-md border border-border bg-card px-3 py-2 font-mono text-xs font-semibold text-foreground">
                 {createdToken.token}
               </p>
               <Button

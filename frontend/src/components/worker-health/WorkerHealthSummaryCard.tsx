@@ -6,6 +6,7 @@ import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { MetricTile } from '@/components/ui/metric-tile';
 import type { WorkerHealthStatus } from '@/lib/api/types';
 import { formatNumber, formatPercent } from '@/components/worker-health/format';
 
@@ -62,7 +63,7 @@ export function WorkerHealthSummaryCard(): ReactNode {
     <Card className="p-0">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border bg-muted/30 p-6">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-card shadow-sm">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-card shadow-sm">
             <Icon className="h-5 w-5" />
           </span>
           <div className="min-w-0 space-y-1">
@@ -85,26 +86,19 @@ export function WorkerHealthSummaryCard(): ReactNode {
         </Link>
       </div>
       <div className="grid grid-cols-3 gap-3 p-6">
-        <div className="rounded-[6px] border border-border p-3">
-          <p className="text-[11px] text-muted-foreground">Execuções</p>
-          <p className="text-lg font-semibold text-foreground">
-            {data.metrics.available ? formatNumber(data.metrics.invocations) : '—'}
-          </p>
-        </div>
-        <div className="rounded-[6px] border border-border p-3">
-          <p className="text-[11px] text-muted-foreground">Sucesso</p>
-          <p className="text-lg font-semibold text-foreground">
-            {data.metrics.available && data.metrics.hasTraffic
+        <MetricTile
+          label="Execuções"
+          value={data.metrics.available ? formatNumber(data.metrics.invocations) : '—'}
+        />
+        <MetricTile
+          label="Sucesso"
+          value={
+            data.metrics.available && data.metrics.hasTraffic
               ? formatPercent(data.metrics.successRate)
-              : '—'}
-          </p>
-        </div>
-        <div className="rounded-[6px] border border-border p-3">
-          <p className="text-[11px] text-muted-foreground">Falhas</p>
-          <p className="text-lg font-semibold text-foreground">
-            {formatNumber(data.metrics.failedJobs)}
-          </p>
-        </div>
+              : '—'
+          }
+        />
+        <MetricTile label="Falhas" value={formatNumber(data.metrics.failedJobs)} />
       </div>
     </Card>
   );

@@ -22,6 +22,8 @@ export function Field({
 }: FieldProps): ReactNode {
   const hasError = error !== undefined && error.length > 0;
   const hasHint = hint !== undefined && hint.length > 0;
+  const hintId = htmlFor !== undefined ? `${htmlFor}-hint` : undefined;
+  const errorId = htmlFor !== undefined ? `${htmlFor}-error` : undefined;
   return (
     <div className={cn('form-group', hasError && 'form-group-error', className)}>
       {label !== undefined && (
@@ -32,9 +34,13 @@ export function Field({
       )}
       {children}
       {hasError ? (
-        <p className="form-error">{error}</p>
+        <p className="form-error" id={errorId}>
+          {error}
+        </p>
       ) : hasHint ? (
-        <p className="form-hint">{hint}</p>
+        <p className="form-hint" id={hintId}>
+          {hint}
+        </p>
       ) : null}
     </div>
   );
@@ -42,29 +48,42 @@ export function Field({
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   readonly invalid?: boolean;
+  readonly describedBy?: string;
 }
 
-export function Input({ className, invalid = false, ...props }: InputProps): ReactNode {
-  return <input className={cn('field', invalid && 'field-error', className)} {...props} />;
+export function Input({
+  className,
+  invalid = false,
+  describedBy,
+  ...props
+}: InputProps): ReactNode {
+  return (
+    <input
+      className={cn('field', invalid && 'field-error', className)}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      {...props}
+    />
+  );
 }
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   readonly invalid?: boolean;
+  readonly describedBy?: string;
 }
 
-export function Textarea({ className, invalid = false, ...props }: TextareaProps): ReactNode {
-  return <textarea className={cn('field', invalid && 'field-error', className)} {...props} />;
-}
-
-export interface CheckboxProps extends InputHTMLAttributes<HTMLInputElement> {
-  readonly label?: string;
-}
-
-export function Checkbox({ label, className, ...props }: CheckboxProps): ReactNode {
+export function Textarea({
+  className,
+  invalid = false,
+  describedBy,
+  ...props
+}: TextareaProps): ReactNode {
   return (
-    <label className={cn('flex items-center gap-2 text-sm text-foreground', className)}>
-      <input type="checkbox" {...props} />
-      {label}
-    </label>
+    <textarea
+      className={cn('field', invalid && 'field-error', className)}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      {...props}
+    />
   );
 }

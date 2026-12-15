@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Added
 
+- Padronização de UI/UX do admin (plano 60): tokens Roboto/raios 4-6-8-9999, `Modal` com tamanhos/corpo rolável/`IconButton`, `Field`/`Input`/`Textarea` com `invalid`/`describedBy`, `Select` com `size`, `Button` com `.btn-success`, `MetricTile`, `CodeBlock`/`DetailList`, skeletons compartilhados, `Card` navy e testes de componentes com Testing Library.
+
 - Confirmação real de entrega (`DELIVERED`/`READ`): ACK tardio promove `DELIVERY_UNKNOWN`, `READ` direto emite `message.delivered` uma vez, timeout não dispara mais `message.failed` e provider escuta `message-receipt.update`.
 - `metadata` opcional no envio (`POST /messages` e `metadataPath` em endpoints), `message.metadata` no payload do webhook e labels por status.
 - Webhook durável com outbox no `StateTable`, reconciler agendado, backoff/`FAILED` e alarme de erros; worker trata `409 IDEMPOTENCY_KEY_REUSED` como permanente.

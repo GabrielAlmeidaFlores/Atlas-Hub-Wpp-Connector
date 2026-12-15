@@ -50,7 +50,7 @@ export function WorkerHealthChecks({
           return (
             <li
               key={check.id}
-              className="flex items-start gap-3 rounded-[6px] border border-border p-3"
+              className="flex items-start gap-3 rounded-md border border-border p-3"
             >
               <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', ICON_CLASS[check.status])} />
               <div className="min-w-0 flex-1">

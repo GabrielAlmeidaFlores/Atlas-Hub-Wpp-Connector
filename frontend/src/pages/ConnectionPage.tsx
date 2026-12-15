@@ -113,16 +113,8 @@ export function ConnectionPage(): ReactNode {
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const {
-    isBusy: isCopyBusy,
-    start: startCopy,
-    finish: finishCopy,
-  } = useBusyKeys();
-  const {
-    isBusy: isRevokeBusy,
-    start: startRevoke,
-    finish: finishRevoke,
-  } = useBusyKeys();
+  const { isBusy: isCopyBusy, start: startCopy, finish: finishCopy } = useBusyKeys();
+  const { isBusy: isRevokeBusy, start: startRevoke, finish: finishRevoke } = useBusyKeys();
 
   const loadStatus = useCallback(async (): Promise<void> => {
     const response = await apiRequest<ConnectionResponse>('/admin/connection');
@@ -412,12 +404,12 @@ export function ConnectionPage(): ReactNode {
 
         {isLoading ? (
           <div className="space-y-5">
-            <Skeleton className="h-36 w-full rounded-[10px]" />
+            <Skeleton className="h-36 w-full rounded-lg" />
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
               <Card className="space-y-5 p-6">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <Skeleton className="h-4 w-4 rounded-[4px]" />
+                    <Skeleton className="h-4 w-4 rounded-sm" />
                     <Skeleton className="h-5 w-32" />
                   </div>
                   <Skeleton className="h-4 w-3/4" />
@@ -455,16 +447,16 @@ export function ConnectionPage(): ReactNode {
           </div>
         ) : (
           <>
-            <section className="relative overflow-hidden rounded-[10px] bg-navy p-6 text-white shadow-navy-sm sm:p-8">
+            <Card variant="navy" className="relative overflow-hidden p-6 shadow-navy-sm sm:p-8">
               <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                 <div className="space-y-4">
                   <div className="flex items-center gap-3">
                     <span
                       className={cn(
-                        'flex h-11 w-11 items-center justify-center rounded-[10px] border',
+                        'flex h-11 w-11 items-center justify-center rounded-lg border',
                         isConnected
-                          ? 'border-emerald-300/30 bg-emerald-400/15 text-emerald-200'
-                          : 'border-amber-300/30 bg-amber-400/15 text-amber-200',
+                          ? 'border-status-success-border/40 bg-status-success/15 text-status-success-border'
+                          : 'border-status-warning-border/40 bg-status-warning/15 text-status-warning-border',
                       )}
                     >
                       {isConnected ? <Wifi className="h-5 w-5" /> : <WifiOff className="h-5 w-5" />}
@@ -513,7 +505,7 @@ export function ConnectionPage(): ReactNode {
                   </Button>
                 </div>
               </div>
-            </section>
+            </Card>
 
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
               <Card className="space-y-5 p-6">
@@ -572,7 +564,7 @@ export function ConnectionPage(): ReactNode {
                       return (
                         <li
                           key={link.linkId}
-                          className="animate-in rounded-[8px] border border-border bg-card p-4 transition-colors hover:border-navy/20"
+                          className="animate-in rounded-lg border border-border bg-card p-4 transition-colors hover:border-navy/20"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0 space-y-1.5">
@@ -766,7 +758,7 @@ export function ConnectionPage(): ReactNode {
               Link de uso único e com validade limitada.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-border bg-muted/30 p-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 p-3">
             <Input className="min-w-0 flex-1 font-mono text-xs" readOnly value={createdLinkUrl} />
             <Button
               variant="primary"

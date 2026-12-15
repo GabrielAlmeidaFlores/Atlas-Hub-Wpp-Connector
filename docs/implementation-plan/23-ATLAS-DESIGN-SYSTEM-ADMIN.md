@@ -25,7 +25,7 @@ Referências principais:
 
 - paleta navy/gold;
 - tokens `background`, `foreground`, `card`, `muted`, `border`, `status-*`;
-- radius 0 no chrome de produto;
+- raios 4/6/8/9999 no chrome de produto (decisão revisada em 2026-12-15; ver plano 60);
 - classes `.field`, `.btn-*`, `.card`, `.badge`, `.nav-item`, `.table-*`, `.page-*`, `.alert-*`, `.empty-state`;
 - fonte Roboto e Montserrat carregadas no `index.html`.
 

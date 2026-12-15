@@ -182,7 +182,8 @@ export function JobsPage(): ReactNode {
               }}
               options={STATUS_OPTIONS}
               ariaLabel="Filtrar por status"
-              className="h-9 w-[150px] py-1 text-xs"
+              size="sm"
+              className="w-[150px]"
             />
             <Button
               variant="outline"
@@ -264,9 +265,7 @@ export function JobsPage(): ReactNode {
                     {job.deliveredAt !== undefined && (
                       <span>Entregue: {formatDateTime(job.deliveredAt)}</span>
                     )}
-                    {job.readAt !== undefined && (
-                      <span>Lido: {formatDateTime(job.readAt)}</span>
-                    )}
+                    {job.readAt !== undefined && <span>Lido: {formatDateTime(job.readAt)}</span>}
                   </div>
                   {job.errorCode !== undefined && (
                     <p className="mt-2 text-[11px] text-status-danger">
@@ -326,7 +325,7 @@ export function JobsPage(): ReactNode {
               </div>
 
               {revealed[job.messageId] !== undefined ? (
-                <pre className="mt-4 whitespace-pre-wrap rounded-[6px] border border-border bg-muted/40 p-3 text-xs text-foreground">
+                <pre className="mt-4 whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-3 text-xs text-foreground">
                   {revealed[job.messageId]}
                 </pre>
               ) : null}

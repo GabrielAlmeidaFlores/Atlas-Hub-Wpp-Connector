@@ -59,9 +59,17 @@
     --text-4: #94a3b8;
 
     --radius: 8px;
-    --radius-sm: 8px;
+    --radius-sm: 4px;
+    --radius-md: 6px;
     --radius-lg: 8px;
     --radius-xl: 8px;
+    --radius-full: 9999px;
+    --navy-deep: #001f4e;
+    --gold-bright: #d2a047;
+    --gold-text: #8a6410;
+    --gold-hover: #dfb35f;
+    --green-accent: #076c07;
+    --bg-soft: #f7f8fb;
   }
 
   *,
@@ -109,8 +117,8 @@
     border-radius: var(--radius);
     outline: none;
     transition:
-      border-color 0.18s ease,
-      box-shadow 0.18s ease;
+      border-color 0.15s ease-out,
+      box-shadow 0.15s ease-out;
   }
   .field::placeholder {
     color: #94a3b8;
@@ -152,6 +160,7 @@
 
   .btn {
     @apply inline-flex items-center justify-center gap-2 select-none;
+    height: 2.75rem;
     border-radius: var(--radius);
     font-size: 0.875rem;
     font-weight: 700;
@@ -209,10 +218,15 @@
   }
 
   .btn-lg {
-    @apply px-7 py-3.5 text-base;
+    @apply px-7 text-base;
+    height: 3rem;
   }
   .btn-sm {
-    @apply px-3 py-1.5 text-xs tracking-wider;
+    @apply px-3 text-xs tracking-wider;
+    height: 2.25rem;
+  }
+  .btn-success {
+    @apply btn bg-status-success px-5 text-white hover:opacity-90;
   }
 
   .btn-lp {
@@ -490,9 +504,10 @@
     border-radius: 9999px;
   }
   .progress-fill {
-    @apply h-full transition-all duration-700;
+    @apply h-full;
     background: var(--navy);
     border-radius: 9999px;
+    transition: width 300ms ease-out;
   }
 
   .toast {
@@ -585,7 +600,7 @@
 /* ── Landing utilities (PULSE LP language, Atlas colors) ──────────── */
 @layer utilities {
   .animate-in {
-    animation: fadeSlideUp 0.32s ease-out both;
+    animation: fadeSlideUp 0.22s ease-out both;
   }
   .card-drop {
     animation: card-drop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -649,7 +664,7 @@
   }
 
   .lp-steps-section {
-    background: #f7f8fb;
+    background: var(--bg-soft);
   }
 
   .lp-step-card {
@@ -714,7 +729,7 @@
   }
 
   .lp-projects-shell {
-    background-color: #001f4e;
+    background-color: var(--navy-deep);
     background-image: url('/projetos-bg.svg');
     background-size: 100% auto;
     background-position: center bottom;
@@ -843,7 +858,7 @@
       0 4px 10px rgb(196 144 32 / 0.08);
   }
   .lp-project-card:hover .lp-project-cta {
-    background: #dfb35f;
+    background: var(--gold-hover);
     box-shadow: 0 4px 14px rgb(210 160 71 / 0.28);
   }
   .lp-project-card-disabled {
@@ -870,12 +885,12 @@
     margin-left: -0.625rem;
   }
   .lp-project-badge-published {
-    color: #8a6410;
+    color: var(--gold-text);
     background: linear-gradient(135deg, rgb(196 144 32 / 0.22), rgb(196 144 32 / 0.12));
     border-color: rgb(196 144 32 / 0.35);
   }
   .lp-project-badge-raising {
-    color: #8a6410;
+    color: var(--gold-text);
     background: linear-gradient(135deg, rgb(196 144 32 / 0.18), rgb(196 144 32 / 0.08));
     border-color: rgb(196 144 32 / 0.28);
   }
@@ -946,7 +961,7 @@
     @apply inline-flex w-full items-center justify-center;
     @apply px-4 py-2 text-sm font-bold tracking-wide text-white;
     border-radius: 5px;
-    background: #d2a047;
+    background: var(--gold-bright);
     transition:
       background 0.3s ease,
       box-shadow 0.3s ease;
